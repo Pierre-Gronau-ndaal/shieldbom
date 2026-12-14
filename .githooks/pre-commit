@@ -1,0 +1,800 @@
+#!/usr/bin/env bash
+#
+# Git pre-commit hook for Rust projects.
+#
+# Phase 1 -- auto-fix (everything that can be repaired mechanically):
+#   1. cargo fmt --all
+#   2. cargo clippy --fix          (default lint set)
+#   3. cargo update --workspace    (Cargo.lock follows the manifests)
+#   4. cargo fmt --all             (again: a fix can leave the code unformatted)
+#   5. lineguard --fix             (final newline, blank lines at the end,
+#                                   trailing spaces in the files of the commit;
+#                                   optional, skipped when not installed)
+#   The repaired files OF THIS COMMIT are staged (plus Cargo.lock when a
+#   Cargo.toml is part of it); a fixer's change to any other file is put back
+#   as committed and named, and the commit continues.
+#
+# Phase 2 -- verify (aborts the commit on the first failure):
+#   1. typos        -- typos (identifiers, comments, docs) on the files of
+#                      this commit inside the workspace
+#   2. lineguard    -- lineguard (final newline, trailing spaces) on the files
+#                      of the commit, the safety net behind its repair in
+#                      Phase 1; optional, skipped when not installed
+#   3. lintscout    -- lintscout (lint-suppression directives such as
+#                      #[allow(clippy::...)]) in the source directory only;
+#                      reports the number, blocks only above a threshold you
+#                      set; optional, skipped when not installed
+#   4. rustfmt      -- cargo fmt --all --check
+#   5. check        -- cargo check --workspace --all-targets --all-features,
+#                      then cargo check --workspace --no-default-features
+#   6. clippy       -- cargo clippy ... -- -D warnings
+#   7. tests        -- cargo test --all-targets  and  cargo test --doc
+#   8. docs         -- cargo doc --no-deps with rustdoc warnings as errors
+#
+# typos runs BEFORE rustfmt deliberately: it rewrites identifiers and comments,
+# so checking formatting first and correcting text afterwards can leave the tree
+# unformatted again. scripts/quality_gates.sh uses the same order, so a repo
+# without this hook installed still gets the same answer from CI. lineguard
+# follows typos directly: both read the text of the commit, and a text problem
+# is cheaper to report than a build.
+#
+# Install (hook directory is versioned with the repository):
+#   mkdir -p .githooks && cp pre-commit .githooks/pre-commit
+#   chmod +x .githooks/pre-commit
+#   git config core.hooksPath .githooks
+#
+# Workspace in a subdirectory: the hook looks for Cargo.toml at the repository
+# root. A repository that keeps its workspace elsewhere (for example in
+# rust/) names that directory, relative to the root. To make it stick for
+# every commit in this clone, next to core.hooksPath:
+#   git config rusthook.cargodir rust
+# or for one command: RUST_HOOK_CARGO_DIR=rust git commit ... (the environment
+# wins over git config). Every cargo command and typos then run in that
+# directory, and only staged files below it trigger the checks. Without
+# the setting a repository whose root has no Cargo.toml gets NO checks at all,
+# and says nothing about it.
+#
+# hooks.env: settings that belong to the repository, not to one clone or one
+# shell (a lint-suppression ratchet, the workspace directory), go into a file
+# named hooks.env in the directory of this hook, so they are versioned with it:
+#   # .githooks/hooks.env
+#   RUST_HOOK_CARGO_DIR=rust
+#   RUST_LINTSCOUT_THRESHOLD=12
+# One KEY=VALUE per line; blank lines and lines starting with # are ignored; one
+# pair of surrounding quotes is removed. The file is read as data, never run: no
+# expansion of any kind. Only the settings listed under "Tunables" are accepted;
+# anything else (a misspelled key, PATH=..., a line without =) stops the commit
+# with the file and line, because a setting that silently does nothing is worse
+# than an error. Precedence, strongest first: the environment, git config
+# (RUST_HOOK_CARGO_DIR only), hooks.env, the default. SKIP_RUST_HOOKS=1 skips
+# the file as well, so a broken hooks.env can never lock you out.
+#
+# Requirements:
+#   rustup component add rustfmt clippy
+#
+# Escape hatches:
+#   SKIP_RUST_HOOKS=1 git commit ...        # skip this hook entirely
+#   git commit --no-verify ...              # skip all hooks
+#
+# `git commit -a` and `git commit <path>` hand the hook a temporary index;
+# git reads it again after the hook, so the auto-fixes ARE part of the commit
+# (pinned by scripts/pre_commit_hook_e2e.bats on every git of the test matrix).
+# Known limitation: after `git commit <path>` the real index still holds the
+# unrepaired text, so `git status` shows the file as modified until the next
+# `git add`.
+#
+# Tunables (environment variables, defaults in parentheses):
+#   RUST_HOOK_CARGO_DIR    (.)               directory of the Cargo workspace,
+#                                            relative to the repository root;
+#                                            falls back to git config
+#                                            rusthook.cargodir
+#   RUST_HOOK_AUTOFIX      (1)               run the whole auto-fix phase
+#   RUST_FIX_FMT           (1)               auto-fix: cargo fmt --all
+#   RUST_FIX_CLIPPY        (1)               auto-fix: cargo clippy --fix
+#   RUST_FIX_LOCKFILE      (1)               auto-fix: cargo update --workspace
+#   RUST_FIX_LINEGUARD     (1)               auto-fix: lineguard --fix
+#   RUST_FIX_STAGE         (1)               git add the repaired files
+#   RUST_HOOK_STASH        (1)               check the index, not the work tree
+#   RUST_HOOK_TYPOS        (1)               verify: typos spell check
+#   RUST_HOOK_LINEGUARD    (1)               verify: lineguard line hygiene
+#   RUST_HOOK_LINTSCOUT    (1)               verify: lintscout suppression count
+#   RUST_HOOK_FMT          (1)               verify: rustfmt step
+#   RUST_HOOK_CHECK        (1)               verify: cargo check --workspace
+#                                            --all-targets (+ features)
+#   RUST_HOOK_CHECK_NO_DEFAULT (1)           verify: also cargo check --workspace
+#                                            --no-default-features (needs
+#                                            RUST_HOOK_CHECK=1)
+#   RUST_HOOK_CLIPPY       (1)               verify: clippy step
+#   RUST_HOOK_TESTS        (1)               verify: test steps
+#   RUST_HOOK_DOC          (1)               verify: doc build (broken links)
+#   RUST_HOOK_FEATURES     (--all-features)  feature flags passed to cargo
+#   RUST_TYPOS_REQUIRED    (0)               1 = missing typos binary fails commit
+#   RUST_LINEGUARD_REQUIRED (0)              1 = missing lineguard binary fails commit
+#   RUST_LINTSCOUT_REQUIRED (0)              1 = missing lintscout binary fails commit
+#   RUST_LINTSCOUT_PATH    (src)             the one directory lintscout scans
+#   RUST_LINTSCOUT_SCOUTS  (clippy)          lintscout scouts to run (comma list)
+#   RUST_LINTSCOUT_EXCLUDE (skills)          paths lintscout leaves out (comma list)
+#   RUST_LINTSCOUT_THRESHOLD (0)             N = block above N suppressions;
+#                                            report = count only, never block
+#
+set -euo pipefail
+
+# --------------------------------------------------------------------------
+# hooks.env
+# --------------------------------------------------------------------------
+
+# The settings the hook reads (the "Tunables" above). A key outside this list is
+# refused, so a misspelled one cannot silently do nothing.
+hooks_env_allows() {
+    case "${1}" in
+        RUST_HOOK_CARGO_DIR | RUST_HOOK_AUTOFIX | RUST_FIX_FMT | RUST_FIX_CLIPPY \
+            | RUST_FIX_LOCKFILE | RUST_FIX_LINEGUARD | RUST_FIX_STAGE | RUST_HOOK_STASH \
+            | RUST_HOOK_TYPOS | RUST_HOOK_LINEGUARD | RUST_HOOK_LINTSCOUT | RUST_HOOK_FMT \
+            | RUST_HOOK_CHECK | RUST_HOOK_CHECK_NO_DEFAULT | RUST_HOOK_CLIPPY | RUST_HOOK_TESTS | RUST_HOOK_DOC | RUST_HOOK_FEATURES \
+            | RUST_TYPOS_REQUIRED | RUST_LINEGUARD_REQUIRED | RUST_LINTSCOUT_REQUIRED \
+            | RUST_LINTSCOUT_PATH | RUST_LINTSCOUT_SCOUTS | RUST_LINTSCOUT_EXCLUDE \
+            | RUST_LINTSCOUT_THRESHOLD) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# Read hooks.env from the directory of this script. Lines are DATA: no
+# expansion, and the only quoting is one surrounding pair that is removed. A
+# setting that is already non-empty in the environment is left alone (the
+# environment wins, as it does for the defaults below), and so is
+# RUST_HOOK_CARGO_DIR when git config rusthook.cargodir has a value.
+# SKIP_RUST_HOOKS=1 skips the file, so the escape hatch survives a broken one.
+load_hooks_env() {
+    [[ "${SKIP_RUST_HOOKS:-0}" != "1" ]] || return 0
+    local file lineno=0 line key value
+    file="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/hooks.env"
+    [[ -f "${file}" ]] || return 0
+    while IFS= read -r line || [[ -n "${line}" ]]; do
+        lineno=$((lineno + 1))
+        line="${line%$'\r'}"
+        line="${line#"${line%%[![:space:]]*}"}"
+        line="${line%"${line##*[![:space:]]}"}"
+        case "${line}" in '' | '#'*) continue ;; *) ;; esac
+        key="${line%%=*}"
+        if [[ "${key}" = "${line}" ]] || ! hooks_env_allows "${key}"; then
+            printf '\033[1;31m FAIL\033[0m %s:%s: not a setting of this hook: %s\n' \
+                "${file}" "${lineno}" "${line}" >&2
+            exit 1
+        fi
+        value="${line#*=}"
+        case "${value}" in
+            \"*\") value="${value#\"}" && value="${value%\"}" ;;
+            \'*\') value="${value#\'}" && value="${value%\'}" ;;
+            *) ;;
+        esac
+        [[ -z "${!key:-}" ]] || continue
+        if [[ "${key}" = "RUST_HOOK_CARGO_DIR" ]] \
+            && [[ -n "$(git config --get rusthook.cargodir 2> /dev/null || true)" ]]; then
+            continue
+        fi
+        printf -v "${key}" '%s' "${value}"
+    done < "${file}"
+}
+load_hooks_env
+
+# --------------------------------------------------------------------------
+# Configuration
+# --------------------------------------------------------------------------
+
+# The environment wins; otherwise the clone's git config; otherwise hooks.env
+# (loaded above); otherwise the root.
+RUST_HOOK_CARGO_DIR="${RUST_HOOK_CARGO_DIR:-$(git config --get rusthook.cargodir 2> /dev/null || true)}"
+RUST_HOOK_CARGO_DIR="${RUST_HOOK_CARGO_DIR:-.}"
+RUST_HOOK_AUTOFIX="${RUST_HOOK_AUTOFIX:-1}"
+RUST_FIX_FMT="${RUST_FIX_FMT:-1}"
+RUST_FIX_CLIPPY="${RUST_FIX_CLIPPY:-1}"
+RUST_FIX_LOCKFILE="${RUST_FIX_LOCKFILE:-1}"
+RUST_FIX_LINEGUARD="${RUST_FIX_LINEGUARD:-1}"
+RUST_FIX_STAGE="${RUST_FIX_STAGE:-1}"
+
+RUST_HOOK_STASH="${RUST_HOOK_STASH:-1}"
+RUST_HOOK_TYPOS="${RUST_HOOK_TYPOS:-1}"
+RUST_HOOK_LINEGUARD="${RUST_HOOK_LINEGUARD:-1}"
+RUST_HOOK_LINTSCOUT="${RUST_HOOK_LINTSCOUT:-1}"
+RUST_HOOK_FMT="${RUST_HOOK_FMT:-1}"
+RUST_HOOK_CHECK="${RUST_HOOK_CHECK:-1}"
+RUST_HOOK_CHECK_NO_DEFAULT="${RUST_HOOK_CHECK_NO_DEFAULT:-1}"
+RUST_HOOK_CLIPPY="${RUST_HOOK_CLIPPY:-1}"
+RUST_HOOK_TESTS="${RUST_HOOK_TESTS:-1}"
+RUST_HOOK_DOC="${RUST_HOOK_DOC:-1}"
+
+RUST_HOOK_FEATURES="${RUST_HOOK_FEATURES:---all-features}"
+RUST_TYPOS_REQUIRED="${RUST_TYPOS_REQUIRED:-0}"
+RUST_LINEGUARD_REQUIRED="${RUST_LINEGUARD_REQUIRED:-0}"
+RUST_LINTSCOUT_REQUIRED="${RUST_LINTSCOUT_REQUIRED:-0}"
+RUST_LINTSCOUT_PATH="${RUST_LINTSCOUT_PATH:-src}"
+RUST_LINTSCOUT_SCOUTS="${RUST_LINTSCOUT_SCOUTS:-clippy}"
+RUST_LINTSCOUT_EXCLUDE="${RUST_LINTSCOUT_EXCLUDE:-skills}"
+RUST_LINTSCOUT_THRESHOLD="${RUST_LINTSCOUT_THRESHOLD:-0}"
+
+# Word splitting is intended here: the value may hold several cargo flags.
+read -r -a CARGO_FEATURE_FLAGS <<< "${RUST_HOOK_FEATURES}"
+
+# Path of the patch holding the unstaged changes while the hook runs.
+UNSTAGED_PATCH=""
+
+# --------------------------------------------------------------------------
+# Output helpers
+# --------------------------------------------------------------------------
+
+info() { printf '\033[1;34m==>\033[0m %s\n' "${1}"; }
+ok() { printf '\033[1;32m  ok\033[0m %s\n' "${1}"; }
+fixed() { printf '\033[1;36m fix\033[0m %s\n' "${1}"; }
+warn() { printf '\033[1;33m warn\033[0m %s\n' "${1}"; }
+fail() { printf '\033[1;31m FAIL\033[0m %s\n' "${1}" >&2; }
+note() { printf '      %s\n' "${1}" >&2; }
+
+# --------------------------------------------------------------------------
+# Early exits
+# --------------------------------------------------------------------------
+
+# Explicit opt-out for the rare commit that must not be checked.
+if [[ "${SKIP_RUST_HOOKS:-0}" = "1" ]]; then
+    info "SKIP_RUST_HOOKS=1 -- skipping all Rust checks"
+    exit 0
+fi
+
+# Only run inside a Cargo project.
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "${REPO_ROOT}"
+
+# Where the Cargo workspace lives: the repository root by default, or the
+# directory RUST_HOOK_CARGO_DIR names. Git, the staged-file gate and the work
+# tree isolation below always work from the repository root; only the cargo
+# commands and typos run in the workspace directory. The value must be a
+# relative path that ends up inside the repository (symlinks and ".." are
+# resolved first), because it decides where code is built and executed.
+resolve_cargo_path() {
+    case "${RUST_HOOK_CARGO_DIR}" in
+        /*) return 1 ;;
+        *) ;;
+    esac
+    local root dir
+    root="$(pwd -P)"
+    dir="$(cd "${RUST_HOOK_CARGO_DIR}" 2> /dev/null && pwd -P)" || return 1
+    case "${dir}" in
+        "${root}" | "${root}"/*) printf '%s\n' "${dir}" ;;
+        *) return 1 ;;
+    esac
+}
+
+if ! CARGO_PATH="$(resolve_cargo_path)"; then
+    fail "RUST_HOOK_CARGO_DIR must name an existing directory inside the repository, as a relative path: ${RUST_HOOK_CARGO_DIR}"
+    exit 1
+fi
+REPO_PHYSICAL="$(pwd -P)"
+
+# git starts a hook with its repository variables set (GIT_INDEX_FILE,
+# GIT_PREFIX, GIT_DIR in a worktree, ...). The hook's own git commands need
+# them -- `commit -a` works through the temporary index they name -- but a
+# command the hook RUNS must never see them: a test suite that runs `git` in a
+# temporary directory would otherwise act on the repository being committed
+# to. That happened (2026-10-27): it set core.bare=true and a fixture [user]
+# identity in the real .git/config. The list comes from git itself, so a
+# variable added in a later git version is covered too.
+mapfile -t GIT_REPOSITORY_VARS < <(git rev-parse --local-env-vars)
+
+# Run a command in the workspace directory, without git's repository variables.
+in_cargo_dir() {
+    (
+        cd "${CARGO_PATH}" || exit 1
+        unset "${GIT_REPOSITORY_VARS[@]}"
+        "$@"
+    )
+}
+
+if [[ ! -f "${CARGO_PATH}/Cargo.toml" ]]; then
+    # A repository without Rust at its root is normal and gets no checks. A
+    # directory that was NAMED but holds no workspace is a mistake: a hook that
+    # silently checks nothing is worse than one that stops the commit.
+    if [[ "${CARGO_PATH}" != "${REPO_PHYSICAL}" ]]; then
+        fail "RUST_HOOK_CARGO_DIR=${RUST_HOOK_CARGO_DIR} has no Cargo.toml"
+        exit 1
+    fi
+    exit 0
+fi
+
+# Only run when the commit actually touches Rust sources or build metadata. A
+# workspace in a subdirectory counts only the staged files below it, so a Rust
+# file elsewhere in the repository does not start a build. quotePath is off so a
+# name with a non-ASCII letter is compared as it is, not as a quoted string.
+# Deletions count (D): removing a module the crate still declares breaks the
+# build, and a commit that only deletes must not slip through unchecked.
+CARGO_PREFIX=""
+if [[ "${CARGO_PATH}" != "${REPO_PHYSICAL}" ]]; then
+    CARGO_PREFIX="${CARGO_PATH#"${REPO_PHYSICAL}"/}/"
+fi
+
+# in_workspace -- keep the lines (repo-relative names) below the workspace.
+in_workspace() {
+    if [[ -z "${CARGO_PREFIX}" ]]; then
+        cat
+        return 0
+    fi
+    CARGO_PREFIX="${CARGO_PREFIX}" awk 'index($0, ENVIRON["CARGO_PREFIX"]) == 1'
+}
+
+STAGED_FILES="$(git -c core.quotePath=off diff --cached --name-only --diff-filter=ACMRD \
+    | in_workspace)"
+if ! printf '%s\n' "${STAGED_FILES}" \
+    | grep -Eq '(\.rs$|(^|/)Cargo\.(toml|lock)$|(^|/)(rustfmt|clippy)\.toml$)'; then
+    exit 0
+fi
+
+# --------------------------------------------------------------------------
+# Work tree isolation
+# --------------------------------------------------------------------------
+
+# Check exactly what is being committed, not what happens to lie in the work
+# tree. Unstaged modifications of tracked files are written to a patch, the
+# work tree is reset to the index, and the patch is re-applied on exit. This
+# is the same approach the "pre-commit" framework uses; unlike `git stash pop`
+# it cannot end in a merge conflict. Untracked files are left in place.
+restore_worktree() {
+    if [[ -z "${UNSTAGED_PATCH}" ]] || [[ ! -s "${UNSTAGED_PATCH}" ]]; then
+        rm -f "${UNSTAGED_PATCH}"
+        return 0
+    fi
+    if git apply --whitespace=nowarn "${UNSTAGED_PATCH}" 2> /dev/null; then
+        rm -f "${UNSTAGED_PATCH}"
+        return 0
+    fi
+    # Deliberately no `git apply --3way` here: it writes conflict markers into
+    # the files and leaves conflicted entries in the index, which is far worse
+    # than handing the patch back untouched. The auto-fix phase already checks
+    # up front whether the patch still applies and rolls its fixes back if not,
+    # so reaching this point should be rare.
+    fail "could not re-apply your unstaged changes"
+    note "they are preserved as a patch: ${UNSTAGED_PATCH}"
+    note "apply it manually with: git apply --3way ${UNSTAGED_PATCH}"
+}
+
+on_exit() {
+    # Put the work tree back, whatever the exit status.
+    restore_worktree
+}
+trap on_exit EXIT
+
+if [[ "${RUST_HOOK_STASH}" = "1" ]] && ! git diff --quiet; then
+    UNSTAGED_PATCH="$(mktemp -t rust-pre-commit.XXXXXX.patch)"
+    git diff --binary --no-color --no-ext-diff --ignore-submodules \
+        > "${UNSTAGED_PATCH}"
+    git checkout --quiet -- .
+fi
+
+# --------------------------------------------------------------------------
+# Tool availability
+# --------------------------------------------------------------------------
+
+if ! command -v cargo > /dev/null 2>&1; then
+    fail "required tool not found: cargo"
+    note "install Rust from https://rustup.rs"
+    exit 1
+fi
+
+have_rustfmt() { in_cargo_dir cargo fmt --version > /dev/null 2>&1; }
+
+# The files of this commit for lineguard, one per line. quotePath is off so that
+# a name with a non-ASCII letter reaches lineguard as it is, not as an escaped,
+# quoted string.
+lineguard_files() {
+    git -c core.quotePath=off diff --cached --name-only --diff-filter=ACMR
+}
+have_clippy() { in_cargo_dir cargo clippy --version > /dev/null 2>&1; }
+
+# The files this commit adds or changes, as staged before any auto-fix. Only
+# these (and a Cargo.lock beside a staged manifest) may be staged by the
+# auto-fix: a fixer that also rewrote an untouched file must not smuggle that
+# file into the commit.
+COMMIT_FILES="$(lineguard_files)"
+
+# commit_split keep|drop -- of the names on stdin, print those the auto-fix may
+# stage (keep) or those it must put back (drop). A Cargo.lock counts as part of
+# the commit when the commit changes a Cargo.toml.
+commit_split() {
+    COMMIT_FILES="${COMMIT_FILES}" awk -v mode="${1}" '
+        BEGIN {
+            n = split(ENVIRON["COMMIT_FILES"], names, "\n")
+            for (i = 1; i <= n; i++) {
+                if (names[i] == "") continue
+                staged[names[i]] = 1
+                if (names[i] ~ /(^|\/)Cargo\.toml$/) manifest = 1
+            }
+        }
+        $0 == "" { next }
+        {
+            mine = ($0 in staged) || (manifest && $0 ~ /(^|\/)Cargo\.lock$/)
+            if ((mode == "keep") == (mine == 1)) print
+        }'
+}
+
+# --------------------------------------------------------------------------
+# Phase 1: auto-fix
+# --------------------------------------------------------------------------
+
+if [[ "${RUST_HOOK_AUTOFIX}" = "1" ]]; then
+    info "auto-fix: repairing what can be repaired mechanically"
+
+    # 1. Formatting. Deterministic and never changes behaviour.
+    if [[ "${RUST_FIX_FMT}" = "1" ]] && have_rustfmt; then
+        in_cargo_dir cargo fmt --all
+    fi
+
+    # 2. Clippy's own machine-applicable suggestions. --allow-staged and
+    #    --allow-dirty are needed because the index (and possibly the work
+    #    tree) is not clean while a commit is in progress. --fix already
+    #    implies --no-deps and --all-targets.
+    if [[ "${RUST_FIX_CLIPPY}" = "1" ]] && have_clippy; then
+        if ! in_cargo_dir cargo clippy --fix --allow-staged --allow-dirty \
+            --workspace "${CARGO_FEATURE_FLAGS[@]}" > /dev/null 2>&1; then
+            warn "cargo clippy --fix did not complete; continuing to the checks"
+        fi
+    fi
+
+    # 3. Keep Cargo.lock in step with the manifests. --workspace restricts the
+    #    update to the workspace's own packages, so third-party dependencies
+    #    are not silently bumped.
+    if [[ "${RUST_FIX_LOCKFILE}" = "1" ]]; then
+        if ! in_cargo_dir cargo update --workspace --quiet > /dev/null 2>&1; then
+            warn "cargo update --workspace failed (offline?); continuing"
+        fi
+    fi
+
+    # 4. A fix can leave the result unformatted, so format once more.
+    if [[ "${RUST_FIX_FMT}" = "1" ]] && have_rustfmt; then
+        in_cargo_dir cargo fmt --all
+    fi
+
+    # 5. Line hygiene. lineguard --fix repairs a missing final newline, blank
+    #    lines at the end of a file and trailing spaces in the files of this
+    #    commit; binary files are skipped by lineguard itself, and the paths of
+    #    a .lineguardrc are left alone. Optional: without the binary this step
+    #    does nothing and the verify phase says so. Because the work tree was
+    #    reset to the index above, what changes here is repair only. A Markdown
+    #    line break made of two trailing spaces is removed as well; write it as
+    #    a backslash or <br> instead.
+    if [[ "${RUST_FIX_LINEGUARD}" = "1" ]] && [[ "${RUST_HOOK_LINEGUARD}" = "1" ]] \
+        && command -v lineguard > /dev/null 2>&1; then
+        LINEGUARD_FIX_FILES="$(lineguard_files)"
+        if [[ -n "${LINEGUARD_FIX_FILES}" ]] \
+            && ! printf '%s\n' "${LINEGUARD_FIX_FILES}" \
+                | lineguard --stdin --fix --quiet --no-color > /dev/null 2>&1; then
+            warn "lineguard --fix did not complete; continuing to the checks"
+        fi
+    fi
+
+    # Report and stage whatever the fixers touched. Because the work tree was
+    # reset to the index above, every modification here is fixer output.
+    FIXED_FILES="$(git -c core.quotePath=off diff --name-only)"
+
+    # Repairs to files this commit does not touch are put back as committed:
+    # `cargo fmt --all` reformats the whole workspace, and staging all of it
+    # would sweep unrelated files into the commit. Only with isolation on --
+    # without it the work tree also holds your own unstaged edits.
+    if [[ -n "${FIXED_FILES}" && "${RUST_HOOK_STASH}" == "1" ]]; then
+        OUTSIDE_FILES="$(printf '%s\n' "${FIXED_FILES}" | commit_split drop)"
+        if [[ -n "${OUTSIDE_FILES}" ]]; then
+            printf '%s\n' "${OUTSIDE_FILES}" \
+                | git --literal-pathspecs checkout --quiet --pathspec-from-file=-
+            warn "auto-fix also changed files outside this commit; left as committed:"
+            while IFS= read -r file; do
+                note "${file}"
+            done <<< "${OUTSIDE_FILES}"
+            note "repair them in a separate commit; the checks below still see them"
+        fi
+        FIXED_FILES="$(printf '%s\n' "${FIXED_FILES}" | commit_split keep)"
+    fi
+
+    if [[ -z "${FIXED_FILES}" ]]; then
+        ok "nothing to auto-fix"
+    else
+        # Your unstaged work comes first. If a fix rewrote the very lines your
+        # saved patch touches, the patch can no longer be applied afterwards --
+        # so roll the fixes back rather than lose the patch. This mirrors what
+        # the "pre-commit" framework does in the same situation.
+        if [[ -n "${UNSTAGED_PATCH}" ]] && [[ -s "${UNSTAGED_PATCH}" ]] \
+            && ! git apply --check --whitespace=nowarn "${UNSTAGED_PATCH}" \
+                2> /dev/null; then
+            git checkout --quiet -- .
+            warn "auto-fixes collided with your unstaged changes -- rolled back"
+            note "commit or stash your unstaged work, then commit again"
+        else
+            while IFS= read -r file; do
+                fixed "${file}"
+            done <<< "${FIXED_FILES}"
+
+            if [[ "${RUST_FIX_STAGE}" != "1" ]]; then
+                warn "fixes were left unstaged (RUST_FIX_STAGE=0)"
+            elif [[ "${RUST_HOOK_STASH}" != "1" ]]; then
+                # Without isolation the work tree also holds your own unstaged
+                # edits, and staging everything would sweep them into the commit.
+                warn "fixes not staged automatically (RUST_HOOK_STASH=0)"
+                note "stage them yourself with: git add -u"
+            else
+                printf '%s\n' "${FIXED_FILES}" \
+                    | git --literal-pathspecs add --pathspec-from-file=-
+                ok "auto-fixes staged and included in this commit"
+            fi
+        fi
+    fi
+fi
+
+# --------------------------------------------------------------------------
+# Phase 2, step 0: spell check (typos)
+# --------------------------------------------------------------------------
+
+# typos scans identifiers, comments and docs. It respects .gitignore, so the
+# target/ directory is not scanned. It is a separate tool, so a missing binary
+# is only fatal when RUST_TYPOS_REQUIRED=1. Deliberately a check, not an
+# auto-fix: `typos -w` rewrites source, and auto-correcting an identifier can
+# silently change an API. Put genuine false positives (crate names, jargon)
+# into a `typos.toml` config at the repo root rather than disabling this step.
+if [[ "${RUST_HOOK_TYPOS}" = "1" ]]; then
+    if ! command -v typos > /dev/null 2>&1; then
+        if [[ "${RUST_TYPOS_REQUIRED}" = "1" ]]; then
+            fail "typos is not installed"
+            note "cargo install typos-cli --locked"
+            note "or set RUST_TYPOS_REQUIRED=0 to downgrade this to a warning"
+            exit 1
+        fi
+        warn "typos not installed -- spell check skipped"
+    else
+        # The files of THIS commit below the workspace, not the whole tree: a
+        # stale misspelling in an untouched file, or an untracked scratch file,
+        # must not block an unrelated clean commit, and vendored trees or other
+        # languages beside the workspace are not what this gate is about. The
+        # list goes in on stdin and typos runs from the repository root, so a
+        # typos.toml there is found; --force-exclude keeps its extend-exclude
+        # paths excluded even though they are named explicitly.
+        TYPOS_FILES="$(lineguard_files | in_workspace)"
+        if [[ -z "${TYPOS_FILES}" ]]; then
+            info "typos: no files to check (the commit only deletes)"
+        else
+            info "typos: spell check of the files of this commit"
+            # typos exits 2 when it finds something, 0 when clean, other
+            # non-zero on an internal error; any non-zero blocks the commit.
+            if ! printf '%s\n' "${TYPOS_FILES}" | typos --force-exclude --file-list -; then
+                fail "typos found likely misspellings"
+                note "fix them, apply 'typos -w', or allowlist in typos.toml"
+                exit 1
+            fi
+            ok "no typos found"
+        fi
+    fi
+fi
+
+# --------------------------------------------------------------------------
+# Phase 2, step 1: line hygiene (lineguard)
+# --------------------------------------------------------------------------
+
+# lineguard checks the files of THIS commit for a missing final newline, blank
+# lines at the end of a file and trailing spaces. The repair is Phase 1's job
+# (step 6 there); this is the safety net behind it, and the check that counts
+# when the repair is switched off (RUST_FIX_LINEGUARD=0, RUST_HOOK_AUTOFIX=0).
+# It is optional like typos: a missing binary only warns unless
+# RUST_LINEGUARD_REQUIRED=1. Only the staged files are handed over, so a file
+# the commit does not touch cannot block it; lineguard skips binary files
+# itself, and a `.lineguardrc` at the repo root lists the paths to ignore
+# (generated reports, fixtures with trailing spaces).
+if [[ "${RUST_HOOK_LINEGUARD}" = "1" ]]; then
+    if ! command -v lineguard > /dev/null 2>&1; then
+        if [[ "${RUST_LINEGUARD_REQUIRED}" = "1" ]]; then
+            fail "lineguard is not installed"
+            note "cargo install lineguard --locked"
+            note "or set RUST_LINEGUARD_REQUIRED=0 to downgrade this to a warning"
+            exit 1
+        fi
+        warn "lineguard not installed -- line hygiene check skipped"
+    else
+        info "lineguard: final newline and trailing spaces (files of this commit)"
+        LINEGUARD_FILES="$(lineguard_files)"
+        # lineguard exits 1 when it finds something, 0 when clean and 2 to 4 on
+        # a usage, I/O or configuration error; any non-zero blocks the commit.
+        # A commit that only deletes files has nothing to check.
+        if [[ -n "${LINEGUARD_FILES}" ]] \
+            && ! printf '%s\n' "${LINEGUARD_FILES}" | lineguard --stdin --no-color; then
+            fail "lineguard found line-ending or whitespace problems"
+            note "fix them (lineguard --fix <file>), or ignore a path in .lineguardrc"
+            exit 1
+        fi
+        ok "no line-ending or whitespace problems"
+    fi
+fi
+
+# --------------------------------------------------------------------------
+# Phase 2, step 2: lint suppressions (lintscout)
+# --------------------------------------------------------------------------
+
+# lintscout counts the lint-suppression directives of a source tree; for Rust
+# that is every `#[allow(clippy::...)]` (the scout `clippy`). It reads only the
+# source directory RUST_LINTSCOUT_PATH (default src), so vendored trees such as
+# skills/ are never scanned, and RUST_LINTSCOUT_EXCLUDE (default skills) keeps
+# them out when the path is widened to the repo root. A project without that
+# directory skips the step. Optional like typos: a missing binary only warns
+# unless RUST_LINTSCOUT_REQUIRED=1.
+#
+# By default the step blocks above RUST_LINTSCOUT_THRESHOLD=0: a suppression is
+# `#[expect(lint, reason = "...")]`, never `#[allow]`, so a new one is refused.
+# A code base that still carries some sets N to today's count in hooks.env and
+# lowers it whenever one goes away (a ratchet); RUST_LINTSCOUT_THRESHOLD=report
+# only prints the number. lintscout exits 0 for "not above the threshold"
+# (without one: no finding), 1 for "above" and 2 on a runtime error.
+if [[ "${RUST_HOOK_LINTSCOUT}" = "1" ]]; then
+    case "${RUST_LINTSCOUT_THRESHOLD}" in
+        report) ;;
+        '' | *[!0-9]*)
+            fail "RUST_LINTSCOUT_THRESHOLD must be a number or 'report': ${RUST_LINTSCOUT_THRESHOLD}"
+            exit 1
+            ;;
+        *) ;;
+    esac
+    if ! command -v lintscout > /dev/null 2>&1; then
+        if [[ "${RUST_LINTSCOUT_REQUIRED}" = "1" ]]; then
+            fail "lintscout is not installed"
+            note "cargo install lintscout --locked"
+            note "or set RUST_LINTSCOUT_REQUIRED=0 to downgrade this to a warning"
+            exit 1
+        fi
+        warn "lintscout not installed -- lint-suppression check skipped"
+    elif [[ ! -d "${RUST_LINTSCOUT_PATH}" ]]; then
+        info "lintscout: no ${RUST_LINTSCOUT_PATH} directory -- check skipped"
+    else
+        info "lintscout: lint suppressions in ${RUST_LINTSCOUT_PATH}/"
+        LINTSCOUT_ARGS=(--scouts "${RUST_LINTSCOUT_SCOUTS}" \
+            --exclude "${RUST_LINTSCOUT_EXCLUDE}")
+        LINTSCOUT_RC=0
+        if [[ "${RUST_LINTSCOUT_THRESHOLD}" == "report" ]]; then
+            # Report only. lintscout exits 1 when it finds anything, which is
+            # no failure here; only a runtime error (2) is.
+            LINTSCOUT_COUNT="$(lintscout "${LINTSCOUT_ARGS[@]}" --format count \
+                "${RUST_LINTSCOUT_PATH}")" || LINTSCOUT_RC=$?
+            if [[ "${LINTSCOUT_RC}" -gt 1 ]]; then
+                fail "lintscout failed (exit ${LINTSCOUT_RC})"
+                exit 1
+            fi
+            ok "${LINTSCOUT_COUNT} lint-suppression directives in ${RUST_LINTSCOUT_PATH}/ (report only; a number in RUST_LINTSCOUT_THRESHOLD makes it a gate)"
+        else
+            lintscout "${LINTSCOUT_ARGS[@]}" \
+                --pass-threshold "${RUST_LINTSCOUT_THRESHOLD}" \
+                "${RUST_LINTSCOUT_PATH}" || LINTSCOUT_RC=$?
+            case "${LINTSCOUT_RC}" in
+                0) ok "no more than ${RUST_LINTSCOUT_THRESHOLD} lint-suppression directives in ${RUST_LINTSCOUT_PATH}/" ;;
+                1)
+                    fail "more than ${RUST_LINTSCOUT_THRESHOLD} lint-suppression directives in ${RUST_LINTSCOUT_PATH}/"
+                    note "remove one, or raise RUST_LINTSCOUT_THRESHOLD in hooks.env with a reason"
+                    exit 1
+                    ;;
+                *)
+                    fail "lintscout failed (exit ${LINTSCOUT_RC})"
+                    exit 1
+                    ;;
+            esac
+        fi
+    fi
+fi
+
+# --------------------------------------------------------------------------
+# Phase 2, step 3: formatting
+# --------------------------------------------------------------------------
+
+if [[ "${RUST_HOOK_FMT}" = "1" ]]; then
+    if ! have_rustfmt; then
+        fail "rustfmt is not installed"
+        note "rustup component add rustfmt"
+        exit 1
+    fi
+
+    info "rustfmt: cargo fmt --all --check"
+    if ! in_cargo_dir cargo fmt --all --check; then
+        fail "formatting differs from rustfmt"
+        note "fix it with: cargo fmt --all"
+        exit 1
+    fi
+    ok "formatting is clean"
+fi
+
+# --------------------------------------------------------------------------
+# Phase 2, step 4: compile check (cargo check)
+# --------------------------------------------------------------------------
+
+# Every target (lib, bins, tests, examples, benches) with the configured
+# features must compile. clippy compiles too, but it can be switched off or be
+# missing; this is the build gate that stands on its own, and it fails fast
+# with the compiler's own message before the slower steps start.
+if [[ "${RUST_HOOK_CHECK}" == "1" ]]; then
+    info "check: cargo check --workspace --all-targets ${RUST_HOOK_FEATURES}"
+    if ! in_cargo_dir cargo check --workspace --all-targets "${CARGO_FEATURE_FLAGS[@]}"; then
+        fail "the workspace does not compile"
+        exit 1
+    fi
+    ok "the workspace compiles"
+
+    # The other end of the feature space: --all-features proves the build with
+    # everything on, and code that uses a feature-gated item without its #[cfg]
+    # still compiles there -- but breaks for every dependent that sets
+    # default-features = false. Libraries and binaries only: tests and
+    # examples may legitimately assume the default features.
+    if [[ "${RUST_HOOK_CHECK_NO_DEFAULT}" == "1" ]]; then
+        info "check: cargo check --workspace --no-default-features"
+        if ! in_cargo_dir cargo check --workspace --no-default-features; then
+            fail "the workspace does not compile without its default features"
+            note "gate the code with #[cfg(feature = ...)], or set RUST_HOOK_CHECK_NO_DEFAULT=0 with a reason"
+            exit 1
+        fi
+        ok "the workspace compiles without its default features"
+    fi
+fi
+
+# --------------------------------------------------------------------------
+# Phase 2, step 5: clippy
+# --------------------------------------------------------------------------
+
+if [[ "${RUST_HOOK_CLIPPY}" = "1" ]]; then
+    if ! have_clippy; then
+        fail "clippy is not installed"
+        note "rustup component add clippy"
+        exit 1
+    fi
+
+    info "clippy: every warning is an error"
+    if ! in_cargo_dir cargo clippy --workspace --all-targets "${CARGO_FEATURE_FLAGS[@]}" \
+        -- -D warnings; then
+        fail "clippy reported findings that cannot be fixed mechanically"
+        note "fix them, or justify each one with an #[allow(...)] and a comment"
+        exit 1
+    fi
+    ok "clippy is clean"
+fi
+
+# --------------------------------------------------------------------------
+# Phase 2, step 6: tests, including documentation tests
+# --------------------------------------------------------------------------
+
+if [[ "${RUST_HOOK_TESTS}" = "1" ]]; then
+    # --all-targets covers unit, integration, benches and examples, but it
+    # deliberately excludes doctests, so they get their own run below.
+    info "tests: unit, integration, examples"
+    if ! in_cargo_dir cargo test --workspace "${CARGO_FEATURE_FLAGS[@]}" --all-targets; then
+        fail "tests failed"
+        exit 1
+    fi
+    ok "tests passed"
+
+    info "tests: doctests (cargo test --doc)"
+    if ! in_cargo_dir cargo test --workspace "${CARGO_FEATURE_FLAGS[@]}" --doc; then
+        fail "doctests failed"
+        note "examples in /// doc comments must compile and run"
+        exit 1
+    fi
+    ok "doctests passed"
+else
+    info "tests: skipped (RUST_HOOK_TESTS=0)"
+fi
+
+# --------------------------------------------------------------------------
+# Phase 2, step 7: documentation build (broken intra-doc links)
+# --------------------------------------------------------------------------
+
+# RUSTDOCFLAGS="-D warnings" turns every rustdoc lint into an error; the one
+# that matters most here is rustdoc::broken_intra_doc_links, which is only a
+# warning by default and so never fails a normal build. --no-deps keeps it to
+# this workspace's own crates. rustdoc ships with the toolchain, so there is no
+# separate binary to check for.
+if [[ "${RUST_HOOK_DOC}" = "1" ]]; then
+    info "docs: cargo doc --no-deps (broken links are errors)"
+    if ! RUSTDOCFLAGS="-D warnings" \
+        in_cargo_dir cargo doc --no-deps --workspace "${CARGO_FEATURE_FLAGS[@]}"; then
+        fail "documentation build failed"
+        note "fix broken [\`links\`] and other rustdoc warnings"
+        exit 1
+    fi
+    ok "documentation builds cleanly"
+fi
+
+printf '\033[1;32mAll Rust pre-commit checks passed.\033[0m\n'
+exit 0

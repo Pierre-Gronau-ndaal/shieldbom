@@ -7,6 +7,11 @@ use tracing_subscriber::EnvFilter;
 
 use cli::{Cli, Commands};
 
+/// mimalloc in secure mode: guard pages, encrypted free lists and randomized
+/// allocation make heap corruption in a C dependency harder to exploit.
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 #[tokio::main]
 async fn main() -> Result<()> {
     tracing_subscriber::fmt()

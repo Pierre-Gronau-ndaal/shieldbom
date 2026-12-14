@@ -72,5 +72,21 @@ sha2 = "0.10"
 hex = "0.4"
 rand = "0.8"
 
+# Memory allocator: mimalloc in secure mode (guard pages, encrypted free lists,
+# randomized allocation). Deliberately not target-gated: see
+# skills/rust-hardening, "Secure allocator".
+mimalloc = { version = "0.1", default-features = false, features = ["secure"] }
+
 # Internal
 shieldbom-core = { version = "0.3.5", path = "crates/shieldbom-core" }
+
+# Release hardening (skills/rust-hardening, "Compiler hardening"). The ELF
+# linker mitigations (PIE, Full RELRO, NX) are set per target in
+# .cargo/config.toml and checked on the built binary by
+# scripts/verify_elf_hardening.sh.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
+overflow-checks = true

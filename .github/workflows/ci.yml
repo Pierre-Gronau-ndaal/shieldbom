@@ -39,3 +39,50 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo test
+
+  # Release binaries must carry PIE, Full RELRO and NX (skills/rust-hardening-elf).
+  # The flags live in .cargo/config.toml; this job checks the built ELF files,
+  # because a flag that never reached the linker looks the same in the config.
+  elf-hardening:
+    name: ELF hardening (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            packages: -p shieldbom -p shieldbom-server
+            binaries: shieldbom shieldbom-server
+          - target: aarch64-unknown-linux-musl
+            use_cross: true
+            packages: -p shieldbom
+            binaries: shieldbom
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      - name: Install cross
+        if: matrix.use_cross
+        run: cargo install cross --locked
+      - name: Build release binaries
+        run: ${{ matrix.use_cross && 'cross' || 'cargo' }} build --release --locked --target ${{ matrix.target }} ${{ matrix.packages }}
+      - name: Verify PIE, Full RELRO and NX
+        run: |
+          bins=()
+          for b in ${{ matrix.binaries }}; do bins+=("target/${{ matrix.target }}/release/${b}"); done
+          bash scripts/verify_elf_hardening.sh --no-emoji "${bins[@]}"
+
+  shell:
+    name: Shell scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install bats
+        run: sudo apt-get update && sudo apt-get install -y bats
+      - run: bash -n scripts/verify_elf_hardening.sh
+      - run: shellcheck -o all scripts/verify_elf_hardening.sh
+      - run: bats scripts/verify_elf_hardening.bats
