@@ -564,6 +564,13 @@ mod tests {
         assert!(html.contains("shieldbom-scan-"));
     }
 
+    /// HTML-escape `s` the way Tera's autoescape does.
+    fn esc(s: &str) -> String {
+        let mut buf = Vec::new();
+        tera::escape_html(s, &mut buf).unwrap();
+        String::from_utf8(buf).unwrap()
+    }
+
     fn filled_metadata() -> ProductMetadata {
         ProductMetadata {
             product_name: Some("Acme Gateway".to_string()),
@@ -789,7 +796,7 @@ mod tests {
         let html = render_cra(&report, &filled_metadata()).unwrap();
 
         // Guards against the template drifting from a revised DISCLAIMER.
-        assert!(html.contains(&tera::escape_html(super::super::DISCLAIMER)));
+        assert!(html.contains(&esc(super::super::DISCLAIMER)));
     }
 
     #[test]
@@ -878,8 +885,8 @@ mod tests {
 
         // Reference the constants so a change to the placeholder text cannot leave
         // this test asserting on a string that no longer exists (Ren P2-6).
-        assert!(html.contains(&tera::escape_html(DEFAULT_SUPPORT_PERIOD)));
-        assert!(html.contains(&tera::escape_html(DEFAULT_UPDATE_MECHANISM)));
+        assert!(html.contains(&esc(DEFAULT_SUPPORT_PERIOD)));
+        assert!(html.contains(&esc(DEFAULT_UPDATE_MECHANISM)));
         assert!(html.contains("Annex I, Part II, points (7)-(8)"));
     }
 
@@ -1416,5 +1423,21 @@ mod tests {
         let checklist = build_checklist(&kev_report(), &ProductMetadata::default());
         assert!(!checklist[0].evidence.contains("unconfirmed"));
         assert!(!checklist.last().unwrap().evidence.contains("unconfirmed"));
+    }
+
+    /// Baseline test for the tera upgrade: manufacturer-supplied fields are
+    /// HTML-escaped in the CRA report.
+    #[test]
+    fn test_render_cra_escapes_product_metadata() {
+        let report = sample_report();
+        let product = ProductMetadata {
+            product_name: Some("<img src=x onerror=alert(1)>".to_string()),
+            manufacturer: Some("A & \"B\"".to_string()),
+            ..filled_metadata()
+        };
+        let html = render_cra(&report, &product).unwrap();
+        assert!(!html.contains("<img src=x"));
+        assert!(html.contains("&lt;img src=x onerror=alert(1)&gt;"));
+        assert!(html.contains("A &amp; &quot;B&quot;"));
     }
 }

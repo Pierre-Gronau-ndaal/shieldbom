@@ -1,5 +1,6 @@
 pub mod db;
 pub mod errors;
+pub mod http;
 pub mod license;
 pub mod models;
 pub mod parser;

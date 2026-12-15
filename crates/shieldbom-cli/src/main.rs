@@ -208,7 +208,7 @@ mod commands {
     ) -> Result<()> {
         eprintln!("Syncing scan results to {}...", server_url);
 
-        let client = reqwest::Client::new();
+        let client = shieldbom_core::http::client_builder()?.build()?;
         let url = format!("{}/api/v1/scans", server_url.trim_end_matches('/'));
 
         let response = client

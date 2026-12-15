@@ -467,4 +467,43 @@ mod tests {
             &report_with_gaps(0).with_unverified(vec!["zlib1g@1".to_string()])
         ));
     }
+
+    /// Baseline test for the colored upgrade: the escape codes for every
+    /// style the terminal report uses stay byte-for-byte the same.
+    #[test]
+    fn colour_escape_codes_are_stable() {
+        colored::control::set_override(true);
+        let got = [
+            format_severity_count(3, Severity::Critical),
+            format_severity_count(3, Severity::High),
+            format_severity_count(3, Severity::Medium),
+            format_severity_count(3, Severity::Low),
+            format_severity_count(3, Severity::Unknown),
+            "x".bold().underline().to_string(),
+            "x".dimmed().to_string(),
+            "x".green().bold().to_string(),
+            "x".green().to_string(),
+        ];
+        colored::control::unset_override();
+        assert_eq!(
+            got,
+            [
+                "\u{1b}[1;31m3\u{1b}[0m",
+                "\u{1b}[31m3\u{1b}[0m",
+                "\u{1b}[33m3\u{1b}[0m",
+                "\u{1b}[34m3\u{1b}[0m",
+                "3",
+                "\u{1b}[1;4mx\u{1b}[0m",
+                "\u{1b}[2mx\u{1b}[0m",
+                "\u{1b}[1;32mx\u{1b}[0m",
+                "\u{1b}[32mx\u{1b}[0m",
+            ]
+        );
+        for s in &got[..5] {
+            assert_eq!(strip_ansi(s), "3");
+        }
+        for s in &got[5..] {
+            assert_eq!(strip_ansi(s), "x");
+        }
+    }
 }

@@ -216,7 +216,7 @@ pub async fn update() -> Result<()> {
 
     eprintln!("Database location: {}", db_path.display());
 
-    let client = reqwest::Client::builder()
+    let client = crate::http::client_builder()?
         .timeout(std::time::Duration::from_secs(30))
         .build()?;
 

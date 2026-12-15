@@ -18,7 +18,10 @@ serde_json = "1"
 quick-xml = { version = "0.42", features = ["serialize"] }
 
 # HTTP
-reqwest = { version = "0.12", features = ["json", "rustls-tls"], default-features = false }
+reqwest = { version = "0.13", features = ["json", "query", "rustls-no-provider"], default-features = false }
+# TLS for reqwest: ring provider and the bundled Mozilla roots (see shieldbom-core src/http.rs)
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+webpki-root-certs = "1"
 
 # Async
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
@@ -27,20 +30,13 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 rusqlite = { version = "0.44", features = ["bundled"] }
 
 # Output
-tabled = "0.15"
-colored = "2"
+colored = "3"
 
 # Templating
-tera = "1"
+tera = "2"
 
 # Time
 chrono = { version = "0.4", features = ["serde"] }
-
-# Version comparison
-semver = { version = "1", features = ["serde"] }
-
-# Compression (OSV data dump)
-flate2 = "1"
 
 # Error handling
 thiserror = "2"
@@ -49,9 +45,6 @@ anyhow = "1"
 # Logging
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-
-# Package URL
-packageurl = "0.3"
 
 # CLI
 clap = { version = "4", features = ["derive", "env"] }
@@ -66,13 +59,12 @@ predicates = "3"
 
 # Web framework
 axum = "0.8"
-tower-http = { version = "0.6", features = ["cors", "trace"] }
 uuid = { version = "1", features = ["v4"] }
 
 # Crypto
-sha2 = "0.10"
+sha2 = "0.11"
 hex = "0.4"
-rand = "0.8"
+rand = "0.10"
 
 # Memory allocator: mimalloc in secure mode (guard pages, encrypted free lists,
 # randomized allocation). Deliberately not target-gated: see

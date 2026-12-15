@@ -34,7 +34,7 @@ struct KevEntry {
 /// decides whether that makes the scan incomplete.
 pub async fn fetch_kev_lookup() -> Result<HashMap<String, Option<NaiveDate>>> {
     // Identify the client honestly; some servers refuse requests with no User-Agent.
-    let client = reqwest::Client::builder()
+    let client = crate::http::client_builder()?
         .user_agent(concat!("shieldbom/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(std::time::Duration::from_secs(10))
         .timeout(std::time::Duration::from_secs(30))
