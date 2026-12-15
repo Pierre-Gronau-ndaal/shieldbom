@@ -6,3 +6,7 @@
 Siz = "Siz"
 # French, in a .markdownlint.yaml comment ("le chef de projet").
 projet = "projet"
+# Eclipse Mosquitto, the MQTT broker (a component in the example SBOMs).
+mosquitto = "mosquitto"
+# Accepted variant spelling, used throughout version.rs.
+unparseable = "unparseable"

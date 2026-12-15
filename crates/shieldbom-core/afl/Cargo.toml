@@ -1,0 +1,45 @@
+# AFL++ targets (cargo-afl): the third engine (skills/rust-fuzzing). Same
+# fuzz_drive bodies as ../fuzz. Keep `afl` on the minor of the installed
+# cargo-afl (0.18).
+#   cargo afl build && cargo afl fuzz -i ../fuzz/corpus/<target> -o out target/debug/afl_<target>
+
+[package]
+name = "shieldbom-core-afl"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+afl = "0.18"
+shieldbom-core = { path = "..", default-features = false }
+
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "afl_cyclonedx_json"
+path = "fuzz_targets/afl_cyclonedx_json.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "afl_cyclonedx_xml"
+path = "fuzz_targets/afl_cyclonedx_xml.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "afl_spdx_json"
+path = "fuzz_targets/afl_spdx_json.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "afl_spdx_tag_value"
+path = "fuzz_targets/afl_spdx_tag_value.rs"
+test = false
+doc = false
+bench = false

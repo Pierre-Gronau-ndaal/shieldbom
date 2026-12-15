@@ -1,0 +1,125 @@
+name: Deep testing
+
+# The slow tiers of skills/rust-testing: fuzzing (four engines), Kani proofs,
+# Miri, a long proptest sweep and mutation testing. Too slow for every PR;
+# run nightly and on demand. The fast tiers (unit, proptest at 256-1024
+# cases, the fuzz_drive totality suite) run in ci.yml on every PR.
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  fuzz:
+    name: cargo-fuzz (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [cyclonedx_json, cyclonedx_xml, spdx_json, spdx_tag_value]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/shieldbom-core/fuzz
+      - run: cargo install cargo-fuzz --locked
+      - name: Fuzz 15 minutes (parser surface)
+        working-directory: crates/shieldbom-core
+        run: |
+          mkdir -p /tmp/corpus
+          cargo +nightly fuzz run fuzz_${{ matrix.target }} /tmp/corpus fuzz/corpus/fuzz_${{ matrix.target }} -- -max_total_time=900
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-artifacts-${{ matrix.target }}
+          path: crates/shieldbom-core/fuzz/artifacts
+
+  fuzz-engines:
+    name: honggfuzz, AFL++ and test-fuzz build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+      - run: sudo apt-get update && sudo apt-get install -y binutils-dev libunwind-dev
+      - run: cargo install cargo-hongg cargo-afl --locked
+      - run: cargo install cargo-test-fuzz --version 8.1.1 --locked
+      - name: honggfuzz targets build
+        working-directory: crates/shieldbom-core/hfuzz
+        run: cargo build
+      - name: AFL++ targets build
+        working-directory: crates/shieldbom-core/afl
+        run: cargo afl config --build && cargo afl build
+      - name: test-fuzz corpus capture and a short run per wrapper
+        run: |
+          cargo test -p shieldbom-core --lib parser::tests::test_fuzz_wrappers
+          for t in tf_cyclonedx_json tf_cyclonedx_xml tf_spdx_json tf_spdx_tag_value; do
+            cargo test-fuzz -p shieldbom-core --exact --target "$t" --max-total-time 60
+          done
+
+  kani:
+    name: Kani proofs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Kani (pinned, skills/rust-kani rule 7)
+        run: cargo install --locked kani-verifier --version 0.68.0 && cargo kani setup
+      - working-directory: crates/shieldbom-core
+        run: cargo kani
+
+  miri:
+    name: Miri (pure modules)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: miri
+      # SQLite (C) and network code cannot run under Miri; the pure parsing,
+      # version and license modules can. test-fuzz's generated tests spawn
+      # processes and are skipped.
+      - run: 'cargo +nightly miri test -p shieldbom-core --lib -- version:: license:: parser:: --skip auto_generate --skip test_fuzz_wrappers'
+        env:
+          MIRIFLAGS: -Zmiri-disable-isolation
+          PROPTEST_CASES: "16"
+
+  proptest-long:
+    name: proptest long sweep
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test -p shieldbom-core --test proptest_version --test proptest_license --test proptest_parser
+        env:
+          PROPTEST_CASES: "4096"
+
+  mutants:
+    name: cargo-mutants (shieldbom-core)
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo install cargo-mutants cargo-nextest --locked
+      - run: cargo mutants -p shieldbom-core -j 4 --no-shuffle || true
+      - name: Mutation score (floor 90%, skills/rust-cargo-mutants)
+        run: |
+          python3 - <<'PY'
+          import json, sys
+          o = json.load(open("mutants.out/outcomes.json"))
+          d = o["caught"] + o["missed"] + o["timeout"]
+          score = 100.0 * o["caught"] / d if d else 100.0
+          print(f"mutation score {score:.1f}% (caught={o['caught']} missed={o['missed']} timeout={o['timeout']} unviable={o['unviable']})")
+          sys.exit(0 if score >= 90 else 1)
+          PY
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutants-out
+          path: mutants.out

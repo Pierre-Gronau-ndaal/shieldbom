@@ -58,6 +58,8 @@ clap = { version = "4", features = ["derive", "env"] }
 
 # Dev
 insta = { version = "1", features = ["json"] }
+proptest = "1.12"
+criterion = { version = "0.8", features = ["html_reports"] }
 tempfile = "3"
 assert_cmd = "2"
 predicates = "3"
@@ -90,3 +92,9 @@ codegen-units = 1
 panic = "abort"
 strip = "symbols"
 overflow-checks = true
+
+# Per-mutant rebuilds without debug info; required by profile = "mutants" in
+# .cargo/mutants.toml (skills/rust-cargo-mutants).
+[profile.mutants]
+inherits = "test"
+debug = "none"

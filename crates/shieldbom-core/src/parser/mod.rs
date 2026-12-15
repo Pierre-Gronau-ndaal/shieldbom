@@ -118,9 +118,89 @@ fn detect_format(path: &Path, content: &str) -> Result<SourceFormat> {
     .into())
 }
 
+/// Fuzz entry points: one body per parser, shared by every engine
+/// (cargo-fuzz, honggfuzz, AFL++, test-fuzz) and by the proptest totality
+/// suite (skills/rust-fuzzing, "The shared `fuzz_drive` pattern").
+///
+/// Each body takes untrusted bytes, never panics on them, and panics on
+/// purpose when a parsed SBOM breaks an invariant, so a fuzzer reports
+/// unsafe output as a crash.
+#[doc(hidden)]
+pub mod fuzz_drive {
+    use super::{check_sanitized, cyclonedx, spdx};
+    use crate::models::ParsedSbom;
+
+    fn drive(data: &[u8], parse: fn(&str) -> anyhow::Result<ParsedSbom>) {
+        let Ok(text) = std::str::from_utf8(data) else {
+            return;
+        };
+        if let Ok(sbom) = parse(text) {
+            check_sanitized(&sbom);
+        }
+    }
+
+    pub fn cyclonedx_json(data: &[u8]) {
+        drive(data, cyclonedx::parse_json);
+    }
+
+    pub fn cyclonedx_xml(data: &[u8]) {
+        drive(data, cyclonedx::parse_xml);
+    }
+
+    pub fn spdx_json(data: &[u8]) {
+        drive(data, spdx::parse_json);
+    }
+
+    pub fn spdx_tag_value(data: &[u8]) {
+        drive(data, spdx::parse_tag_value);
+    }
+
+    // test-fuzz wrappers (the fourth engine): owned arguments, because
+    // test-fuzz serialises them; the macro applies only under cfg(test), so
+    // test-fuzz stays a dev-dependency and out of the other engines' builds.
+
+    #[cfg_attr(test, test_fuzz::test_fuzz)]
+    pub fn tf_cyclonedx_json(data: Vec<u8>) {
+        cyclonedx_json(&data);
+    }
+
+    #[cfg_attr(test, test_fuzz::test_fuzz)]
+    pub fn tf_cyclonedx_xml(data: Vec<u8>) {
+        cyclonedx_xml(&data);
+    }
+
+    #[cfg_attr(test, test_fuzz::test_fuzz)]
+    pub fn tf_spdx_json(data: Vec<u8>) {
+        spdx_json(&data);
+    }
+
+    #[cfg_attr(test, test_fuzz::test_fuzz)]
+    pub fn tf_spdx_tag_value(data: Vec<u8>) {
+        spdx_tag_value(&data);
+    }
+}
+
+/// The invariants every parsed SBOM must hold: component names are
+/// sanitized (no traversal sequence, no leading separator), which
+/// [`sanitize_component_name`] guarantees for every parser.
+fn check_sanitized(sbom: &ParsedSbom) {
+    for c in &sbom.components {
+        assert!(
+            !c.name.contains("../") && !c.name.contains("..\\") && !c.name.starts_with(['/', '\\']),
+            "path traversal survived the parser in component name {:?}",
+            c.name
+        );
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A fuzz body, a parser and a test-fuzz wrapper, as table entries.
+    type Drive = fn(&[u8]);
+    type Parse = fn(&str) -> Result<ParsedSbom>;
+    type Wrapper = fn(Vec<u8>);
 
     /// File -> detection -> parser -> reported format, for CycloneDX 1.6/1.7.
     #[test]
@@ -190,5 +270,110 @@ mod tests {
             sanitize_component_name("org.apache.log4j"),
             "org.apache.log4j"
         );
+    }
+
+    // -- fuzz_drive: the one body every fuzz engine and the proptest suite run --
+
+    /// Every bundled example and test fixture is a known-valid input; the
+    /// fuzz bodies must take them without panicking (they seed the corpora).
+    #[test]
+    fn fuzz_drive_accepts_the_seed_corpus() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let seeds: [(&str, Drive); 2] = [
+            (
+                "examples/smart-gateway-firmware.cdx.json",
+                fuzz_drive::cyclonedx_json,
+            ),
+            (
+                "examples/smart-gateway-firmware.spdx.json",
+                fuzz_drive::spdx_json,
+            ),
+        ];
+        for (file, drive) in seeds {
+            let bytes = std::fs::read(root.join(file)).unwrap();
+            drive(&bytes);
+        }
+        fuzz_drive::cyclonedx_xml(
+            br#"<?xml version="1.0"?><bom xmlns="http://cyclonedx.org/schema/bom/1.5" version="1"><components><component type="library"><name>zlib</name><version>1.3</version></component></components></bom>"#,
+        );
+        fuzz_drive::spdx_tag_value(
+            b"SPDXVersion: SPDX-2.3\nPackageName: zlib\nPackageVersion: 1.3\n",
+        );
+    }
+
+    /// Non-UTF-8 and empty input are rejected quietly, never a panic.
+    #[test]
+    fn fuzz_drive_tolerates_garbage() {
+        for data in [&b""[..], b"\xff\xfe\x00", b"{", b"<bom", b"SPDXVersion:"] {
+            fuzz_drive::cyclonedx_json(data);
+            fuzz_drive::cyclonedx_xml(data);
+            fuzz_drive::spdx_json(data);
+            fuzz_drive::spdx_tag_value(data);
+        }
+    }
+
+    /// The invariant the bodies enforce: a traversal name that survives the
+    /// parser is a bug, and the body must say so loudly.
+    #[test]
+    #[should_panic(expected = "path traversal survived")]
+    fn fuzz_drive_invariant_rejects_traversal() {
+        check_sanitized(&ParsedSbom {
+            format_detected: SourceFormat::CycloneDx15Json,
+            components: vec![crate::models::Component {
+                name: "../../etc/passwd".to_string(),
+                version: String::new(),
+                supplier: None,
+                cpe: None,
+                purl: None,
+                licenses: Vec::new(),
+                hashes: Vec::new(),
+                source_format: SourceFormat::CycloneDx15Json,
+            }],
+        });
+    }
+
+    /// The committed fuzz seed corpus must be valid input: a seed the parser
+    /// rejects starts the fuzzer from nothing.
+    #[test]
+    fn fuzz_seed_corpus_parses_to_components() {
+        let corpus = Path::new(env!("CARGO_MANIFEST_DIR")).join("fuzz/corpus");
+        let parsers: [(&str, Parse); 4] = [
+            ("fuzz_cyclonedx_json", cyclonedx::parse_json),
+            ("fuzz_cyclonedx_xml", cyclonedx::parse_xml),
+            ("fuzz_spdx_json", spdx::parse_json),
+            ("fuzz_spdx_tag_value", spdx::parse_tag_value),
+        ];
+        for (target, parse) in parsers {
+            let entries: Vec<_> = std::fs::read_dir(corpus.join(target)).unwrap().collect();
+            assert!(!entries.is_empty(), "{target}: empty seed corpus");
+            for entry in entries {
+                let path = entry.unwrap().path();
+                let text = std::fs::read_to_string(&path).unwrap();
+                let sbom = parse(&text).unwrap_or_else(|e| panic!("{}: {e:#}", path.display()));
+                assert!(
+                    !sbom.components.is_empty(),
+                    "{}: no components",
+                    path.display()
+                );
+            }
+        }
+    }
+
+    /// test-fuzz captures the arguments of these calls as its corpus
+    /// (`cargo test-fuzz --target tf_<parser>` then fuzzes from them).
+    #[test]
+    fn test_fuzz_wrappers_take_the_seed_corpus() {
+        let corpus = Path::new(env!("CARGO_MANIFEST_DIR")).join("fuzz/corpus");
+        let wrappers: [(&str, Wrapper); 4] = [
+            ("fuzz_cyclonedx_json", fuzz_drive::tf_cyclonedx_json),
+            ("fuzz_cyclonedx_xml", fuzz_drive::tf_cyclonedx_xml),
+            ("fuzz_spdx_json", fuzz_drive::tf_spdx_json),
+            ("fuzz_spdx_tag_value", fuzz_drive::tf_spdx_tag_value),
+        ];
+        for (target, wrapper) in wrappers {
+            for entry in std::fs::read_dir(corpus.join(target)).unwrap() {
+                wrapper(std::fs::read(entry.unwrap().path()).unwrap());
+            }
+        }
     }
 }

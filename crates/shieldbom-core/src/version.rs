@@ -15,11 +15,17 @@ use std::fmt;
 /// - `1` (treated as `1.0.0`)
 /// - `1.0.1g`, `1.0.2zh` (OpenSSL-style letter releases: `1.0.1 < 1.0.1a <
 ///   1.0.1z < 1.0.1za < 1.0.2`)
-#[derive(Debug, Clone, Eq, PartialEq)]
+/// - `1.2.3.4` (a fourth segment, common in firmware; compared, never dropped)
+///
+/// Equality is defined by the order (`a == b` exactly when `a.cmp(b)` is
+/// `Equal`), so `1.0.0-1 == 1.0.0-01`.
+#[derive(Debug, Clone)]
 pub struct SemVer {
     pub major: u64,
     pub minor: u64,
     pub patch: u64,
+    /// Fourth segment (`4` in `1.2.3.4`); 0 when absent, so `1.2.3 == 1.2.3.0`.
+    pub build: u64,
     /// Letter release suffix on the last numeric part (`g` in `1.0.1g`).
     /// Sorts after the bare version.
     pub letter: Option<String>,
@@ -79,18 +85,12 @@ impl SemVer {
             return None;
         }
 
-        // A letter release is only accepted on the last part ("1.0.1g"),
-        // not in the middle ("1.0a.1").
-        // With a fourth part ("1.2.3.4", which is otherwise ignored), no
-        // letter is accepted at all.
-        let last = if parts.len() > 3 {
-            usize::MAX
-        } else {
-            parts.len() - 1
-        };
-        let mut nums = [0u64; 3];
+        // A letter release is only accepted on the last part ("1.0.1g",
+        // "1.2.3.4a"), not in the middle ("1.0a.1").
+        let last = parts.len() - 1;
+        let mut nums = [0u64; 4];
         let mut letter = None;
-        for (i, part) in parts.iter().take(3).enumerate() {
+        for (i, part) in parts.iter().enumerate() {
             let (n, l) = parse_numeric_part(part)?;
             if l.is_some() && i != last {
                 return None;
@@ -103,6 +103,7 @@ impl SemVer {
             major: nums[0],
             minor: nums[1],
             patch: nums[2],
+            build: nums[3],
             letter,
             pre,
         })
@@ -117,6 +118,9 @@ impl SemVer {
 impl fmt::Display for SemVer {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}.{}.{}", self.major, self.minor, self.patch)?;
+        if self.build != 0 {
+            write!(f, ".{}", self.build)?;
+        }
         if let Some(letter) = &self.letter {
             write!(f, "{}", letter)?;
         }
@@ -141,6 +145,10 @@ impl Ord for SemVer {
             Ordering::Equal => {}
             ord => return ord,
         }
+        match self.build.cmp(&other.build) {
+            Ordering::Equal => {}
+            ord => return ord,
+        }
         // Letter releases come after the bare version, shorter first:
         // 1.0.1 < 1.0.1a < 1.0.1z < 1.0.1za
         let letter_key = |l: &Option<String>| l.as_ref().map(|s| (s.len(), s.clone()));
@@ -159,6 +167,14 @@ impl Ord for SemVer {
         }
     }
 }
+
+impl PartialEq for SemVer {
+    fn eq(&self, other: &Self) -> bool {
+        self.cmp(other) == Ordering::Equal
+    }
+}
+
+impl Eq for SemVer {}
 
 impl PartialOrd for SemVer {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
@@ -299,6 +315,11 @@ pub fn fuzzy_vendor_match(cpe_vendor: &str, component_name: &str) -> bool {
     let cpe_v = normalize_vendor(cpe_vendor);
     let comp_n = normalize_vendor(component_name);
 
+    // An empty name is a prefix of everything: it would match every vendor.
+    if cpe_v.trim_matches('_').is_empty() || comp_n.trim_matches('_').is_empty() {
+        return false;
+    }
+
     // Exact match after normalization
     if cpe_v == comp_n {
         return true;
@@ -311,12 +332,10 @@ pub fn fuzzy_vendor_match(cpe_vendor: &str, component_name: &str) -> bool {
 
     // Check common suffixes that NVD adds
     for suffix in NVD_NAME_SUFFIXES {
-        let stripped = cpe_v.trim_end_matches(suffix);
-        if stripped == comp_n {
+        if cpe_v.strip_suffix(suffix) == Some(comp_n.as_str()) {
             return true;
         }
-        let stripped = comp_n.trim_end_matches(suffix);
-        if stripped == cpe_v {
+        if comp_n.strip_suffix(suffix) == Some(cpe_v.as_str()) {
             return true;
         }
     }
@@ -335,34 +354,24 @@ fn normalize_vendor(name: &str) -> String {
 /// Example: cpe:2.3:a:openssl_project:openssl:1.1.1:*:*:*:*:*:*:*
 pub fn parse_cpe_parts(cpe: &str) -> Option<CpeParts> {
     let parts: Vec<&str> = cpe.split(':').collect();
-    if parts.len() < 6 {
+    if parts.first() != Some(&"cpe") {
         return None;
     }
 
     // CPE 2.3 format: cpe:2.3:part:vendor:product:version:...
-    // CPE 2.2 format: cpe:/part:vendor:product:version:...
-    let (vendor, product, version) = if parts[1] == "2.3" {
-        (
-            parts.get(3).copied().unwrap_or("*"),
-            parts.get(4).copied().unwrap_or("*"),
-            parts.get(5).copied().unwrap_or("*"),
-        )
-    } else if parts[0] == "cpe" && parts[1].starts_with('/') {
-        // CPE 2.2: cpe:/a:vendor:product:version
-        let part1 = parts[1].trim_start_matches('/');
-        (
-            part1.get(2..).unwrap_or("*"),
-            parts.get(2).copied().unwrap_or("*"),
-            parts.get(3).copied().unwrap_or("*"),
-        )
-    } else {
-        return None;
+    // CPE 2.2 format: cpe:/part:vendor:product[:version[:...]]
+    let (vendor, product, version) = match parts.get(1) {
+        Some(&"2.3") if parts.len() >= 6 => (parts[3], parts[4], parts[5]),
+        Some(p) if p.starts_with('/') && parts.len() >= 4 => {
+            (parts[2], parts[3], parts.get(4).copied().unwrap_or("*"))
+        }
+        _ => return None,
     };
 
     Some(CpeParts {
         vendor: vendor.to_string(),
         product: product.to_string(),
-        version: if version == "*" {
+        version: if version == "*" || version.is_empty() {
             None
         } else {
             Some(version.to_string())
@@ -379,12 +388,185 @@ pub struct CpeParts {
 }
 
 // ---------------------------------------------------------------------------
+// Kani proof harnesses (skills/rust-kani). Run: cargo kani -p shieldbom-core
+// Bounds are stated per harness; every harness carries cover checks so an
+// over-constrained assumption cannot pass vacuously.
+// ---------------------------------------------------------------------------
+
+#[cfg(kani)]
+mod proofs {
+    use super::*;
+
+    /// A numeric version with symbolic segments. Segments are `u8` widened to
+    /// `u64`: the comparison is segment-wise, so the width does not change
+    /// the logic, and it keeps the solver fast.
+    fn any_numeric() -> SemVer {
+        SemVer {
+            major: u64::from(kani::any::<u8>()),
+            minor: u64::from(kani::any::<u8>()),
+            patch: u64::from(kani::any::<u8>()),
+            build: u64::from(kani::any::<u8>()),
+            letter: None,
+            pre: None,
+        }
+    }
+
+    /// Bound: all numeric versions with four segments in 0..=255.
+    /// `Ord` agrees with `Eq` and is antisymmetric.
+    #[kani::proof]
+    fn order_agrees_with_eq() {
+        let a = any_numeric();
+        let b = any_numeric();
+        let ord = a.cmp(&b);
+        assert_eq!(ord == Ordering::Equal, a == b);
+        assert_eq!(b.cmp(&a), ord.reverse());
+        kani::cover!(ord == Ordering::Less);
+        kani::cover!(ord == Ordering::Equal);
+        kani::cover!(a.build != b.build && a.patch == b.patch);
+    }
+
+    /// Bound: numeric versions with segments in 0..=255.
+    /// `[lo, hi)` contains a version exactly when `lo <= v < hi`.
+    #[kani::proof]
+    fn half_open_range_agrees_with_order() {
+        let lo = any_numeric();
+        let hi = any_numeric();
+        let v = any_numeric();
+        let range = VersionRange {
+            start_including: Some(lo.clone()),
+            start_excluding: None,
+            end_including: None,
+            end_excluding: Some(hi.clone()),
+            unparsed: false,
+        };
+        assert_eq!(range.contains(&v), lo <= v && v < hi);
+        kani::cover!(range.contains(&v));
+        kani::cover!(!range.contains(&v) && lo <= v);
+    }
+
+    /// Bound: any range shape. A range with an unparsed bound matches nothing.
+    #[kani::proof]
+    fn unparsed_range_matches_nothing() {
+        let v = any_numeric();
+        let bound = || {
+            if kani::any() {
+                Some(any_numeric())
+            } else {
+                None
+            }
+        };
+        let range = VersionRange {
+            start_including: bound(),
+            start_excluding: bound(),
+            end_including: bound(),
+            end_excluding: bound(),
+            unparsed: true,
+        };
+        assert!(!range.contains(&v));
+        assert!(!range.is_unbounded());
+    }
+
+    /// Bound: every input of exactly 3 bytes. `parse_numeric_part` never
+    /// panics, and what it accepts is digits plus at most a 2-letter
+    /// lowercase suffix that is not "rc".
+    #[kani::proof]
+    #[kani::unwind(5)]
+    fn numeric_part_is_total() {
+        let bytes: [u8; 3] = kani::any();
+        let Ok(s) = std::str::from_utf8(&bytes) else {
+            return;
+        };
+        if let Some((n, letter)) = parse_numeric_part(s) {
+            assert!(n <= 999);
+            if let Some(l) = letter {
+                assert!(!l.is_empty() && l.len() <= 2 && l != "rc");
+                assert!(l.bytes().all(|b| b.is_ascii_lowercase()));
+            }
+        }
+        kani::cover!(parse_numeric_part(s).is_some());
+        kani::cover!(matches!(parse_numeric_part(s), Some((_, Some(_)))));
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // -- Regression tests from the property suite and review (2026-12) --
+
+    /// `Ord` and `Eq` must agree: a numerically equal pre-release ("01" vs
+    /// "1") compared Equal but was `!=`, so `==` and sorting disagreed.
+    #[test]
+    fn test_order_agrees_with_eq_for_numeric_prerelease() {
+        let a = SemVer::parse("1.0.0-1").unwrap();
+        let b = SemVer::parse("1.0.0-01").unwrap();
+        assert_eq!(a.cmp(&b), Ordering::Equal);
+        assert_eq!(a, b);
+    }
+
+    /// The fourth segment counts: dropping it made `1.2.3.4` equal to
+    /// `1.2.3.5`, so `< 1.2.3.5` missed `1.2.3.4` (a false negative).
+    #[test]
+    fn test_fourth_segment_is_compared() {
+        let a = SemVer::parse("1.2.3.4").unwrap();
+        let b = SemVer::parse("1.2.3.5").unwrap();
+        assert!(a < b);
+        assert_ne!(a, b);
+        let range = VersionRange::from_nvd(None, None, None, Some("1.2.3.5"));
+        assert!(range.contains(&a));
+        assert!(!range.contains(&b));
+        assert_eq!(a.to_string(), "1.2.3.4");
+        assert_eq!(
+            SemVer::parse("1.2.3.0").unwrap(),
+            SemVer::parse("1.2.3").unwrap()
+        );
+    }
+
+    #[test]
+    fn test_fourth_segment_can_carry_a_letter() {
+        let v = SemVer::parse("1.2.3.4a").unwrap();
+        assert!(v > SemVer::parse("1.2.3.4").unwrap());
+        assert!(v < SemVer::parse("1.2.3.5").unwrap());
+        assert!(SemVer::parse("1.2.3a.4").is_none());
+    }
+
+    #[test]
+    fn test_five_segments_are_unparseable() {
+        assert!(SemVer::parse("1.2.3.4.5").is_none());
+    }
+
+    /// A nameless component says nothing about its vendor.
+    #[test]
+    fn test_empty_name_matches_no_vendor() {
+        assert!(!fuzzy_vendor_match("openssl", ""));
+        assert!(!fuzzy_vendor_match("", "openssl"));
+        assert!(!fuzzy_vendor_match("", ""));
+        assert!(!fuzzy_vendor_match(" ", "openssl"));
+    }
+
+    #[test]
+    fn test_parse_cpe22() {
+        let cpe = parse_cpe_parts("cpe:/a:openssl:openssl:1.0.1f").unwrap();
+        assert_eq!(cpe.vendor, "openssl");
+        assert_eq!(cpe.product, "openssl");
+        assert_eq!(cpe.version.as_deref(), Some("1.0.1f"));
+
+        let cpe = parse_cpe_parts("cpe:/a:busybox_project:busybox").unwrap();
+        assert_eq!(cpe.vendor, "busybox_project");
+        assert_eq!(cpe.product, "busybox");
+        assert_eq!(cpe.version, None);
+
+        let cpe = parse_cpe_parts("cpe:/o:linux:linux_kernel:5.10:rc1").unwrap();
+        assert_eq!(cpe.vendor, "linux");
+        assert_eq!(cpe.version.as_deref(), Some("5.10"));
+
+        assert!(parse_cpe_parts("cpe:/a:openssl").is_none());
+        assert!(parse_cpe_parts("cpe:2.3:a:openssl").is_none());
+    }
 
     // -- SemVer parsing tests --
 
