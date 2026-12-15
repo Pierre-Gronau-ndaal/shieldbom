@@ -43,3 +43,24 @@ impl From<serde_json::Error> for ApiError {
         ApiError::BadRequest(e.to_string())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Adoption test for thiserror (skills/rust-library): the derived
+    /// `Display` text of every variant stays the same across the upgrade.
+    #[test]
+    fn display_text_is_stable() {
+        let cases = [
+            (ApiError::NotFound("x".into()), "not found: x"),
+            (ApiError::BadRequest("x".into()), "bad request: x"),
+            (ApiError::Unauthorized("x".into()), "unauthorized: x"),
+            (ApiError::Internal("x".into()), "internal error: x"),
+        ];
+        for (err, text) in cases {
+            assert_eq!(err.to_string(), text);
+            assert!(std::error::Error::source(&err).is_none());
+        }
+    }
+}
