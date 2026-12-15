@@ -1,0 +1,30 @@
+meta {
+  name: GET /api/v1/scans/{id} - retrieve
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{api_base}}/scans/{{scan_id}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{owner_key}}
+}
+
+tests {
+  test("returns 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("content-type is application/json", function() {
+    expect((res.getHeader("content-type") || "").toLowerCase()).to.equal("application/json");
+  });
+  test("returns the scan with its full report", function() {
+    const b = res.getBody();
+    expect(b.id).to.equal(bru.getVar("scan_id"));
+    expect(b.report.components.map((c) => c.name)).to.deep.equal(["openssl"]);
+    expect(b.report.vulnerabilities[0].cve_id).to.equal("FIXTURE-0002");
+  });
+}

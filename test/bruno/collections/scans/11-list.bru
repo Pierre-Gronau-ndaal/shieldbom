@@ -1,0 +1,29 @@
+meta {
+  name: GET /api/v1/scans - list
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{api_base}}/scans
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{owner_key}}
+}
+
+tests {
+  test("returns 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("content-type is application/json", function() {
+    expect((res.getHeader("content-type") || "").toLowerCase()).to.equal("application/json");
+  });
+  test("lists exactly the two scans of this account, without reports", function() {
+    const b = res.getBody();
+    expect(b.map((s) => s.id).sort()).to.deep.equal([bru.getVar("scan_id"), bru.getVar("scan_id_2")].sort());
+    b.forEach((s) => expect(s).to.not.have.property("report"));
+  });
+}

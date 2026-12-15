@@ -1,0 +1,95 @@
+meta {
+  name: POST /api/v1/scans - create second
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{api_base}}/scans
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  Authorization: Bearer {{owner_key}}
+}
+
+body:json {
+  {
+    "sbom_file": "bruno-fixture.cdx.json",
+    "format_detected": "CycloneDx15Json",
+    "components": [
+      {
+        "name": "openssl",
+        "version": "3.0.8",
+        "supplier": null,
+        "cpe": "cpe:2.3:a:openssl:openssl:3.0.8:*:*:*:*:*:*:*",
+        "purl": "pkg:generic/openssl@3.0.8",
+        "licenses": [
+          "Apache-2.0"
+        ],
+        "hashes": [
+          {
+            "algorithm": "SHA-256",
+            "value": "6c13d2bf38fdf31eac3ce2a347073673f5d63263398f1f69d0df4a41253e4b3e"
+          }
+        ],
+        "source_format": "CycloneDx15Json"
+      }
+    ],
+    "vulnerabilities": [
+      {
+        "component_name": "openssl",
+        "component_version": "3.0.8",
+        "cve_id": "FIXTURE-0002",
+        "severity": "High",
+        "cvss_score": 7.5,
+        "source": "LocalDb",
+        "affected_versions": {
+          "display": "3.0.8",
+          "ranges": []
+        },
+        "fixed_version": null,
+        "description": "Fixture: high-severity flaw in OpenSSL",
+        "in_kev": false,
+        "kev_due_date": null,
+        "unconfirmed": false
+      }
+    ],
+    "license_issues": [],
+    "stats": {
+      "total_components": 1,
+      "components_with_vulns": 1,
+      "total_vulns": 1,
+      "critical": 0,
+      "high": 1,
+      "medium": 0,
+      "low": 0,
+      "unconfirmed": 0,
+      "license_issues": 0
+    },
+    "timestamp": "2026-01-01T00:00:00Z",
+    "disclaimer": "fixture",
+    "scan_gaps": [],
+    "offline": true,
+    "unverified": []
+  }
+}
+
+script:post-response {
+  bru.setVar("scan_id_2", res.getBody().id);
+}
+
+tests {
+  test("returns 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("content-type is application/json", function() {
+    expect((res.getHeader("content-type") || "").toLowerCase()).to.equal("application/json");
+  });
+  test("gets a new id", function() {
+    expect(res.getBody().id).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    expect(res.getBody().id).to.not.equal(bru.getVar("scan_id"));
+  });
+}

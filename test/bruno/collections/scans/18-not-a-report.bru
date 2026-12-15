@@ -1,0 +1,32 @@
+meta {
+  name: POST /api/v1/scans - not a report
+  type: http
+  seq: 18
+}
+
+post {
+  url: {{api_base}}/scans
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  Authorization: Bearer {{owner_key}}
+}
+
+body:json {
+  {"hello": "world"}
+}
+
+tests {
+  test("returns 422", function() {
+    expect(res.getStatus()).to.equal(422);
+  });
+  test("content-type is text/plain", function() {
+    expect((res.getHeader("content-type") || "").toLowerCase()).to.equal("text/plain; charset=utf-8");
+  });
+  test("names a missing field", function() {
+    expect(res.getBody()).to.include("missing field");
+  });
+}

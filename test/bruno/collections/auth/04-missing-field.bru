@@ -1,0 +1,31 @@
+meta {
+  name: POST /api/v1/auth/register - missing field
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{api_base}}/auth/register
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {}
+}
+
+tests {
+  test("returns 422", function() {
+    expect(res.getStatus()).to.equal(422);
+  });
+  test("content-type is text/plain", function() {
+    expect((res.getHeader("content-type") || "").toLowerCase()).to.equal("text/plain; charset=utf-8");
+  });
+  test("names the missing field", function() {
+    expect(res.getBody()).to.include("missing field `email`");
+  });
+}

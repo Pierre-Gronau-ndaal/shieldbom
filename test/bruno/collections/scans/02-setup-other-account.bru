@@ -1,0 +1,42 @@
+meta {
+  name: POST /api/v1/auth/register - setup other account
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{api_base}}/auth/register
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "email": "{{other_email}}"
+  }
+}
+
+script:pre-request {
+  const tag = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+  bru.setVar("other_email", "bruno-other-" + tag + "@example.test");
+}
+
+script:post-response {
+  bru.setVar("other_key", res.getBody().api_key);
+}
+
+tests {
+  test("returns 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("content-type is application/json", function() {
+    expect((res.getHeader("content-type") || "").toLowerCase()).to.equal("application/json");
+  });
+  test("returns a different api key", function() {
+    expect(res.getBody().api_key).to.not.equal(bru.getVar("owner_key"));
+  });
+}

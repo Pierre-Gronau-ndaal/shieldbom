@@ -1,0 +1,28 @@
+meta {
+  name: GET /api/v1/scans/{id} - other account gets 404
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{api_base}}/scans/{{scan_id}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{other_key}}
+}
+
+tests {
+  test("returns 404", function() {
+    expect(res.getStatus()).to.equal(404);
+  });
+  test("content-type is application/json", function() {
+    expect((res.getHeader("content-type") || "").toLowerCase()).to.equal("application/json");
+  });
+  test("does not reveal that the scan exists", function() {
+    expect(res.getBody().error).to.equal("scan " + bru.getVar("scan_id") + " not found");
+    expect(res.getBody()).to.not.have.property("report");
+  });
+}

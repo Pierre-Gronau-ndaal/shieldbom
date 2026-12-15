@@ -1,0 +1,24 @@
+meta {
+  name: POST /health - method not allowed
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{base_url}}/health
+  body: none
+  auth: none
+}
+
+tests {
+  test("returns 405", function() {
+    expect(res.getStatus()).to.equal(405);
+  });
+  test("empty body has no content-type", function() {
+    expect(res.getHeader("content-type")).to.equal(undefined);
+    expect(String(res.getHeader("content-length"))).to.equal("0");
+  });
+  test("Allow header is GET,HEAD", function() {
+    expect(res.getHeader("allow")).to.equal("GET,HEAD");
+  });
+}

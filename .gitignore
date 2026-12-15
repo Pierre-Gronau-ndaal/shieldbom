@@ -17,3 +17,12 @@ crates/*/afl/out/
 # cargo-mutants output
 mutants.out/
 mutants.out.old/
+# Bruno (test/bruno): run reports; staging/production environments hold secrets
+test/bruno/results/
+test/bruno/environments/staging.bru
+test/bruno/environments/production.bru
+# Playwright (test/playwright): dependencies, dev TLS key, run output
+test/playwright/node_modules/
+test/playwright/dev-tls/
+test/playwright/test-results/
+test/playwright/playwright-report/

@@ -137,8 +137,7 @@ pub async fn list(
     Extension(account): Extension<AccountId>,
     Query(params): Query<ListParams>,
 ) -> Result<Json<Vec<ScanResponse>>, ApiError> {
-    let limit = params.limit.unwrap_or(20).min(100);
-    let offset = params.offset.unwrap_or(0);
+    let (limit, offset) = page_bounds(params.limit, params.offset);
 
     let db = state.db.lock().unwrap();
     let mut stmt = db.prepare(
@@ -166,4 +165,52 @@ pub async fn list(
         .collect::<Result<Vec<_>, _>>()?;
 
     Ok(Json(rows))
+}
+
+/// Default and maximum page size for `GET /api/v1/scans`.
+const DEFAULT_LIMIT: i64 = 20;
+const MAX_LIMIT: i64 = 100;
+
+/// Clamp the client's `limit` to `1..=MAX_LIMIT` and `offset` to `0..`.
+///
+/// SQLite reads a negative `LIMIT` as "no limit", so an unclamped `limit=-1`
+/// would return every scan of the account and bypass the page cap.
+fn page_bounds(limit: Option<i64>, offset: Option<i64>) -> (i64, i64) {
+    (
+        limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT),
+        offset.unwrap_or(0).max(0),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn page_bounds_defaults() {
+        assert_eq!(page_bounds(None, None), (DEFAULT_LIMIT, 0));
+    }
+
+    #[test]
+    fn page_bounds_clamps_limit_to_one_through_max() {
+        for (given, want) in [
+            (i64::MIN, 1),
+            (-1, 1),
+            (0, 1),
+            (1, 1),
+            (50, 50),
+            (MAX_LIMIT, MAX_LIMIT),
+            (MAX_LIMIT + 1, MAX_LIMIT),
+            (i64::MAX, MAX_LIMIT),
+        ] {
+            assert_eq!(page_bounds(Some(given), None).0, want, "limit {given}");
+        }
+    }
+
+    #[test]
+    fn page_bounds_never_returns_a_negative_offset() {
+        assert_eq!(page_bounds(None, Some(-5)).1, 0);
+        assert_eq!(page_bounds(None, Some(i64::MIN)).1, 0);
+        assert_eq!(page_bounds(None, Some(7)).1, 7);
+    }
 }

@@ -1,0 +1,27 @@
+meta {
+  name: GET /api/v1/scans - negative limit is clamped
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{api_base}}/scans?limit=-1
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{owner_key}}
+}
+
+tests {
+  test("returns 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("content-type is application/json", function() {
+    expect((res.getHeader("content-type") || "").toLowerCase()).to.equal("application/json");
+  });
+  test("a negative limit does not lift the cap (SQLite reads LIMIT -1 as no limit)", function() {
+    expect(res.getBody()).to.have.lengthOf(1);
+  });
+}
