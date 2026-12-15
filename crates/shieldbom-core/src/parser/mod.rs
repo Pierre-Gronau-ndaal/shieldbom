@@ -405,6 +405,8 @@ mod tests {
     }
 
     #[test]
+    // Large inputs: minutes under Miri, and they test limits, not memory safety.
+    #[cfg_attr(miri, ignore)]
     fn file_size_limit_is_inclusive() {
         let dir = tempfile::tempdir().unwrap();
         // Exactly the limit passes the size check (and then fails to parse).
@@ -421,6 +423,8 @@ mod tests {
     }
 
     #[test]
+    // Large inputs: minutes under Miri, and they test limits, not memory safety.
+    #[cfg_attr(miri, ignore)]
     fn component_limit_is_inclusive() {
         let dir = tempfile::tempdir().unwrap();
         let ok = write(&dir, "max.cdx.json", &cdx_with(MAX_COMPONENT_COUNT));
