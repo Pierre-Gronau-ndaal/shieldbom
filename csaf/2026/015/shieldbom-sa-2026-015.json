@@ -1,0 +1,379 @@
+{
+  "$schema": "https://docs.oasis-open.org/csaf/csaf/v2.1/schema/csaf.json",
+  "document": {
+    "category": "csaf_security_advisory",
+    "csaf_version": "2.1",
+    "distribution": {
+      "tlp": {
+        "label": "CLEAR"
+      }
+    },
+    "lang": "en",
+    "notes": [
+      {
+        "category": "summary",
+        "title": "Summary",
+        "text": "shieldbom 0.3.6 bumps the `serde_json` dependency 1.0.149 -> 1.0.157. This is a routine patch/minor update (trivial: semver-compatible, no source change). It remediates 3 published advisories: RUSTSEC-2026-0650, RUSTSEC-2026-0649, RUSTSEC-2026-0659. shieldbom 0.3.5 ships the affected version."
+      },
+      {
+        "category": "description",
+        "title": "Upgrade Notes",
+        "text": "No source change; Cargo.lock only (cargo update -p). Checks run after the bump: cargo check --workspace --all-targets --all-features, cargo fmt --all --check, cargo clippy --workspace --all-targets --all-features -D warnings, cargo test --workspace --all-targets --all-features, and cargo audit before and after."
+      },
+      {
+        "category": "legal_disclaimer",
+        "title": "Legal Disclaimer",
+        "text": "THIS DOCUMENT IS PROVIDED ON AN 'AS IS' BASIS AND DOES NOT IMPLY ANY KIND OF GUARANTEE OR WARRANTY. ndaal Gesellschaft fuer Sicherheit in der Informationstechnik mbH & Co KG DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS INFORMATION INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS."
+      }
+    ],
+    "publisher": {
+      "category": "vendor",
+      "contact": {
+        "email": "security@ndaal.eu"
+      },
+      "issuing_authority": "ndaal Gesellschaft fuer Sicherheit in der Informationstechnik mbH & Co KG Security Team",
+      "name": "ndaal Gesellschaft fuer Sicherheit in der Informationstechnik mbH & Co KG",
+      "namespace": "https://ndaal.eu/csaf"
+    },
+    "references": [
+      {
+        "category": "self",
+        "summary": "This advisory in CSAF 2.1 format",
+        "url": "https://github.com/Pierre-Gronau-ndaal/shieldbom/blob/master/csaf/2026/015/shieldbom-sa-2026-015.json"
+      },
+      {
+        "category": "external",
+        "summary": "serde_json crate on crates.io",
+        "url": "https://crates.io/crates/serde_json"
+      },
+      {
+        "category": "external",
+        "summary": "shieldbom 0.3.6 CHANGELOG",
+        "url": "https://github.com/Pierre-Gronau-ndaal/shieldbom/blob/master/CHANGELOG.md"
+      }
+    ],
+    "title": "shieldbom Security Advisory: serde_json 1.0.149 -> 1.0.157 bump (shieldbom 0.3.6)",
+    "tracking": {
+      "current_release_date": "2026-12-15T01:17:23.000Z",
+      "generator": {
+        "engine": {
+          "name": "shieldbom CSAF generator (skills/rust-patching)",
+          "version": "1.0.0"
+        }
+      },
+      "id": "shieldbom-sa-2026-015",
+      "initial_release_date": "2026-12-15T01:17:23.000Z",
+      "revision_history": [
+        {
+          "date": "2026-12-15T01:17:23.000Z",
+          "number": "1.0.0",
+          "summary": "Initial security advisory documenting the serde_json 1.0.149 -> 1.0.157 bump shipped in shieldbom 0.3.6."
+        }
+      ],
+      "status": "final",
+      "version": "1.0.0"
+    }
+  },
+  "product_tree": {
+    "branches": [
+      {
+        "category": "vendor",
+        "name": "ndaal Gesellschaft fuer Sicherheit in der Informationstechnik mbH & Co KG",
+        "branches": [
+          {
+            "category": "product_name",
+            "name": "shieldbom",
+            "branches": [
+              {
+                "category": "product_version",
+                "name": "0.3.5",
+                "product": {
+                  "name": "shieldbom 0.3.5",
+                  "product_id": "CSAFPID-0001",
+                  "product_identification_helper": {
+                    "purls": [
+                      "pkg:cargo/shieldbom@0.3.5"
+                    ]
+                  }
+                }
+              },
+              {
+                "category": "product_version",
+                "name": "0.3.6",
+                "product": {
+                  "name": "shieldbom 0.3.6 - ships serde_json 1.0.157",
+                  "product_id": "CSAFPID-0002",
+                  "product_identification_helper": {
+                    "purls": [
+                      "pkg:cargo/shieldbom@0.3.6"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "vulnerabilities": [
+    {
+      "ids": [
+        {
+          "system_name": "RUSTSEC",
+          "text": "RUSTSEC-2026-0650"
+        }
+      ],
+      "title": "RUSTSEC-2026-0650: serde_json - Parsing Value from untrusted input can overflow stack",
+      "notes": [
+        {
+          "category": "summary",
+          "title": "Summary",
+          "text": "Parsing Value from untrusted input can overflow stack."
+        },
+        {
+          "category": "details",
+          "title": "Assessment for shieldbom",
+          "text": "Assessed for shieldbom: REACHABLE: shieldbom parses untrusted SBOM files with serde_json (format detection deserializes a serde_json::Value from the file content); a deeply nested SBOM a user is given and scans can crash the scan. User interaction (scanning the file) is required. No CVSS vector is published for this advisory; the vector is an ndaal assessment of the advisory text, and the CVSS 4.0 vector is derived from it with the skills/rust-csaf mapping."
+        }
+      ],
+      "product_status": {
+        "known_affected": [
+          "CSAFPID-0001"
+        ],
+        "fixed": [
+          "CSAFPID-0002"
+        ]
+      },
+      "remediations": [
+        {
+          "category": "vendor_fix",
+          "details": "Update shieldbom to 0.3.6, which ships serde_json 1.0.157 (patched: >=1.0.157).",
+          "product_ids": [
+            "CSAFPID-0001"
+          ],
+          "url": "https://rustsec.org/advisories/RUSTSEC-2026-0650.html"
+        }
+      ],
+      "metrics": [
+        {
+          "content": {
+            "cvss_v3": {
+              "version": "3.1",
+              "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:N/A:H",
+              "attackVector": "NETWORK",
+              "attackComplexity": "LOW",
+              "privilegesRequired": "NONE",
+              "userInteraction": "REQUIRED",
+              "scope": "UNCHANGED",
+              "confidentialityImpact": "NONE",
+              "integrityImpact": "NONE",
+              "availabilityImpact": "HIGH",
+              "baseScore": 6.5,
+              "baseSeverity": "MEDIUM"
+            },
+            "cvss_v4": {
+              "version": "4.0",
+              "vectorString": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N",
+              "attackVector": "NETWORK",
+              "attackComplexity": "LOW",
+              "attackRequirements": "NONE",
+              "privilegesRequired": "NONE",
+              "userInteraction": "PASSIVE",
+              "vulnConfidentialityImpact": "NONE",
+              "vulnIntegrityImpact": "NONE",
+              "vulnAvailabilityImpact": "HIGH",
+              "subConfidentialityImpact": "NONE",
+              "subIntegrityImpact": "NONE",
+              "subAvailabilityImpact": "NONE",
+              "baseScore": 7.1,
+              "baseSeverity": "HIGH"
+            }
+          },
+          "products": [
+            "CSAFPID-0001"
+          ]
+        }
+      ],
+      "references": [
+        {
+          "category": "external",
+          "summary": "RUSTSEC-2026-0650",
+          "url": "https://rustsec.org/advisories/RUSTSEC-2026-0650.html"
+        }
+      ]
+    },
+    {
+      "ids": [
+        {
+          "system_name": "RUSTSEC",
+          "text": "RUSTSEC-2026-0649"
+        }
+      ],
+      "title": "RUSTSEC-2026-0649: serde_json - Deserializing RawValue from Map skips JSON validation",
+      "notes": [
+        {
+          "category": "summary",
+          "title": "Summary",
+          "text": "Deserializing RawValue from Map skips JSON validation."
+        },
+        {
+          "category": "details",
+          "title": "Assessment for shieldbom",
+          "text": "Not reachable in shieldbom: shieldbom does not use serde_json::value::RawValue. No CVSS vector is published for this advisory; the vector is an ndaal assessment of the advisory text, and the CVSS 4.0 vector is derived from it with the skills/rust-csaf mapping."
+        }
+      ],
+      "product_status": {
+        "known_affected": [
+          "CSAFPID-0001"
+        ],
+        "fixed": [
+          "CSAFPID-0002"
+        ]
+      },
+      "remediations": [
+        {
+          "category": "vendor_fix",
+          "details": "Update shieldbom to 0.3.6, which ships serde_json 1.0.157 (patched: >=1.0.157).",
+          "product_ids": [
+            "CSAFPID-0001"
+          ],
+          "url": "https://rustsec.org/advisories/RUSTSEC-2026-0649.html"
+        }
+      ],
+      "metrics": [
+        {
+          "content": {
+            "cvss_v3": {
+              "version": "3.1",
+              "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N",
+              "attackVector": "NETWORK",
+              "attackComplexity": "LOW",
+              "privilegesRequired": "NONE",
+              "userInteraction": "NONE",
+              "scope": "UNCHANGED",
+              "confidentialityImpact": "NONE",
+              "integrityImpact": "LOW",
+              "availabilityImpact": "NONE",
+              "baseScore": 5.3,
+              "baseSeverity": "MEDIUM"
+            },
+            "cvss_v4": {
+              "version": "4.0",
+              "vectorString": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:L/VA:N/SC:N/SI:N/SA:N",
+              "attackVector": "NETWORK",
+              "attackComplexity": "LOW",
+              "attackRequirements": "NONE",
+              "privilegesRequired": "NONE",
+              "userInteraction": "NONE",
+              "vulnConfidentialityImpact": "NONE",
+              "vulnIntegrityImpact": "LOW",
+              "vulnAvailabilityImpact": "NONE",
+              "subConfidentialityImpact": "NONE",
+              "subIntegrityImpact": "NONE",
+              "subAvailabilityImpact": "NONE",
+              "baseScore": 6.9,
+              "baseSeverity": "MEDIUM"
+            }
+          },
+          "products": [
+            "CSAFPID-0001"
+          ]
+        }
+      ],
+      "references": [
+        {
+          "category": "external",
+          "summary": "RUSTSEC-2026-0649",
+          "url": "https://rustsec.org/advisories/RUSTSEC-2026-0649.html"
+        }
+      ]
+    },
+    {
+      "ids": [
+        {
+          "system_name": "RUSTSEC",
+          "text": "RUSTSEC-2026-0659"
+        }
+      ],
+      "title": "RUSTSEC-2026-0659: serde_json - Deserialization of `bool` in a map key can produce non-UTF-8 error message",
+      "notes": [
+        {
+          "category": "summary",
+          "title": "Summary",
+          "text": "Deserialization of `bool` in a map key can produce non-UTF-8 error message."
+        },
+        {
+          "category": "details",
+          "title": "Assessment for shieldbom",
+          "text": "Not reachable in shieldbom: shieldbom deserializes no map with bool keys. No CVSS vector is published for this advisory; the vector is an ndaal assessment of the advisory text, and the CVSS 4.0 vector is derived from it with the skills/rust-csaf mapping."
+        }
+      ],
+      "product_status": {
+        "known_affected": [
+          "CSAFPID-0001"
+        ],
+        "fixed": [
+          "CSAFPID-0002"
+        ]
+      },
+      "remediations": [
+        {
+          "category": "vendor_fix",
+          "details": "Update shieldbom to 0.3.6, which ships serde_json 1.0.157 (patched: >=1.0.156).",
+          "product_ids": [
+            "CSAFPID-0001"
+          ],
+          "url": "https://rustsec.org/advisories/RUSTSEC-2026-0659.html"
+        }
+      ],
+      "metrics": [
+        {
+          "content": {
+            "cvss_v3": {
+              "version": "3.1",
+              "vectorString": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:L/A:N",
+              "attackVector": "NETWORK",
+              "attackComplexity": "HIGH",
+              "privilegesRequired": "NONE",
+              "userInteraction": "NONE",
+              "scope": "UNCHANGED",
+              "confidentialityImpact": "NONE",
+              "integrityImpact": "LOW",
+              "availabilityImpact": "NONE",
+              "baseScore": 3.7,
+              "baseSeverity": "LOW"
+            },
+            "cvss_v4": {
+              "version": "4.0",
+              "vectorString": "CVSS:4.0/AV:N/AC:H/AT:N/PR:N/UI:N/VC:N/VI:L/VA:N/SC:N/SI:N/SA:N",
+              "attackVector": "NETWORK",
+              "attackComplexity": "HIGH",
+              "attackRequirements": "NONE",
+              "privilegesRequired": "NONE",
+              "userInteraction": "NONE",
+              "vulnConfidentialityImpact": "NONE",
+              "vulnIntegrityImpact": "LOW",
+              "vulnAvailabilityImpact": "NONE",
+              "subConfidentialityImpact": "NONE",
+              "subIntegrityImpact": "NONE",
+              "subAvailabilityImpact": "NONE",
+              "baseScore": 6.3,
+              "baseSeverity": "MEDIUM"
+            }
+          },
+          "products": [
+            "CSAFPID-0001"
+          ]
+        }
+      ],
+      "references": [
+        {
+          "category": "external",
+          "summary": "RUSTSEC-2026-0659",
+          "url": "https://rustsec.org/advisories/RUSTSEC-2026-0659.html"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,485 @@
+{
+  "$schema": "https://docs.oasis-open.org/csaf/csaf/v2.1/schema/csaf.json",
+  "document": {
+    "category": "csaf_security_advisory",
+    "csaf_version": "2.1",
+    "distribution": {
+      "tlp": {
+        "label": "CLEAR"
+      }
+    },
+    "lang": "en",
+    "notes": [
+      {
+        "category": "summary",
+        "title": "Summary",
+        "text": "shieldbom 0.3.6 bumps the `rustls` dependency 0.23.37 -> 0.23.49. This is a routine patch update of a transitive dependency (trivial: semver-compatible, no source change). It remediates 4 published advisories: RUSTSEC-2026-0346, RUSTSEC-2026-0285, RUSTSEC-2026-0348, RUSTSEC-2026-0349. shieldbom 0.3.5 ships the affected version."
+      },
+      {
+        "category": "description",
+        "title": "Upgrade Notes",
+        "text": "No source change; Cargo.lock only (cargo update -p). Transitive via reqwest (rustls-tls). Checks run after the bump: cargo check --workspace --all-targets --all-features, cargo fmt --all --check, cargo clippy --workspace --all-targets --all-features -D warnings, cargo test --workspace --all-targets --all-features, and cargo audit before and after."
+      },
+      {
+        "category": "legal_disclaimer",
+        "title": "Legal Disclaimer",
+        "text": "THIS DOCUMENT IS PROVIDED ON AN 'AS IS' BASIS AND DOES NOT IMPLY ANY KIND OF GUARANTEE OR WARRANTY. ndaal Gesellschaft fuer Sicherheit in der Informationstechnik mbH & Co KG DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS INFORMATION INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS."
+      }
+    ],
+    "publisher": {
+      "category": "vendor",
+      "contact": {
+        "email": "security@ndaal.eu"
+      },
+      "issuing_authority": "ndaal Gesellschaft fuer Sicherheit in der Informationstechnik mbH & Co KG Security Team",
+      "name": "ndaal Gesellschaft fuer Sicherheit in der Informationstechnik mbH & Co KG",
+      "namespace": "https://ndaal.eu/csaf"
+    },
+    "references": [
+      {
+        "category": "self",
+        "summary": "This advisory in CSAF 2.1 format",
+        "url": "https://github.com/Pierre-Gronau-ndaal/shieldbom/blob/master/csaf/2026/012/shieldbom-sa-2026-012.json"
+      },
+      {
+        "category": "external",
+        "summary": "rustls crate on crates.io",
+        "url": "https://crates.io/crates/rustls"
+      },
+      {
+        "category": "external",
+        "summary": "shieldbom 0.3.6 CHANGELOG",
+        "url": "https://github.com/Pierre-Gronau-ndaal/shieldbom/blob/master/CHANGELOG.md"
+      }
+    ],
+    "title": "shieldbom Security Advisory: rustls 0.23.37 -> 0.23.49 bump (shieldbom 0.3.6)",
+    "tracking": {
+      "current_release_date": "2026-12-15T01:17:23.000Z",
+      "generator": {
+        "engine": {
+          "name": "shieldbom CSAF generator (skills/rust-patching)",
+          "version": "1.0.0"
+        }
+      },
+      "id": "shieldbom-sa-2026-012",
+      "initial_release_date": "2026-12-15T01:17:23.000Z",
+      "revision_history": [
+        {
+          "date": "2026-12-15T01:17:23.000Z",
+          "number": "1.0.0",
+          "summary": "Initial security advisory documenting the rustls 0.23.37 -> 0.23.49 bump shipped in shieldbom 0.3.6."
+        }
+      ],
+      "status": "final",
+      "version": "1.0.0"
+    }
+  },
+  "product_tree": {
+    "branches": [
+      {
+        "category": "vendor",
+        "name": "ndaal Gesellschaft fuer Sicherheit in der Informationstechnik mbH & Co KG",
+        "branches": [
+          {
+            "category": "product_name",
+            "name": "shieldbom",
+            "branches": [
+              {
+                "category": "product_version",
+                "name": "0.3.5",
+                "product": {
+                  "name": "shieldbom 0.3.5",
+                  "product_id": "CSAFPID-0001",
+                  "product_identification_helper": {
+                    "purls": [
+                      "pkg:cargo/shieldbom@0.3.5"
+                    ]
+                  }
+                }
+              },
+              {
+                "category": "product_version",
+                "name": "0.3.6",
+                "product": {
+                  "name": "shieldbom 0.3.6 - ships rustls 0.23.49",
+                  "product_id": "CSAFPID-0002",
+                  "product_identification_helper": {
+                    "purls": [
+                      "pkg:cargo/shieldbom@0.3.6"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "vulnerabilities": [
+    {
+      "ids": [
+        {
+          "system_name": "RUSTSEC",
+          "text": "RUSTSEC-2026-0346"
+        },
+        {
+          "system_name": "GHSA",
+          "text": "GHSA-c8m5-c952-6cm4"
+        }
+      ],
+      "title": "RUSTSEC-2026-0346: rustls - `Debug` impls for client session values expose TLS secrets",
+      "notes": [
+        {
+          "category": "summary",
+          "title": "Summary",
+          "text": "`Debug` impls for client session values expose TLS secrets."
+        },
+        {
+          "category": "details",
+          "title": "Assessment for shieldbom",
+          "text": "Assessed for shieldbom: rustls is the TLS client for the OSV.dev, NVD and CISA KEV lookups and the --server upload; shieldbom never Debug-formats session values, so exposure needs a debugging build that logs them. Scored from the CVSS vector published with the advisory; the other CVSS version is derived with the skills/rust-csaf mapping."
+        }
+      ],
+      "product_status": {
+        "known_affected": [
+          "CSAFPID-0001"
+        ],
+        "fixed": [
+          "CSAFPID-0002"
+        ]
+      },
+      "remediations": [
+        {
+          "category": "vendor_fix",
+          "details": "Update shieldbom to 0.3.6, which ships rustls 0.23.49 (patched: >=0.23.46).",
+          "product_ids": [
+            "CSAFPID-0001"
+          ],
+          "url": "https://rustsec.org/advisories/RUSTSEC-2026-0346.html"
+        }
+      ],
+      "metrics": [
+        {
+          "content": {
+            "cvss_v3": {
+              "version": "3.1",
+              "vectorString": "CVSS:3.1/AV:L/AC:H/PR:H/UI:R/S:U/C:H/I:N/A:N",
+              "attackVector": "LOCAL",
+              "attackComplexity": "HIGH",
+              "privilegesRequired": "HIGH",
+              "userInteraction": "REQUIRED",
+              "scope": "UNCHANGED",
+              "confidentialityImpact": "HIGH",
+              "integrityImpact": "NONE",
+              "availabilityImpact": "NONE",
+              "baseScore": 4.0,
+              "baseSeverity": "MEDIUM"
+            },
+            "cvss_v4": {
+              "version": "4.0",
+              "vectorString": "CVSS:4.0/AV:L/AC:H/AT:N/PR:H/UI:P/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N",
+              "attackVector": "LOCAL",
+              "attackComplexity": "HIGH",
+              "attackRequirements": "NONE",
+              "privilegesRequired": "HIGH",
+              "userInteraction": "PASSIVE",
+              "vulnConfidentialityImpact": "HIGH",
+              "vulnIntegrityImpact": "NONE",
+              "vulnAvailabilityImpact": "NONE",
+              "subConfidentialityImpact": "NONE",
+              "subIntegrityImpact": "NONE",
+              "subAvailabilityImpact": "NONE",
+              "baseScore": 4.1,
+              "baseSeverity": "MEDIUM"
+            }
+          },
+          "products": [
+            "CSAFPID-0001"
+          ]
+        }
+      ],
+      "references": [
+        {
+          "category": "external",
+          "summary": "RUSTSEC-2026-0346",
+          "url": "https://rustsec.org/advisories/RUSTSEC-2026-0346.html"
+        }
+      ],
+      "cve": "CVE-2026-123609"
+    },
+    {
+      "ids": [
+        {
+          "system_name": "RUSTSEC",
+          "text": "RUSTSEC-2026-0285"
+        },
+        {
+          "system_name": "GHSA",
+          "text": "GHSA-2mjx-qc3c-rqvc"
+        }
+      ],
+      "title": "RUSTSEC-2026-0285: rustls - TLS 1.3 handshake messages incorrectly accepted across encryption level boundaries",
+      "notes": [
+        {
+          "category": "summary",
+          "title": "Summary",
+          "text": "TLS 1.3 handshake messages incorrectly accepted across encryption level boundaries."
+        },
+        {
+          "category": "details",
+          "title": "Assessment for shieldbom",
+          "text": "Assessed for shieldbom: reachable in the TLS client used for every vulnerability lookup. Scored from the CVSS vector published with the advisory; the other CVSS version is derived with the skills/rust-csaf mapping."
+        }
+      ],
+      "product_status": {
+        "known_affected": [
+          "CSAFPID-0001"
+        ],
+        "fixed": [
+          "CSAFPID-0002"
+        ]
+      },
+      "remediations": [
+        {
+          "category": "vendor_fix",
+          "details": "Update shieldbom to 0.3.6, which ships rustls 0.23.49 (patched: >=0.23.45).",
+          "product_ids": [
+            "CSAFPID-0001"
+          ],
+          "url": "https://rustsec.org/advisories/RUSTSEC-2026-0285.html"
+        }
+      ],
+      "metrics": [
+        {
+          "content": {
+            "cvss_v3": {
+              "version": "3.1",
+              "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+              "attackVector": "NETWORK",
+              "attackComplexity": "LOW",
+              "privilegesRequired": "NONE",
+              "userInteraction": "NONE",
+              "scope": "UNCHANGED",
+              "confidentialityImpact": "LOW",
+              "integrityImpact": "NONE",
+              "availabilityImpact": "NONE",
+              "baseScore": 5.3,
+              "baseSeverity": "MEDIUM"
+            },
+            "cvss_v4": {
+              "version": "4.0",
+              "vectorString": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N",
+              "attackVector": "NETWORK",
+              "attackComplexity": "LOW",
+              "attackRequirements": "NONE",
+              "privilegesRequired": "NONE",
+              "userInteraction": "NONE",
+              "vulnConfidentialityImpact": "LOW",
+              "vulnIntegrityImpact": "NONE",
+              "vulnAvailabilityImpact": "NONE",
+              "subConfidentialityImpact": "NONE",
+              "subIntegrityImpact": "NONE",
+              "subAvailabilityImpact": "NONE",
+              "baseScore": 6.9,
+              "baseSeverity": "MEDIUM"
+            }
+          },
+          "products": [
+            "CSAFPID-0001"
+          ]
+        }
+      ],
+      "references": [
+        {
+          "category": "external",
+          "summary": "RUSTSEC-2026-0285",
+          "url": "https://rustsec.org/advisories/RUSTSEC-2026-0285.html"
+        }
+      ],
+      "cve": "CVE-2026-123613"
+    },
+    {
+      "ids": [
+        {
+          "system_name": "RUSTSEC",
+          "text": "RUSTSEC-2026-0348"
+        },
+        {
+          "system_name": "GHSA",
+          "text": "GHSA-h2v8-394m-p7vv"
+        }
+      ],
+      "title": "RUSTSEC-2026-0348: rustls - Brotli certificate decompression can allocate up to 1 GiB before authentication",
+      "notes": [
+        {
+          "category": "summary",
+          "title": "Summary",
+          "text": "Brotli certificate decompression can allocate up to 1 GiB before authentication."
+        },
+        {
+          "category": "details",
+          "title": "Assessment for shieldbom",
+          "text": "Assessed for shieldbom: reachable only if certificate compression is negotiated by the lookup client; a malicious or intercepting server could exhaust memory. Scored from the CVSS vector published with the advisory; the other CVSS version is derived with the skills/rust-csaf mapping."
+        }
+      ],
+      "product_status": {
+        "known_affected": [
+          "CSAFPID-0001"
+        ],
+        "fixed": [
+          "CSAFPID-0002"
+        ]
+      },
+      "remediations": [
+        {
+          "category": "vendor_fix",
+          "details": "Update shieldbom to 0.3.6, which ships rustls 0.23.49 (patched: >=0.23.46).",
+          "product_ids": [
+            "CSAFPID-0001"
+          ],
+          "url": "https://rustsec.org/advisories/RUSTSEC-2026-0348.html"
+        }
+      ],
+      "metrics": [
+        {
+          "content": {
+            "cvss_v3": {
+              "version": "3.1",
+              "vectorString": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:L",
+              "attackVector": "NETWORK",
+              "attackComplexity": "HIGH",
+              "privilegesRequired": "NONE",
+              "userInteraction": "NONE",
+              "scope": "UNCHANGED",
+              "confidentialityImpact": "NONE",
+              "integrityImpact": "NONE",
+              "availabilityImpact": "LOW",
+              "baseScore": 3.7,
+              "baseSeverity": "LOW"
+            },
+            "cvss_v4": {
+              "version": "4.0",
+              "vectorString": "CVSS:4.0/AV:N/AC:H/AT:N/PR:N/UI:N/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N",
+              "attackVector": "NETWORK",
+              "attackComplexity": "HIGH",
+              "attackRequirements": "NONE",
+              "privilegesRequired": "NONE",
+              "userInteraction": "NONE",
+              "vulnConfidentialityImpact": "NONE",
+              "vulnIntegrityImpact": "NONE",
+              "vulnAvailabilityImpact": "LOW",
+              "subConfidentialityImpact": "NONE",
+              "subIntegrityImpact": "NONE",
+              "subAvailabilityImpact": "NONE",
+              "baseScore": 6.3,
+              "baseSeverity": "MEDIUM"
+            }
+          },
+          "products": [
+            "CSAFPID-0001"
+          ]
+        }
+      ],
+      "references": [
+        {
+          "category": "external",
+          "summary": "RUSTSEC-2026-0348",
+          "url": "https://rustsec.org/advisories/RUSTSEC-2026-0348.html"
+        }
+      ],
+      "cve": "CVE-2026-123610"
+    },
+    {
+      "ids": [
+        {
+          "system_name": "RUSTSEC",
+          "text": "RUSTSEC-2026-0349"
+        },
+        {
+          "system_name": "GHSA",
+          "text": "GHSA-w44r-93j7-qv28"
+        }
+      ],
+      "title": "RUSTSEC-2026-0349: rustls - Unauthenticated ServerHello can downgrade later connections to classical key exchange",
+      "notes": [
+        {
+          "category": "summary",
+          "title": "Summary",
+          "text": "Unauthenticated ServerHello can downgrade later connections to classical key exchange."
+        },
+        {
+          "category": "details",
+          "title": "Assessment for shieldbom",
+          "text": "Assessed for shieldbom: reachable in the TLS client used for every vulnerability lookup. Scored from the CVSS vector published with the advisory; the other CVSS version is derived with the skills/rust-csaf mapping."
+        }
+      ],
+      "product_status": {
+        "known_affected": [
+          "CSAFPID-0001"
+        ],
+        "fixed": [
+          "CSAFPID-0002"
+        ]
+      },
+      "remediations": [
+        {
+          "category": "vendor_fix",
+          "details": "Update shieldbom to 0.3.6, which ships rustls 0.23.49 (patched: >=0.23.46).",
+          "product_ids": [
+            "CSAFPID-0001"
+          ],
+          "url": "https://rustsec.org/advisories/RUSTSEC-2026-0349.html"
+        }
+      ],
+      "metrics": [
+        {
+          "content": {
+            "cvss_v3": {
+              "version": "3.1",
+              "vectorString": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N",
+              "attackVector": "NETWORK",
+              "attackComplexity": "HIGH",
+              "privilegesRequired": "NONE",
+              "userInteraction": "NONE",
+              "scope": "UNCHANGED",
+              "confidentialityImpact": "LOW",
+              "integrityImpact": "NONE",
+              "availabilityImpact": "NONE",
+              "baseScore": 3.7,
+              "baseSeverity": "LOW"
+            },
+            "cvss_v4": {
+              "version": "4.0",
+              "vectorString": "CVSS:4.0/AV:N/AC:H/AT:N/PR:N/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N",
+              "attackVector": "NETWORK",
+              "attackComplexity": "HIGH",
+              "attackRequirements": "NONE",
+              "privilegesRequired": "NONE",
+              "userInteraction": "NONE",
+              "vulnConfidentialityImpact": "LOW",
+              "vulnIntegrityImpact": "NONE",
+              "vulnAvailabilityImpact": "NONE",
+              "subConfidentialityImpact": "NONE",
+              "subIntegrityImpact": "NONE",
+              "subAvailabilityImpact": "NONE",
+              "baseScore": 6.3,
+              "baseSeverity": "MEDIUM"
+            }
+          },
+          "products": [
+            "CSAFPID-0001"
+          ]
+        }
+      ],
+      "references": [
+        {
+          "category": "external",
+          "summary": "RUSTSEC-2026-0349",
+          "url": "https://rustsec.org/advisories/RUSTSEC-2026-0349.html"
+        }
+      ],
+      "cve": "CVE-2026-123611"
+    }
+  ]
+}
