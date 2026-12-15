@@ -46,6 +46,13 @@ exclude_re = [
     "Debug for",
     "Display for",
     "fmt::Result",
+    # Kani proof harnesses: compiled only under `cfg(kani)`, run by
+    # `cargo kani`, never by cargo test; no test can observe a mutant here.
+    "proofs::",
+    # Fuzz bodies and test-fuzz wrappers: exercised by the fuzz engines and
+    # the proptest totality suite, whose only oracle is "does not panic", so
+    # replacing a body with () is invisible to cargo test by design.
+    "fuzz_drive::",
 ]
 
 # Calls whose arguments should not be mutated (cargo-mutants default + ours).

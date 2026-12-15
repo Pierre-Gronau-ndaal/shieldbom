@@ -376,4 +376,117 @@ mod tests {
             }
         }
     }
+
+    // Tests that close cargo-mutants gaps in parse_sbom and detect_format.
+
+    fn write(dir: &tempfile::TempDir, name: &str, content: &str) -> std::path::PathBuf {
+        let p = dir.path().join(name);
+        std::fs::write(&p, content).unwrap();
+        p
+    }
+
+    fn sized_file(dir: &tempfile::TempDir, len: u64) -> std::path::PathBuf {
+        let p = dir.path().join(format!("big-{len}.cdx.json"));
+        let f = std::fs::File::create(&p).unwrap();
+        f.set_len(len).unwrap();
+        p
+    }
+
+    fn too_large(e: &anyhow::Error) -> bool {
+        matches!(
+            e.downcast_ref::<ShieldBomError>(),
+            Some(ShieldBomError::InputTooLarge(_))
+        )
+    }
+
+    #[test]
+    fn max_file_size_is_fifty_mebibytes() {
+        assert_eq!(MAX_FILE_SIZE, 52_428_800);
+    }
+
+    #[test]
+    fn file_size_limit_is_inclusive() {
+        let dir = tempfile::tempdir().unwrap();
+        // Exactly the limit passes the size check (and then fails to parse).
+        let err = parse_sbom(&sized_file(&dir, MAX_FILE_SIZE)).unwrap_err();
+        assert!(!too_large(&err), "{err:#}");
+        // One byte more is rejected before reading.
+        let err = parse_sbom(&sized_file(&dir, MAX_FILE_SIZE + 1)).unwrap_err();
+        assert!(too_large(&err), "{err:#}");
+    }
+
+    fn cdx_with(n: usize) -> String {
+        let comps = vec![r#"{"type":"library","name":"c"}"#; n].join(",");
+        format!(r#"{{"bomFormat":"CycloneDX","specVersion":"1.6","components":[{comps}]}}"#)
+    }
+
+    #[test]
+    fn component_limit_is_inclusive() {
+        let dir = tempfile::tempdir().unwrap();
+        let ok = write(&dir, "max.cdx.json", &cdx_with(MAX_COMPONENT_COUNT));
+        assert_eq!(
+            parse_sbom(&ok).unwrap().components.len(),
+            MAX_COMPONENT_COUNT
+        );
+        let over = write(&dir, "over.cdx.json", &cdx_with(MAX_COMPONENT_COUNT + 1));
+        let err = parse_sbom(&over).unwrap_err();
+        assert!(
+            matches!(
+                err.downcast_ref::<ShieldBomError>(),
+                Some(ShieldBomError::TooManyComponents(n)) if *n == MAX_COMPONENT_COUNT + 1
+            ),
+            "{err:#}"
+        );
+    }
+
+    #[test]
+    fn parse_sbom_reads_both_spdx_formats() {
+        let dir = tempfile::tempdir().unwrap();
+        let json = write(
+            &dir,
+            "a.spdx.json",
+            r#"{"spdxVersion":"SPDX-2.3","packages":[{"name":"zlib","versionInfo":"1.3"}]}"#,
+        );
+        let sbom = parse_sbom(&json).unwrap();
+        assert_eq!(sbom.format_detected, SourceFormat::Spdx23Json);
+        assert_eq!(sbom.components[0].name, "zlib");
+
+        let tv = write(
+            &dir,
+            "a.spdx",
+            "SPDXVersion: SPDX-2.3\nPackageName: zlib\nPackageVersion: 1.3\n",
+        );
+        let sbom = parse_sbom(&tv).unwrap();
+        assert_eq!(sbom.format_detected, SourceFormat::Spdx23TagValue);
+        assert_eq!(sbom.components[0].name, "zlib");
+    }
+
+    #[test]
+    fn every_known_extension_decides_the_format_alone() {
+        // Content that content-based detection would not recognise, so only
+        // the extension can decide.
+        for (name, want) in [
+            ("a.spdx.json", SourceFormat::Spdx23Json),
+            ("a.spdx", SourceFormat::Spdx23TagValue),
+            ("a.spdx.tv", SourceFormat::Spdx23TagValue),
+            ("a.cdx.json", SourceFormat::CycloneDx14Json),
+            ("a.bom.json", SourceFormat::CycloneDx14Json),
+            ("a.cdx.xml", SourceFormat::CycloneDx14Xml),
+            ("a.bom.xml", SourceFormat::CycloneDx14Xml),
+        ] {
+            let got = detect_format(Path::new(name), "").unwrap();
+            assert_eq!(got, want, "{name}");
+        }
+    }
+
+    #[test]
+    fn xml_content_detection_needs_both_markup_and_cyclonedx() {
+        let p = Path::new("sbom");
+        assert_eq!(
+            detect_format(p, "<bom xmlns=\"http://cyclonedx.org/schema/bom/1.6\"/>").unwrap(),
+            SourceFormat::CycloneDx14Xml
+        );
+        assert!(detect_format(p, "<html><body/></html>").is_err());
+        assert!(detect_format(p, "cyclonedx but no markup").is_err());
+    }
 }

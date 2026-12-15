@@ -614,6 +614,13 @@ mod tests {
     }
 
     #[test]
+    fn release_versions_are_not_prereleases() {
+        for v in ["1.0.0", "1.2.3.4", "1.1.1k", "5"] {
+            assert!(!SemVer::parse(v).unwrap().is_prerelease(), "{v}");
+        }
+    }
+
+    #[test]
     fn test_parse_rc() {
         let v = SemVer::parse("3.2.1-rc2").unwrap();
         assert_eq!(v.pre, Some("rc2".to_string()));
