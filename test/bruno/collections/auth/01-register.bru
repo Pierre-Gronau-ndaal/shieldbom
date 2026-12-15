@@ -1,0 +1,48 @@
+meta {
+  name: POST /api/v1/auth/register - register
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{api_base}}/auth/register
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "email": "{{auth_email}}"
+  }
+}
+
+script:pre-request {
+  const tag = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+  bru.setVar("auth_email", "bruno-" + tag + "@example.test");
+}
+
+tests {
+  test("returns 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("content-type is application/json", function() {
+    expect((res.getHeader("content-type") || "").toLowerCase()).to.equal("application/json");
+  });
+  test("echoes the email and returns a free plan", function() {
+    expect(res.getBody().email).to.equal(bru.getVar("auth_email"));
+    expect(res.getBody().plan).to.equal("free");
+  });
+  test("account id is acc_ followed by a UUID", function() {
+    expect(res.getBody().account_id).to.match(/^acc_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+  });
+  test("api key is sk_live_ plus 40 lower-case hex characters", function() {
+    expect(res.getBody().api_key).to.match(/^sk_live_[0-9a-f]{40}$/);
+  });
+  test("key prefix is the first 15 characters of the key", function() {
+    expect(res.getBody().key_prefix).to.equal(res.getBody().api_key.slice(0, 15));
+  });
+}

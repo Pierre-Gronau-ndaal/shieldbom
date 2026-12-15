@@ -8,9 +8,9 @@
   :root {
     --color-pass: #2e7d32;
     --color-fail: #d32f2f;
-    --color-na: #757575;
+    --color-na: #616161;
     --color-critical: #d32f2f;
-    --color-high: #e65100;
+    --color-high: #bf360c;
     --color-medium: #f9a825;
     --color-low: #1565c0;
     --color-bg: #fafafa;
@@ -134,7 +134,7 @@
   .severity-high { background: var(--color-high); }
   .severity-medium { background: var(--color-medium); color: #212121; }
   .severity-low { background: var(--color-low); }
-  .severity-unknown { background: #9e9e9e; }
+  .severity-unknown { background: #616161; }
   .unconfirmed { display: inline-block; margin-top: 4px; padding: 1px 6px; border: 1px solid #b26a00; border-radius: 3px; color: #b26a00; font-size: 0.75em; }
   .unconfirmed-note { margin: 0 0 12px; color: #b26a00; }
   .severity-none { background: #bdbdbd; color: #212121; }
@@ -353,7 +353,7 @@
           <td>{% if vuln.cvss_score %}{{ vuln.cvss_score }}{% else %}-{% endif %}</td>
           <td>{{ vuln.component_name }} @ {{ vuln.component_version }}</td>
           <td class="description">{{ vuln.description_truncated }}</td>
-          <td>{% if vuln.fixed_version %}<span class="remediation">Upgrade to {{ vuln.fixed_version }}</span>{% else %}<em style="color:#9e9e9e">No fix available</em>{% endif %}</td>
+          <td>{% if vuln.fixed_version %}<span class="remediation">Upgrade to {{ vuln.fixed_version }}</span>{% else %}<em style="color:#6b6b6b">No fix available</em>{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -442,8 +442,8 @@
           <td>{{ loop.index }}</td>
           <td>{{ comp.name }}</td>
           <td>{{ comp.version }}</td>
-          <td>{% if comp.supplier %}{{ comp.supplier }}{% else %}<em style="color:#9e9e9e">Unknown</em>{% endif %}</td>
-          <td>{% if comp.licenses | length > 0 %}{{ comp.licenses | join(sep=", ") }}{% else %}<em style="color:#9e9e9e">None</em>{% endif %}</td>
+          <td>{% if comp.supplier %}{{ comp.supplier }}{% else %}<em style="color:#6b6b6b">Unknown</em>{% endif %}</td>
+          <td>{% if comp.licenses | length > 0 %}{{ comp.licenses | join(sep=", ") }}{% else %}<em style="color:#6b6b6b">None</em>{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>

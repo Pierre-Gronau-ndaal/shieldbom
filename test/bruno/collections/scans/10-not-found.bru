@@ -1,0 +1,27 @@
+meta {
+  name: GET /api/v1/scans/{id} - not found
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{api_base}}/scans/00000000-0000-0000-0000-000000000000
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{owner_key}}
+}
+
+tests {
+  test("returns 404", function() {
+    expect(res.getStatus()).to.equal(404);
+  });
+  test("content-type is application/json", function() {
+    expect((res.getHeader("content-type") || "").toLowerCase()).to.equal("application/json");
+  });
+  test("error is 'scan 00000000-0000-0000-0000-000000000000 not found'", function() {
+    expect(res.getBody()).to.deep.equal({ error: "scan 00000000-0000-0000-0000-000000000000 not found" });
+  });
+}

@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2025,2026 ndaal Gesellschaft für Sicherheit in der Informationstechnik mbH & Co KG, Cologne
+# SPDX-FileCopyrightText: Author: Pierre Gronau <Pierre.Gronau@ndaal.eu>
+# .cargo/mutants.toml — cargo-mutants mutation-testing configuration
+# Reference: https://mutants.rs/config-file.html
+
+# Timeouts: guard against infinite-loop mutants on slow / CI hardware.
+timeout_multiplier = 3.0
+minimum_test_timeout = 60
+
+# Robustness: cap lints to `allow` during mutant builds. A mutant that trips a
+# lint warning (which becomes a hard error under `-D warnings`) must NOT sink
+# the build — what's measured is test detection, not lint sensitivity.
+# Otherwise a build abort would be miscounted as "caught".
+cap_lints = true
+
+# Faster mutant builds via a dedicated cargo profile (debug symbols off).
+# Requires in the repo's Cargo.toml: [profile.mutants] inherits = "test", debug = "none"
+# checkin_git.sh does NOT edit Cargo.toml — add that stanza before enabling
+# this, or cargo-mutants fails with `profile 'mutants' not found`.
+profile = "mutants"
+
+# Run tests via nextest (faster fail-fast). Remove if nextest is not installed.
+test_tool = "nextest"
+
+# Exclude generated / trivial paths from mutation.
+exclude_globs = [
+    "**/build.rs",
+    "**/tests/**",
+    "**/benches/**",
+    "**/examples/**",
+    # Non-source / vendored / data directories — never mutate.
+    "**/.git/**",
+    "**/skills/**",
+    "**/documentation/**",
+    "**/vendor/**",
+    # Fuzz engine wrappers: thin shells over parser::fuzz_drive.
+    "**/fuzz/**",
+    "**/hfuzz/**",
+    "**/afl/**",
+]
+
+# Ignore mutations whose detection would be flaky (logging / Display paths with
+# no behavioural relevance).
+exclude_re = [
+    "Debug for",
+    "Display for",
+    "fmt::Result",
+    # Kani proof harnesses: compiled only under `cfg(kani)`, run by
+    # `cargo kani`, never by cargo test; no test can observe a mutant here.
+    "proofs::",
+    # Fuzz bodies and test-fuzz wrappers: exercised by the fuzz engines and
+    # the proptest totality suite, whose only oracle is "does not panic", so
+    # replacing a body with () is invisible to cargo test by design.
+    "fuzz_drive::",
+]
+
+# Calls whose arguments should not be mutated (cargo-mutants default + ours).
+skip_calls = ["with_capacity"]
+
+# NOTE: cargo-mutants has NO config key to pin the toolchain (it rejects an
+# unknown `[toolchain]` table with deny_unknown_fields). Pin via
+# rust-toolchain.toml or the `--toolchain` CLI flag instead.

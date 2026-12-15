@@ -115,7 +115,7 @@ pub fn parse_json(content: &str) -> Result<ParsedSbom> {
 }
 
 pub fn parse_xml(content: &str) -> Result<ParsedSbom> {
-    // Security: quick-xml 0.36 does not support DTD processing or external entity
+    // Security: quick-xml does not support DTD processing or external entity
     // expansion, making it inherently safe against XXE and Billion Laughs attacks.
     // As defense-in-depth we also reject documents containing DOCTYPE declarations
     // and enforce a maximum input size.
@@ -420,5 +420,139 @@ mod tests {
         assert_eq!(json_format(None), SourceFormat::CycloneDx14Json);
         assert_eq!(xml_format(Some("1.8")), SourceFormat::CycloneDx14Xml);
         assert_eq!(xml_format(None), SourceFormat::CycloneDx14Xml);
+    }
+
+    // Baseline tests for the quick-xml upgrade: they pin how parse_xml maps a
+    // CycloneDX XML document today, so a parser upgrade cannot change it unseen.
+
+    #[test]
+    fn xml_maps_every_component_field() {
+        let xml = r#"<?xml version="1.0"?>
+<bom xmlns="http://cyclonedx.org/schema/bom/1.5" version="1">
+  <components>
+    <component type="library" bom-ref="a">
+      <supplier><name>Acme Corp</name></supplier>
+      <name>openssl</name>
+      <version>3.0.13</version>
+      <hashes><hash alg="SHA-256">abc</hash></hashes>
+      <licenses>
+        <license><id>Apache-2.0</id></license>
+        <license><name>Custom Licence</name></license>
+      </licenses>
+      <cpe>cpe:2.3:a:openssl:openssl:3.0.13:*:*:*:*:*:*:*</cpe>
+      <purl>pkg:generic/openssl@3.0.13</purl>
+    </component>
+  </components>
+</bom>"#;
+        let sbom = parse_xml(xml).unwrap();
+        assert_eq!(sbom.format_detected, SourceFormat::CycloneDx15Xml);
+        assert_eq!(sbom.components.len(), 1);
+        let c = &sbom.components[0];
+        assert_eq!(c.name, "openssl");
+        assert_eq!(c.version, "3.0.13");
+        assert_eq!(c.supplier.as_deref(), Some("Acme Corp"));
+        assert_eq!(
+            c.cpe.as_deref(),
+            Some("cpe:2.3:a:openssl:openssl:3.0.13:*:*:*:*:*:*:*")
+        );
+        assert_eq!(c.purl.as_deref(), Some("pkg:generic/openssl@3.0.13"));
+        assert_eq!(c.licenses, vec!["Apache-2.0", "Custom Licence"]);
+        assert!(c.hashes.is_empty());
+        assert_eq!(c.source_format, SourceFormat::CycloneDx15Xml);
+    }
+
+    #[test]
+    fn xml_keeps_component_order_and_defaults_missing_fields() {
+        let xml = r#"<bom xmlns="http://cyclonedx.org/schema/bom/1.6">
+  <components>
+    <component type="library"><name>b</name></component>
+    <component type="library"><name>a</name><version>1</version></component>
+    <component type="library"><version>2</version></component>
+  </components>
+</bom>"#;
+        let sbom = parse_xml(xml).unwrap();
+        let got: Vec<(&str, &str)> = sbom
+            .components
+            .iter()
+            .map(|c| (c.name.as_str(), c.version.as_str()))
+            .collect();
+        assert_eq!(got, vec![("b", ""), ("a", "1"), ("", "2")]);
+        let first = &sbom.components[0];
+        assert_eq!(first.supplier, None);
+        assert_eq!(first.cpe, None);
+        assert_eq!(first.purl, None);
+        assert!(first.licenses.is_empty());
+    }
+
+    #[test]
+    fn xml_without_or_with_empty_components_has_none() {
+        for xml in [
+            r#"<bom xmlns="http://cyclonedx.org/schema/bom/1.4"/>"#,
+            r#"<bom xmlns="http://cyclonedx.org/schema/bom/1.4"><components/></bom>"#,
+            r#"<bom xmlns="http://cyclonedx.org/schema/bom/1.4"><components></components></bom>"#,
+        ] {
+            let sbom = parse_xml(xml).unwrap();
+            assert!(sbom.components.is_empty(), "{xml}");
+        }
+    }
+
+    #[test]
+    fn xml_unescapes_entities_and_cdata() {
+        let xml = r#"<bom xmlns="http://cyclonedx.org/schema/bom/1.4"><components>
+<component type="library"><name>a&amp;b</name><version><![CDATA[1<2]]></version></component>
+</components></bom>"#;
+        let sbom = parse_xml(xml).unwrap();
+        assert_eq!(sbom.components[0].name, "a&b");
+        assert_eq!(sbom.components[0].version, "1<2");
+    }
+
+    #[test]
+    fn xml_ignores_unknown_elements_and_metadata() {
+        let xml = r#"<bom xmlns="http://cyclonedx.org/schema/bom/1.6" version="1">
+  <metadata><timestamp>2026-01-01T00:00:00Z</timestamp><tools/></metadata>
+  <components>
+    <component type="library"><group>org</group><name>x</name><description>d</description></component>
+  </components>
+  <dependencies><dependency ref="x"/></dependencies>
+</bom>"#;
+        let sbom = parse_xml(xml).unwrap();
+        assert_eq!(sbom.components.len(), 1);
+        assert_eq!(sbom.components[0].name, "x");
+    }
+
+    #[test]
+    fn xml_sanitizes_component_names() {
+        let xml = r#"<bom xmlns="http://cyclonedx.org/schema/bom/1.4"><components>
+<component type="library"><name>../../etc/passwd</name></component>
+</components></bom>"#;
+        let sbom = parse_xml(xml).unwrap();
+        let name = &sbom.components[0].name;
+        assert!(!name.contains("../"), "{name}");
+    }
+
+    #[test]
+    fn xml_malformed_input_is_a_cyclonedx_xml_error() {
+        for xml in [
+            "<bom><components><component><name>x</component></components></bom>",
+            "<bom",
+            "",
+        ] {
+            let err = parse_xml(xml).unwrap_err().to_string();
+            assert!(err.contains("CycloneDX XML"), "{xml:?}: {err}");
+        }
+    }
+
+    #[test]
+    fn xml_tag_with_many_attributes_parses() {
+        // RUSTSEC-2026-0194 is quadratic duplicate-attribute checking. The
+        // serde path does not run that check; this pins that a start tag with
+        // many attributes still parses.
+        let attrs: String = (0..2000).map(|i| format!(" a{i}=\"v\"")).collect();
+        let xml = format!(
+            r#"<bom xmlns="http://cyclonedx.org/schema/bom/1.4"{attrs}><components>
+<component type="library"><name>x</name></component></components></bom>"#
+        );
+        let sbom = parse_xml(&xml).unwrap();
+        assert_eq!(sbom.components.len(), 1);
     }
 }

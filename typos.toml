@@ -1,0 +1,12 @@
+# Allowlist for typos-cli (run by .githooks/pre-commit on the files of each
+# commit). Every entry is a real word, not a misspelling.
+
+[default.extend-words]
+# readelf's program-header columns are named "FileSiz" and "MemSiz".
+Siz = "Siz"
+# French, in a .markdownlint.yaml comment ("le chef de projet").
+projet = "projet"
+# Eclipse Mosquitto, the MQTT broker (a component in the example SBOMs).
+mosquitto = "mosquitto"
+# Accepted variant spelling, used throughout version.rs.
+unparseable = "unparseable"

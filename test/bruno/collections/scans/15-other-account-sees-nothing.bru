@@ -1,0 +1,27 @@
+meta {
+  name: GET /api/v1/scans - other account sees nothing
+  type: http
+  seq: 15
+}
+
+get {
+  url: {{api_base}}/scans
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{other_key}}
+}
+
+tests {
+  test("returns 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("content-type is application/json", function() {
+    expect((res.getHeader("content-type") || "").toLowerCase()).to.equal("application/json");
+  });
+  test("lists no scans of another account", function() {
+    expect(res.getBody()).to.deep.equal([]);
+  });
+}

@@ -7,6 +7,12 @@ use std::sync::Mutex;
 use rusqlite::Connection;
 use tracing_subscriber::EnvFilter;
 
+/// mimalloc in secure mode: guard pages, encrypted free lists and randomized
+/// allocation make heap corruption in a C dependency (bundled SQLite) harder
+/// to exploit.
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 #[derive(Clone)]
 pub struct AppState {
     pub db: std::sync::Arc<Mutex<Connection>>,

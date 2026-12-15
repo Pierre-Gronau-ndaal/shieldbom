@@ -216,7 +216,7 @@ pub async fn update() -> Result<()> {
 
     eprintln!("Database location: {}", db_path.display());
 
-    let client = reqwest::Client::builder()
+    let client = crate::http::client_builder()?
         .timeout(std::time::Duration::from_secs(30))
         .build()?;
 
@@ -1197,5 +1197,91 @@ mod tests {
         let future = chrono::Utc::now() + chrono::Duration::days(5);
         let days = (chrono::Utc::now() - future).num_days().max(0);
         assert_eq!(days, 0);
+    }
+
+    // Baseline tests for the rusqlite upgrade: they pin the rusqlite calls
+    // shieldbom relies on, so an upgrade cannot change them unseen.
+
+    #[test]
+    fn rusqlite_api_surface_is_stable() {
+        let conn = Connection::open_in_memory().unwrap();
+        init_schema(&conn).unwrap();
+
+        let n = conn
+            .execute(
+                "INSERT INTO vulnerabilities (id, purl, score) VALUES (?1, ?2, ?3)",
+                params!["CVE-1", "pkg:a/b", 7.5_f64],
+            )
+            .unwrap();
+        assert_eq!(n, 1);
+        conn.execute(
+            "INSERT INTO vulnerabilities (id, purl) VALUES (?1, ?2)",
+            params!["CVE-2", "pkg:a/b"],
+        )
+        .unwrap();
+
+        // A UNIQUE(id, purl) violation is a constraint error.
+        let dup = conn
+            .execute(
+                "INSERT INTO vulnerabilities (id, purl) VALUES (?1, ?2)",
+                params!["CVE-1", "pkg:a/b"],
+            )
+            .unwrap_err();
+        assert_eq!(
+            dup.sqlite_error_code(),
+            Some(rusqlite::ErrorCode::ConstraintViolation)
+        );
+
+        // NULL REAL reads as None, a value as Some.
+        let mut stmt = conn
+            .prepare("SELECT id, score FROM vulnerabilities WHERE purl = ?1 ORDER BY id")
+            .unwrap();
+        let rows: Vec<(String, Option<f64>)> = stmt
+            .query_map(params!["pkg:a/b"], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap()
+            .collect::<std::result::Result<_, _>>()
+            .unwrap();
+        assert_eq!(
+            rows,
+            vec![
+                ("CVE-1".to_string(), Some(7.5)),
+                ("CVE-2".to_string(), None)
+            ]
+        );
+
+        // No row is QueryReturnedNoRows.
+        let none = conn.query_row(
+            "SELECT id FROM vulnerabilities WHERE id = ?1",
+            params!["nope"],
+            |r| r.get::<_, String>(0),
+        );
+        assert!(matches!(none, Err(rusqlite::Error::QueryReturnedNoRows)));
+
+        // Metadata upsert and read back.
+        conn.execute(
+            "INSERT OR REPLACE INTO metadata (key, value) VALUES (?1, ?2)",
+            params!["k", "v1"],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT OR REPLACE INTO metadata (key, value) VALUES (?1, ?2)",
+            params!["k", "v2"],
+        )
+        .unwrap();
+        assert_eq!(get_metadata(&conn, "k").as_deref(), Some("v2"));
+        assert_eq!(get_metadata(&conn, "missing"), None);
+    }
+
+    #[test]
+    fn bundled_sqlite_has_the_wal_page_size_fix() {
+        // RUSTSEC-2026-0459 / CVE-2026-119375: SQLite before 3.54.0 can
+        // return uninitialised page-cache memory for a database whose -wal
+        // file has a different page size. `db import` opens files from
+        // others, so the bundled SQLite must be 3.54.0 or later.
+        assert!(
+            rusqlite::version_number() >= 3_054_000,
+            "bundled SQLite {} is older than 3.54.0",
+            rusqlite::version()
+        );
     }
 }

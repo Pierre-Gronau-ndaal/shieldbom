@@ -422,4 +422,17 @@ mod tests {
         let html = render_html(&sample_report()).unwrap();
         assert!(!html.contains("marked Unconfirmed"));
     }
+
+    /// SBOM-supplied text is HTML-escaped: & < > " ' (Tera 2 forms; Tera 1
+    /// also wrote / as &#x2F; and ' as &#x27;).
+    #[test]
+    fn test_render_html_escapes_sbom_text() {
+        let mut report = sample_report();
+        report.components[0].name = "<script>alert(1)</script>".to_string();
+        report.vulnerabilities[0].description = "a\"b'c&d<e>".to_string();
+        let html = render_html(&report).unwrap();
+        assert!(!html.contains("<script>alert(1)</script>"));
+        assert!(html.contains("&lt;script&gt;alert(1)&lt;/script&gt;"));
+        assert!(html.contains("a&quot;b&#39;c&amp;d&lt;e&gt;"));
+    }
 }

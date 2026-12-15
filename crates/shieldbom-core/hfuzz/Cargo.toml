@@ -1,0 +1,44 @@
+# honggfuzz targets (the `hongg` crate): the second engine
+# (skills/rust-fuzzing). Same fuzz_drive bodies as ../fuzz.
+#   cargo hongg run hfuzz_cyclonedx_json
+
+[package]
+name = "shieldbom-core-hfuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+hongg = "0.5"
+shieldbom-core = { path = "..", default-features = false }
+
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "hfuzz_cyclonedx_json"
+path = "fuzz_targets/hfuzz_cyclonedx_json.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "hfuzz_cyclonedx_xml"
+path = "fuzz_targets/hfuzz_cyclonedx_xml.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "hfuzz_spdx_json"
+path = "fuzz_targets/hfuzz_spdx_json.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "hfuzz_spdx_tag_value"
+path = "fuzz_targets/hfuzz_spdx_tag_value.rs"
+test = false
+doc = false
+bench = false

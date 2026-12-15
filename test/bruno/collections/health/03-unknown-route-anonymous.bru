@@ -1,0 +1,25 @@
+meta {
+  name: GET /api/v1/unknown - anonymous caller gets 401
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{api_base}}/unknown
+  body: none
+  auth: none
+}
+
+tests {
+  // The API-key middleware also guards unmatched paths, so an anonymous
+  // caller cannot tell an unknown route from a protected one.
+  test("returns 401", function() {
+    expect(res.getStatus()).to.equal(401);
+  });
+  test("content-type is application/json", function() {
+    expect((res.getHeader("content-type") || "").toLowerCase()).to.equal("application/json");
+  });
+  test("error is 'missing Authorization header'", function() {
+    expect(res.getBody()).to.deep.equal({ error: "missing Authorization header" });
+  });
+}

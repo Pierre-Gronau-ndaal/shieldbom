@@ -1,0 +1,38 @@
+meta {
+  name: POST /api/v1/scans - oversized body
+  type: http
+  seq: 20
+}
+
+post {
+  url: {{api_base}}/scans
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  Authorization: Bearer {{owner_key}}
+}
+
+body:json {
+  {}
+}
+
+script:pre-request {
+  // Larger than axum's 2 MiB default request-body limit.
+  const filler = "a".repeat(3 * 1024 * 1024);
+  req.setBody({ email: "big@example.test", filler: filler });
+}
+
+tests {
+  test("returns 413", function() {
+    expect(res.getStatus()).to.equal(413);
+  });
+  test("content-type is text/plain", function() {
+    expect((res.getHeader("content-type") || "").toLowerCase()).to.equal("text/plain; charset=utf-8");
+  });
+  test("says the body is too large", function() {
+    expect(res.getBody()).to.include("length limit exceeded");
+  });
+}

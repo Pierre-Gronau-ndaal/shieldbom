@@ -1,0 +1,28 @@
+meta {
+  name: GET /api/v1/unknown - authenticated caller gets 404
+  type: http
+  seq: 21
+}
+
+get {
+  url: {{api_base}}/unknown
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{owner_key}}
+}
+
+tests {
+  test("returns 404", function() {
+    expect(res.getStatus()).to.equal(404);
+  });
+  test("empty body has no content-type", function() {
+    expect(res.getHeader("content-type")).to.equal(undefined);
+    expect(String(res.getHeader("content-length"))).to.equal("0");
+  });
+  test("body is empty", function() {
+    expect(res.getBody() === "" || res.getBody() === undefined || res.getBody() === null).to.equal(true);
+  });
+}

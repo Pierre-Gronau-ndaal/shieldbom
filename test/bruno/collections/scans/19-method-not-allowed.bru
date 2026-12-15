@@ -1,0 +1,28 @@
+meta {
+  name: DELETE /api/v1/scans/{id} - method not allowed
+  type: http
+  seq: 19
+}
+
+delete {
+  url: {{api_base}}/scans/{{scan_id}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{owner_key}}
+}
+
+tests {
+  test("returns 405", function() {
+    expect(res.getStatus()).to.equal(405);
+  });
+  test("empty body has no content-type", function() {
+    expect(res.getHeader("content-type")).to.equal(undefined);
+    expect(String(res.getHeader("content-length"))).to.equal("0");
+  });
+  test("Allow header is GET,HEAD", function() {
+    expect(res.getHeader("allow")).to.equal("GET,HEAD");
+  });
+}

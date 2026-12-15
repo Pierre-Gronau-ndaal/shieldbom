@@ -3,3 +3,26 @@
 shieldbom-server.db
 CLAUDE.md
 .vscode/
+skills/
+# Fuzzing (crates/*/fuzz, hfuzz, afl): build output and findings; the seed
+# corpus under fuzz/corpus/ is committed.
+crates/*/fuzz/target/
+crates/*/fuzz/artifacts/
+crates/*/fuzz/coverage/
+crates/*/hfuzz/target/
+crates/*/hfuzz/hfuzz_target/
+crates/*/hfuzz/hfuzz_workspace/
+crates/*/afl/target/
+crates/*/afl/out/
+# cargo-mutants output
+mutants.out/
+mutants.out.old/
+# Bruno (test/bruno): run reports; staging/production environments hold secrets
+test/bruno/results/
+test/bruno/environments/staging.bru
+test/bruno/environments/production.bru
+# Playwright (test/playwright): dependencies, dev TLS key, run output
+test/playwright/node_modules/
+test/playwright/dev-tls/
+test/playwright/test-results/
+test/playwright/playwright-report/

@@ -148,7 +148,7 @@ pub async fn query_batch(components: &[&Component]) -> Result<(Vec<VulnMatch>, V
         DELAY_WITHOUT_KEY
     };
 
-    let client = reqwest::Client::builder()
+    let client = crate::http::client_builder()?
         .default_headers(headers)
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(60))

@@ -1,0 +1,44 @@
+# ELF hardening for Linux builds: PIE, Full RELRO and a non-executable stack.
+# See skills/rust-hardening-elf. Flags are set per target, never in [build],
+# so macOS, Windows and proc-macros/build scripts are not touched.
+#
+# The flags are configuration; the binary is the evidence. Every release
+# binary is checked with scripts/verify_elf_hardening.sh, which fails when one
+# of the three mitigations is missing.
+#
+# PIE needs no flag on the glibc targets: rustc links Linux executables as
+# PIE by default. The musl targets link statically; rustc makes them
+# static-PIE on x86_64 but NOT on aarch64, so both musl targets ask for it
+# explicitly (pic + -static-pie).
+
+[target.x86_64-unknown-linux-gnu]
+rustflags = ["-C", "relro-level=full", "-C", "link-arg=-Wl,-z,noexecstack"]
+
+[target.aarch64-unknown-linux-gnu]
+rustflags = ["-C", "relro-level=full", "-C", "link-arg=-Wl,-z,noexecstack"]
+
+[target.x86_64-unknown-linux-musl]
+rustflags = [
+    "-C", "relocation-model=pic",
+    "-C", "link-arg=-static-pie",
+    "-C", "relro-level=full",
+    "-C", "link-arg=-Wl,-z,noexecstack",
+]
+
+[target.aarch64-unknown-linux-musl]
+rustflags = [
+    "-C", "relocation-model=pic",
+    "-C", "link-arg=-static-pie",
+    "-C", "relro-level=full",
+    "-C", "link-arg=-Wl,-z,noexecstack",
+]
+
+# C code built by build scripts (bundled SQLite, mimalloc, ring) gets stack
+# canaries and a non-executable stack note on the Linux targets
+# (skills/rust-hardening, "Stack protection"). The cc crate reads
+# CFLAGS_<target>; an already set variable wins over these defaults.
+[env]
+CFLAGS_x86_64_unknown_linux_gnu = "-fstack-protector-strong -Wa,--noexecstack"
+CFLAGS_aarch64_unknown_linux_gnu = "-fstack-protector-strong -Wa,--noexecstack"
+CFLAGS_x86_64_unknown_linux_musl = "-fstack-protector-strong -Wa,--noexecstack"
+CFLAGS_aarch64_unknown_linux_musl = "-fstack-protector-strong -Wa,--noexecstack"

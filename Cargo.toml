@@ -15,62 +15,78 @@ description = "SBOM management CLI for embedded & IoT — SPDX/CycloneDX parsing
 # Serialization
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-quick-xml = { version = "0.36", features = ["serialize"] }
+quick-xml = { version = "0.42", features = ["serialize"] }
 
 # HTTP
-reqwest = { version = "0.12", features = ["json", "rustls-tls"], default-features = false }
+reqwest = { version = "0.13", features = ["json", "query", "rustls-no-provider"], default-features = false }
+# TLS for reqwest: ring provider and the bundled Mozilla roots (see shieldbom-core src/http.rs)
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+webpki-root-certs = "1"
 
 # Async
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 
 # Database
-rusqlite = { version = "0.31", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
 
 # Output
-tabled = "0.15"
-colored = "2"
+colored = "3"
 
 # Templating
-tera = "1"
+tera = "2"
 
 # Time
 chrono = { version = "0.4", features = ["serde"] }
 
-# Version comparison
-semver = { version = "1", features = ["serde"] }
-
-# Compression (OSV data dump)
-flate2 = "1"
-
 # Error handling
-thiserror = "1"
+thiserror = "2"
 anyhow = "1"
 
 # Logging
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
-# Package URL
-packageurl = "0.3"
-
 # CLI
 clap = { version = "4", features = ["derive", "env"] }
 
 # Dev
 insta = { version = "1", features = ["json"] }
+proptest = "1.12"
+criterion = { version = "0.8", features = ["html_reports"] }
 tempfile = "3"
 assert_cmd = "2"
 predicates = "3"
 
 # Web framework
 axum = "0.8"
-tower-http = { version = "0.6", features = ["cors", "trace"] }
 uuid = { version = "1", features = ["v4"] }
 
 # Crypto
-sha2 = "0.10"
+sha2 = "0.11"
 hex = "0.4"
-rand = "0.8"
+rand = "0.10"
+
+# Memory allocator: mimalloc in secure mode (guard pages, encrypted free lists,
+# randomized allocation). Deliberately not target-gated: see
+# skills/rust-hardening, "Secure allocator".
+mimalloc = { version = "0.1", default-features = false, features = ["secure"] }
 
 # Internal
 shieldbom-core = { version = "0.3.5", path = "crates/shieldbom-core" }
+
+# Release hardening (skills/rust-hardening, "Compiler hardening"). The ELF
+# linker mitigations (PIE, Full RELRO, NX) are set per target in
+# .cargo/config.toml and checked on the built binary by
+# scripts/verify_elf_hardening.sh.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
+overflow-checks = true
+
+# Per-mutant rebuilds without debug info; required by profile = "mutants" in
+# .cargo/mutants.toml (skills/rust-cargo-mutants).
+[profile.mutants]
+inherits = "test"
+debug = "none"

@@ -1,0 +1,24 @@
+{
+  "name": "shieldbom-report-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Playwright end-to-end tests of the shieldbom HTML and EU CRA reports",
+  "license": "Apache-2.0",
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:debug": "playwright test --debug",
+    "report": "playwright show-report playwright-report",
+    "install:browser": "playwright install chromium firefox webkit",
+    "install:browser:ci": "playwright install --with-deps chromium firefox webkit",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.2",
+    "@types/node": "26.6.12",
+    "axe-core": "4.14.1",
+    "playwright-core": "1.65.2",
+    "typescript": "6.0.3"
+  }
+}

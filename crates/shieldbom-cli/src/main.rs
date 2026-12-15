@@ -7,6 +7,11 @@ use tracing_subscriber::EnvFilter;
 
 use cli::{Cli, Commands};
 
+/// mimalloc in secure mode: guard pages, encrypted free lists and randomized
+/// allocation make heap corruption in a C dependency harder to exploit.
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 #[tokio::main]
 async fn main() -> Result<()> {
     tracing_subscriber::fmt()
@@ -203,7 +208,7 @@ mod commands {
     ) -> Result<()> {
         eprintln!("Syncing scan results to {}...", server_url);
 
-        let client = reqwest::Client::new();
+        let client = shieldbom_core::http::client_builder()?.build()?;
         let url = format!("{}/api/v1/scans", server_url.trim_end_matches('/'));
 
         let response = client

@@ -1,5 +1,4 @@
 use anyhow::Result;
-use rand::Rng;
 use rusqlite::Connection;
 use sha2::{Digest, Sha256};
 
@@ -45,9 +44,10 @@ pub fn init(conn: &Connection) -> Result<()> {
 /// Generate a new API key: `sk_live_<40 hex chars>`.
 /// Returns `(raw_key, key_prefix, key_hash)`.
 pub fn generate_api_key() -> (String, String, String) {
-    let mut rng = rand::thread_rng();
+    // rand::fill draws from rand's thread-local CSPRNG (ChaCha12, seeded and
+    // periodically reseeded from the OS).
     let mut bytes = [0u8; 20];
-    rng.fill(&mut bytes);
+    rand::fill(&mut bytes[..]);
     let secret = hex::encode(bytes);
     let raw_key = format!("sk_live_{secret}");
     let prefix = raw_key[..15].to_string(); // "sk_live_" + 7 hex
@@ -124,5 +124,40 @@ mod tests {
         // Invalid key returns None
         let result = verify_api_key(&conn, "sk_live_invalid").unwrap();
         assert_eq!(result, None);
+    }
+
+    /// Baseline test for the sha2 upgrade: known-answer vectors from
+    /// FIPS 180-4, so stored API-key hashes stay valid across the bump.
+    #[test]
+    fn hash_key_matches_sha256_known_answers() {
+        assert_eq!(
+            hash_key(""),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+        assert_eq!(
+            hash_key("abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        assert_eq!(
+            hash_key("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"),
+            "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
+        );
+    }
+
+    /// Baseline test for the rand upgrade: the shape of a generated key,
+    /// and that two keys differ.
+    #[test]
+    fn generated_api_keys_have_the_documented_shape() {
+        let (raw, prefix, hash) = generate_api_key();
+        let secret = raw.strip_prefix("sk_live_").unwrap();
+        assert_eq!(secret.len(), 40);
+        assert!(secret
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)));
+        assert_eq!(prefix, raw[..15]);
+        assert_eq!(hash, hash_key(&raw));
+        assert_eq!(hash.len(), 64);
+        let (raw2, _, _) = generate_api_key();
+        assert_ne!(raw, raw2);
     }
 }

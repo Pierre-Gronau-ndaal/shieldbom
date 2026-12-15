@@ -55,6 +55,12 @@ jobs:
         if: "!matrix.use_cross"
         run: cargo build --release --target ${{ matrix.target }}
 
+      # Fail the release when a Linux binary lacks PIE, Full RELRO or NX
+      # (skills/rust-hardening-elf). The exact file that gets packaged is checked.
+      - name: Verify ELF hardening
+        if: contains(matrix.target, '-linux-')
+        run: bash scripts/verify_elf_hardening.sh --no-emoji target/${{ matrix.target }}/release/shieldbom
+
       - name: Package (Unix)
         if: matrix.archive == 'tar.gz'
         run: |

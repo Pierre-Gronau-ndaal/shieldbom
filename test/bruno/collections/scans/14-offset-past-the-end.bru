@@ -1,0 +1,27 @@
+meta {
+  name: GET /api/v1/scans - offset past the end
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{api_base}}/scans?offset=1000
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{owner_key}}
+}
+
+tests {
+  test("returns 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("content-type is application/json", function() {
+    expect((res.getHeader("content-type") || "").toLowerCase()).to.equal("application/json");
+  });
+  test("returns an empty page, never an error", function() {
+    expect(res.getBody()).to.deep.equal([]);
+  });
+}

@@ -1,0 +1,27 @@
+meta {
+  name: GET /api/v1/scans - non-numeric limit
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{api_base}}/scans?limit=abc
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{owner_key}}
+}
+
+tests {
+  test("returns 400", function() {
+    expect(res.getStatus()).to.equal(400);
+  });
+  test("content-type is text/plain", function() {
+    expect((res.getHeader("content-type") || "").toLowerCase()).to.equal("text/plain; charset=utf-8");
+  });
+  test("names the bad parameter", function() {
+    expect(res.getBody()).to.include("Failed to deserialize query string");
+  });
+}

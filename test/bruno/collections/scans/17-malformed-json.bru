@@ -1,0 +1,39 @@
+meta {
+  name: POST /api/v1/scans - malformed json
+  type: http
+  seq: 17
+}
+
+post {
+  url: {{api_base}}/scans
+  body: text
+  auth: none
+}
+
+headers {
+  Content-Type: application/vnd.shieldbom-test+json
+  Authorization: Bearer {{owner_key}}
+}
+
+body:text {
+  {"sbom_file": 
+}
+
+docs {
+  axios (under Bruno) JSON-encodes a string body sent as application/json
+  when the string is not valid JSON, so the server would see a valid JSON
+  string instead of these bytes. axum accepts any application/*+json type,
+  which axios leaves untouched, so the malformed bytes reach the parser.
+}
+
+tests {
+  test("returns 400", function() {
+    expect(res.getStatus()).to.equal(400);
+  });
+  test("content-type is text/plain", function() {
+    expect((res.getHeader("content-type") || "").toLowerCase()).to.equal("text/plain; charset=utf-8");
+  });
+  test("reports a JSON syntax error", function() {
+    expect(res.getBody()).to.include("Failed to parse the request body as JSON");
+  });
+}

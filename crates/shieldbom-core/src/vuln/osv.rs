@@ -296,7 +296,7 @@ async fn query_component(
 /// Every lookup that does not yield a complete, parsed answer is returned as a
 /// [`ScanGap`]; an empty vulnerability list alone never means "clean".
 pub async fn query_batch(components: &[&Component]) -> Result<(Vec<VulnMatch>, Vec<ScanGap>)> {
-    let client = reqwest::Client::builder()
+    let client = crate::http::client_builder()?
         .connect_timeout(std::time::Duration::from_secs(10))
         .timeout(std::time::Duration::from_secs(30))
         .build()?;
