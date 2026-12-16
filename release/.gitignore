@@ -1,0 +1,17 @@
+# release/ holds the release TOOLING (tracked) and, at release time, the large
+# per-version BINARIES with their sidecars (NOT tracked).
+#
+# The binaries travel as GitLab release assets; cargo-binstall fetches them
+# from `{repo}/-/releases/v{version}/downloads/{name}-{version}-{target}{binary-ext}`.
+# `bomscan-*` covers the raw binaries, their five sidecars (.sha-256, .sha-512,
+# .sha3-512, .blake3-512, .shake256-512) and the per-version
+# bomscan-<version>-SHA256SUMS.txt in one rule.
+bomscan-*
+
+# Per-run logs and the single-instance lock of release_pipeline.sh.
+logs/
+.release_pipeline.lock
+
+# Deliberately NOT ignored (tracked): SHA256SUMS (the cumulative manifest),
+# *.sh, *.bats, *.README.md, README.md and this file. `bomscan-*` matches none
+# of them, so no negation rule is needed.

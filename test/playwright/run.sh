@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
 #
-# SPDX-License-Identifier: Apache-2.0
-# SPDX-FileCopyrightText: 2026 ndaal Gesellschaft für Sicherheit in der Informationstechnik mbH & Co KG, Cologne
-# SPDX-FileCopyrightText: Author: Pierre Gronau <Pierre.Gronau@ndaal.eu>
-#
 # License: All content is licensed under the terms of the <Apache 2.0>
 # Developed on: Debian 13.x; macOS Sequoia (x86_64 and arm64, Homebrew Bash)
 # Tested on:    Debian 13.x; macOS Sequoia (x86_64 and arm64, Homebrew Bash)
@@ -12,15 +8,15 @@
 # Designed for Bash >= 4.4 on Linux (Debian 12/13) and macOS (Homebrew Bash).
 #
 # @file run.sh
-# @brief Render the shieldbom reports from fixtures and run the Playwright suite on them.
+# @brief Render the bomscan reports from fixtures and run the Playwright suite on them.
 # @description
-#   shieldbom has no web UI; its browser-facing output is the HTML scan report
+#   bomscan has no web UI; its browser-facing output is the HTML scan report
 #   and the EU CRA report. This runner (skills/playwright, posture B):
 #
 #   * builds the fixture vulnerability database from test/fixtures/vuln-db.sql
 #     and imports it into a throw-away HOME, so every report is rendered
 #     offline from fixed data;
-#   * renders four reports with SHIELDBOM_BIN: the example SBOM as HTML and as
+#   * renders four reports with BOMSCAN_BIN: the example SBOM as HTML and as
 #     CRA report, and the XSS probe SBOM as HTML and as CRA report with
 #     script in the product metadata;
 #   * creates a stable self-signed development certificate (CN and SAN
@@ -443,12 +439,12 @@ print_usage() {
 	cat << 'EOF'
 
 
-Render the shieldbom HTML and CRA reports from the fixtures in test/fixtures,
+Render the bomscan HTML and CRA reports from the fixtures in test/fixtures,
 serve them over HTTPS and run the Playwright suite in test/playwright against
 them. Needs node, sqlite3, openssl and curl, and `npm ci` in test/playwright.
 
 Environment variables:
-    SHIELDBOM_BIN          shieldbom binary (default <repo>/target/debug/shieldbom)
+    BOMSCAN_BIN          bomscan binary (default <repo>/target/debug/bomscan)
     PLAYWRIGHT_BIN         Playwright CLI (default test/playwright/node_modules/.bin/playwright)
     PLAYWRIGHT_PORT        HTTPS port of the report server (default 8443)
     PLAYWRIGHT_TLS_DIR     where the dev certificate lives (default test/playwright/dev-tls)
@@ -571,17 +567,17 @@ ensure_dev_certificate() {
 	log_info "created dev certificate ${cert} (90 days)"
 }
 
-# @description Render one report with shieldbom; findings (exit 1) are expected.
+# @description Render one report with bomscan; findings (exit 1) are expected.
 # @arg $1 string Output file.
-# @arg $@ string The remaining arguments are passed to `shieldbom scan`.
+# @arg $@ string The remaining arguments are passed to `bomscan scan`.
 render_report() {
 	local out="${1}"
 	local -i rc=0
 	shift
-	HOME="${SITE_HOME}" "${SHIELDBOM_BIN}" scan "${@}" --offline --allow-stale \
+	HOME="${SITE_HOME}" "${BOMSCAN_BIN}" scan "${@}" --offline --allow-stale \
 		> "${out}" 2> "${out}.log" || rc=$?
 	if ((rc > 1)) || [[ ! -s "${out}" ]]; then
-		printf "Error: %s shieldbom could not render %s (exit %d):\n" "${NDAAL_MARK_FAIL}" "${out##*/}" "${rc}" >&2
+		printf "Error: %s bomscan could not render %s (exit %d):\n" "${NDAAL_MARK_FAIL}" "${out##*/}" "${rc}" >&2
 		cat -- "${out}.log" >&2
 		return 1
 	fi
@@ -597,7 +593,7 @@ build_site() {
 	SITE_HOME="${NDAAL_TMPDIR}/home"
 	mkdir -p -v -- "${site}" "${SITE_HOME}" > /dev/null
 	sqlite3 "${NDAAL_TMPDIR}/vuln.db" < "${REPO_ROOT}/test/fixtures/vuln-db.sql"
-	HOME="${SITE_HOME}" "${SHIELDBOM_BIN}" db import "${NDAAL_TMPDIR}/vuln.db" > /dev/null
+	HOME="${SITE_HOME}" "${BOMSCAN_BIN}" db import "${NDAAL_TMPDIR}/vuln.db" > /dev/null
 	render_report "${site}/report.html" "${example}" -f html
 	render_report "${site}/cra.html" "${example}" -f cra \
 		--product-name "Smart Gateway" --product-version "2.4.1" \
@@ -606,8 +602,8 @@ build_site() {
 		--update-mechanism "Signed OTA updates over HTTPS"
 	render_report "${site}/xss.html" "${probe}" -f html
 	render_report "${site}/xss-cra.html" "${probe}" -f cra \
-		--product-name '<img src=x onerror="window.__shieldbomXss = 6">' \
-		--manufacturer '<script>window.__shieldbomXss = 7</script>'
+		--product-name '<img src=x onerror="window.__bomscanXss = 6">' \
+		--manufacturer '<script>window.__bomscanXss = 7</script>'
 	log_info "rendered 4 reports into ${site}"
 }
 
@@ -656,9 +652,9 @@ main() {
 			exit 2
 		fi
 	done
-	SHIELDBOM_BIN="${SHIELDBOM_BIN:-${REPO_ROOT}/target/debug/shieldbom}"
-	if [[ ! -x "${SHIELDBOM_BIN}" ]]; then
-		printf "Error: %s shieldbom binary not found: %s (cargo build -p shieldbom)\n" "${NDAAL_MARK_FAIL}" "${SHIELDBOM_BIN}" >&2
+	BOMSCAN_BIN="${BOMSCAN_BIN:-${REPO_ROOT}/target/debug/bomscan}"
+	if [[ ! -x "${BOMSCAN_BIN}" ]]; then
+		printf "Error: %s bomscan binary not found: %s (cargo build -p bomscan)\n" "${NDAAL_MARK_FAIL}" "${BOMSCAN_BIN}" >&2
 		exit 2
 	fi
 	local playwright="${PLAYWRIGHT_BIN:-${SCRIPT_PATH}/node_modules/.bin/playwright}"

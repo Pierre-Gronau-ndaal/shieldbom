@@ -1,0 +1,20 @@
+flowchart LR
+  user["Developer / CI pipeline"]
+  srvuser["API client"]
+  subgraph sb["bomscan"]
+    cli["bomscan CLI"]
+    server["bomscan-server"]
+  end
+  sbom[("SBOM file<br/>SPDX / CycloneDX")]
+  osv["OSV.dev<br/>api.osv.dev"]
+  nvd["NVD API 2.0<br/>services.nvd.nist.gov"]
+  kev["CISA KEV feed<br/>www.cisa.gov"]
+  out[("Report on stdout<br/>table / JSON / SARIF / HTML / CRA")]
+  user -->|runs| cli
+  sbom -->|read| cli
+  cli -->|HTTPS POST query| osv
+  cli -->|HTTPS GET CVEs| nvd
+  cli -->|HTTPS GET catalogue| kev
+  cli --> out
+  cli -->|"--sync: POST /api/v1/scans"| server
+  srvuser -->|HTTP JSON + Bearer key| server

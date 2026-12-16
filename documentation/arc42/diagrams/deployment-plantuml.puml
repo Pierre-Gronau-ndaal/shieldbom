@@ -1,0 +1,22 @@
+@startuml
+title bomscan deployment view
+node "Workstation or CI runner" as ws {
+  artifact "bomscan binary\nGitLab release targets: Linux musl,\nmacOS and Windows, x86_64 and ARM64" as bin
+  database "~~/.bomscan/vuln.db\noffline database" as home
+  bin -- home
+}
+node "Server host" as host {
+  artifact "bomscan-server\n0.0.0.0:3000, plain HTTP" as srv
+  database "bomscan-server.db\nin working directory" as sdb
+  srv -- sdb
+}
+node "Air-gapped host" as gap {
+  artifact "bomscan binary" as bin2
+  database "~~/.bomscan/vuln.db" as home2
+  bin2 -- home2
+}
+cloud "Internet: OSV.dev, NVD, CISA KEV" as inet
+bin --> inet : HTTPS,\nbundled Mozilla roots
+bin --> srv : --sync,\nURL from --server
+home ..> home2 : db export, transfer,\ndb import
+@enduml

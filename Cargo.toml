@@ -1,14 +1,14 @@
 [workspace]
-members = ["crates/shieldbom-core", "crates/shieldbom-cli", "crates/shieldbom-server"]
+members = ["crates/bomscan-core", "crates/bomscan-cli", "crates/bomscan-server"]
 resolver = "2"
 
 [workspace.package]
-version = "0.3.5"
+version = "0.3.6"
 edition = "2021"
 license = "Apache-2.0"
-repository = "https://github.com/kazu11max17/shieldbom"
-homepage = "https://github.com/kazu11max17/shieldbom"
-documentation = "https://docs.rs/shieldbom-core"
+repository = "https://gitlab.com/vPierre/ndaal_public_bomscan"
+homepage = "https://gitlab.com/vPierre/ndaal_public_bomscan"
+documentation = "https://docs.rs/bomscan-core"
 description = "SBOM management CLI for embedded & IoT — SPDX/CycloneDX parsing, OSV.dev vulnerability scanning, EU CRA compliance"
 
 [workspace.dependencies]
@@ -19,7 +19,7 @@ quick-xml = { version = "0.42", features = ["serialize"] }
 
 # HTTP
 reqwest = { version = "0.13", features = ["json", "query", "rustls-no-provider"], default-features = false }
-# TLS for reqwest: ring provider and the bundled Mozilla roots (see shieldbom-core src/http.rs)
+# TLS for reqwest: ring provider and the bundled Mozilla roots (see bomscan-core src/http.rs)
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 webpki-root-certs = "1"
 
@@ -72,7 +72,7 @@ rand = "0.10"
 mimalloc = { version = "0.1", default-features = false, features = ["secure"] }
 
 # Internal
-shieldbom-core = { version = "0.3.5", path = "crates/shieldbom-core" }
+bomscan-core = { version = "0.3.6", path = "crates/bomscan-core" }
 
 # Release hardening (skills/rust-hardening, "Compiler hardening"). The ELF
 # linker mitigations (PIE, Full RELRO, NX) are set per target in

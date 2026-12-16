@@ -1,16 +1,12 @@
 #!/usr/bin/env bats
 #
-# SPDX-License-Identifier: Apache-2.0
-# SPDX-FileCopyrightText: 2026 ndaal Gesellschaft für Sicherheit in der Informationstechnik mbH & Co KG, Cologne
-# SPDX-FileCopyrightText: Author: Pierre Gronau <Pierre.Gronau@ndaal.eu>
-#
 # bats-core sister test for `run.sh` (test/playwright), built from
 # skills/bash/assets/template.bats: the structural contract and the CLI
 # overlay, plus behaviour tests of the report runner.
 #
 # The behaviour tests start no browser and no real server: stubs earlier on
 # PATH stand in for node (the report server just sleeps), curl (the health
-# probe), openssl, sqlite3, shieldbom (SHIELDBOM_BIN) and Playwright
+# probe), openssl, sqlite3, bomscan (BOMSCAN_BIN) and Playwright
 # (PLAYWRIGHT_BIN). Each stub logs its call to STUB_LOG. The real suite runs
 # in CI against real reports.
 
@@ -125,14 +121,6 @@ _has_flag() {
 	fi
 	run shellcheck -o all "${SCRIPT}"
 	[[ "${status}" -eq 0 ]]
-}
-
-@test "run.sh has the canonical 3-line SPDX header" {
-	run head -6 "${SCRIPT}"
-	[[ "${status}" -eq 0 ]]
-	echo "${output}" | grep -q 'SPDX-License-Identifier: Apache-2.0'
-	echo "${output}" | grep -q 'SPDX-FileCopyrightText: 2026 ndaal'
-	echo "${output}" | grep -q 'SPDX-FileCopyrightText: Author: '
 }
 
 @test "run.sh installs the canonical ndaal trap set" {
@@ -731,9 +719,9 @@ printf "sqlite3 %s\n" "$*" >> "${STUB_LOG}"
 cat > /dev/null
 exit "${STUB_SQLITE_RC:-0}"
 STUB
-	cat > "${stub_dir}/shieldbom" << 'STUB'
+	cat > "${stub_dir}/bomscan" << 'STUB'
 #!/usr/bin/env bash
-printf "shieldbom HOME=%s %s\n" "${HOME}" "$*" >> "${STUB_LOG}"
+printf "bomscan HOME=%s %s\n" "${HOME}" "$*" >> "${STUB_LOG}"
 if [[ "${1:-}" == "scan" ]]; then
 	[[ -n "${STUB_SCAN_FAILS:-}" ]] && {
 		printf "boom\n" >&2
@@ -752,7 +740,7 @@ STUB
 	chmod 0755 "${stub_dir}"/*
 	PATH="${stub_dir}:${PATH}"
 	export PATH
-	export SHIELDBOM_BIN="${stub_dir}/shieldbom"
+	export BOMSCAN_BIN="${stub_dir}/bomscan"
 	export PLAYWRIGHT_BIN="${stub_dir}/playwright"
 	export PLAYWRIGHT_TLS_DIR="${BATS_TEST_TMPDIR}/tls"
 	export PLAYWRIGHT_PORT=18443
@@ -764,9 +752,9 @@ STUB
 	[[ "${status}" -eq 0 ]]
 	[[ "${output}" == *"rendered 4 reports"* ]]
 	[[ "${output}" == *"Playwright suite passed"* ]]
-	run grep -c '^shieldbom HOME=.* scan .* --offline --allow-stale$' "${STUB_LOG}"
+	run grep -c '^bomscan HOME=.* scan .* --offline --allow-stale$' "${STUB_LOG}"
 	[[ "${output}" == "4" ]]
-	run grep -c '^shieldbom HOME=.* db import ' "${STUB_LOG}"
+	run grep -c '^bomscan HOME=.* db import ' "${STUB_LOG}"
 	[[ "${output}" == "1" ]]
 	run grep '^playwright ' "${STUB_LOG}"
 	[[ "${output}" == "playwright test BASE_URL=https://localhost:18443 NODE_EXTRA_CA_CERTS=${PLAYWRIGHT_TLS_DIR}/dev-cert.pem PWD=${BATS_TEST_DIRNAME}" ]]
@@ -831,7 +819,7 @@ STUB
 @test "a report that cannot be rendered fails the run before Playwright starts" {
 	STUB_SCAN_FAILS=1 run "${BASH_BIN}" "${SCRIPT}"
 	[[ "${status}" -ne 0 ]]
-	[[ "${output}" == *"shieldbom could not render report.html (exit 2)"* ]]
+	[[ "${output}" == *"bomscan could not render report.html (exit 2)"* ]]
 	[[ "${output}" == *"boom"* ]]
 	run grep -c '^playwright ' "${STUB_LOG}"
 	[[ "${output}" == "0" ]]
@@ -845,10 +833,10 @@ STUB
 	[[ "${output}" == "0" ]]
 }
 
-@test "a missing shieldbom binary exits 2" {
-	SHIELDBOM_BIN="${BATS_TEST_TMPDIR}/nope" run "${BASH_BIN}" "${SCRIPT}"
+@test "a missing bomscan binary exits 2" {
+	BOMSCAN_BIN="${BATS_TEST_TMPDIR}/nope" run "${BASH_BIN}" "${SCRIPT}"
 	[[ "${status}" -eq 2 ]]
-	[[ "${output}" == *"shieldbom binary not found"* ]]
+	[[ "${output}" == *"bomscan binary not found"* ]]
 }
 
 @test "a missing Playwright install exits 2 and says to run npm ci" {

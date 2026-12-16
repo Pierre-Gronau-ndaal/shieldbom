@@ -1,9 +1,5 @@
-// SPDX-License-Identifier: Apache-2.0
-// SPDX-FileCopyrightText: 2026 ndaal Gesellschaft für Sicherheit in der Informationstechnik mbH & Co KG, Cologne
-// SPDX-FileCopyrightText: Author: Pierre Gronau <Pierre.Gronau@ndaal.eu>
-//
-// serve-reports.mjs — serve the generated shieldbom reports over HTTPS for
-// the Playwright suite. shieldbom has no web UI; its browser-facing output is
+// serve-reports.mjs — serve the generated bomscan reports over HTTPS for
+// the Playwright suite. bomscan has no web UI; its browser-facing output is
 // the static HTML and EU CRA reports, so this tiny server stands in for
 // "the app": a fixed list of files, GET/HEAD only, TLS 1.2 minimum.
 //

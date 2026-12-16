@@ -1,0 +1,2032 @@
+{
+  "schema_version": "1.0",
+  "report_folder": "threat-model-20261216-022542",
+  "commit": "d22ef42",
+  "commit_date": "2026-12-16T02:14:33Z",
+  "branch": "claude/remove-spdx-headers",
+  "repository": "https://github.com/Pierre-Gronau-ndaal/shieldbom",
+  "analysis_timestamp": "2026-12-16T02:25:42Z",
+  "model": "Claude Opus 5.5 (claude-opus-5-5)",
+  "components": [
+    {
+      "id": "CISAKEV",
+      "display": "CISA KEV catalogue",
+      "type": "external_service",
+      "tmt_type": "SE.EI.TMCore.WebSvc",
+      "boundary": "",
+      "boundary_kind": "",
+      "aliases": [],
+      "source_files": [
+        "crates/bomscan-core/src/vuln/kev.rs"
+      ],
+      "source_directories": [
+        "crates/bomscan-core/src/vuln"
+      ],
+      "fingerprint": {
+        "component_type": "external_service",
+        "boundary_kind": "",
+        "source_files": [
+          "crates/bomscan-core/src/vuln/kev.rs"
+        ],
+        "source_directories": [
+          "crates/bomscan-core/src/vuln"
+        ],
+        "class_names": [],
+        "namespace": "",
+        "config_keys": [],
+        "api_routes": [],
+        "dependencies": [],
+        "inbound_from": [
+          "BomscanCLI"
+        ],
+        "outbound_to": [
+          "BomscanCLI"
+        ],
+        "protocols": [
+          "HTTPS"
+        ]
+      },
+      "sidecars": []
+    },
+    {
+      "id": "EndUser",
+      "display": "HTTP client of bomscan-server",
+      "type": "external_interactor",
+      "tmt_type": "SE.EI.TMCore.User",
+      "boundary": "",
+      "boundary_kind": "",
+      "aliases": [],
+      "source_files": [],
+      "source_directories": [],
+      "fingerprint": {
+        "component_type": "external_interactor",
+        "boundary_kind": "",
+        "source_files": [],
+        "source_directories": [],
+        "class_names": [],
+        "namespace": "",
+        "config_keys": [],
+        "api_routes": [],
+        "dependencies": [],
+        "inbound_from": [
+          "BomscanServer"
+        ],
+        "outbound_to": [
+          "BomscanServer"
+        ],
+        "protocols": [
+          "HTTP"
+        ]
+      },
+      "sidecars": []
+    },
+    {
+      "id": "NVDAPI",
+      "display": "NVD CVE API 2.0",
+      "type": "external_service",
+      "tmt_type": "SE.EI.TMCore.WebSvc",
+      "boundary": "",
+      "boundary_kind": "",
+      "aliases": [],
+      "source_files": [
+        "crates/bomscan-core/src/vuln/nvd.rs"
+      ],
+      "source_directories": [
+        "crates/bomscan-core/src/vuln"
+      ],
+      "fingerprint": {
+        "component_type": "external_service",
+        "boundary_kind": "",
+        "source_files": [
+          "crates/bomscan-core/src/vuln/nvd.rs"
+        ],
+        "source_directories": [
+          "crates/bomscan-core/src/vuln"
+        ],
+        "class_names": [],
+        "namespace": "",
+        "config_keys": [
+          "BOMSCAN_NVD_API_KEY"
+        ],
+        "api_routes": [],
+        "dependencies": [],
+        "inbound_from": [
+          "BomscanCLI"
+        ],
+        "outbound_to": [
+          "BomscanCLI"
+        ],
+        "protocols": [
+          "HTTPS"
+        ]
+      },
+      "sidecars": []
+    },
+    {
+      "id": "OSVAPI",
+      "display": "OSV.dev query API",
+      "type": "external_service",
+      "tmt_type": "SE.EI.TMCore.WebSvc",
+      "boundary": "",
+      "boundary_kind": "",
+      "aliases": [],
+      "source_files": [
+        "crates/bomscan-core/src/vuln/osv.rs"
+      ],
+      "source_directories": [
+        "crates/bomscan-core/src/vuln"
+      ],
+      "fingerprint": {
+        "component_type": "external_service",
+        "boundary_kind": "",
+        "source_files": [
+          "crates/bomscan-core/src/vuln/osv.rs"
+        ],
+        "source_directories": [
+          "crates/bomscan-core/src/vuln"
+        ],
+        "class_names": [],
+        "namespace": "",
+        "config_keys": [],
+        "api_routes": [],
+        "dependencies": [],
+        "inbound_from": [
+          "BomscanCLI"
+        ],
+        "outbound_to": [
+          "BomscanCLI"
+        ],
+        "protocols": [
+          "HTTPS"
+        ]
+      },
+      "sidecars": []
+    },
+    {
+      "id": "Operator",
+      "display": "Operator or CI job",
+      "type": "external_interactor",
+      "tmt_type": "SE.EI.TMCore.User",
+      "boundary": "",
+      "boundary_kind": "",
+      "aliases": [],
+      "source_files": [],
+      "source_directories": [],
+      "fingerprint": {
+        "component_type": "external_interactor",
+        "boundary_kind": "",
+        "source_files": [],
+        "source_directories": [],
+        "class_names": [],
+        "namespace": "",
+        "config_keys": [],
+        "api_routes": [],
+        "dependencies": [],
+        "inbound_from": [
+          "ReleaseWorkflow",
+          "BomscanCLI"
+        ],
+        "outbound_to": [
+          "BomscanCLI"
+        ],
+        "protocols": [
+          "CLI"
+        ]
+      },
+      "sidecars": []
+    },
+    {
+      "id": "ReleaseWorkflow",
+      "display": "GitHub Actions release workflow",
+      "type": "process",
+      "tmt_type": "SE.P.TMCore.OSProcess",
+      "boundary": "GitHubActions",
+      "boundary_kind": "NetworkBoundary",
+      "aliases": [],
+      "source_files": [
+        ".github/workflows/release.yml"
+      ],
+      "source_directories": [
+        ".github/workflows"
+      ],
+      "fingerprint": {
+        "component_type": "process",
+        "boundary_kind": "NetworkBoundary",
+        "source_files": [
+          ".github/workflows/release.yml"
+        ],
+        "source_directories": [
+          ".github/workflows"
+        ],
+        "class_names": [],
+        "namespace": "",
+        "config_keys": [],
+        "api_routes": [],
+        "dependencies": [],
+        "inbound_from": [],
+        "outbound_to": [
+          "Operator"
+        ],
+        "protocols": [
+          "HTTPS"
+        ]
+      },
+      "sidecars": []
+    },
+    {
+      "id": "ReportFiles",
+      "display": "Reports, badge and CI files",
+      "type": "data_store",
+      "tmt_type": "SE.DS.TMCore.FS",
+      "boundary": "OperatorHost",
+      "boundary_kind": "MachineBoundary",
+      "aliases": [],
+      "source_files": [
+        "crates/bomscan-core/src/report/mod.rs"
+      ],
+      "source_directories": [
+        "crates/bomscan-core/src/report"
+      ],
+      "fingerprint": {
+        "component_type": "data_store",
+        "boundary_kind": "MachineBoundary",
+        "source_files": [
+          "crates/bomscan-core/src/report/mod.rs"
+        ],
+        "source_directories": [
+          "crates/bomscan-core/src/report"
+        ],
+        "class_names": [],
+        "namespace": "",
+        "config_keys": [],
+        "api_routes": [],
+        "dependencies": [],
+        "inbound_from": [
+          "BomscanCLI"
+        ],
+        "outbound_to": [],
+        "protocols": [
+          "File"
+        ]
+      },
+      "sidecars": []
+    },
+    {
+      "id": "SbomFile",
+      "display": "SBOM input file",
+      "type": "data_store",
+      "tmt_type": "SE.DS.TMCore.FS",
+      "boundary": "OperatorHost",
+      "boundary_kind": "MachineBoundary",
+      "aliases": [],
+      "source_files": [
+        "crates/bomscan-core/src/parser/mod.rs"
+      ],
+      "source_directories": [
+        "crates/bomscan-core/src/parser"
+      ],
+      "fingerprint": {
+        "component_type": "data_store",
+        "boundary_kind": "MachineBoundary",
+        "source_files": [
+          "crates/bomscan-core/src/parser/mod.rs"
+        ],
+        "source_directories": [
+          "crates/bomscan-core/src/parser"
+        ],
+        "class_names": [],
+        "namespace": "",
+        "config_keys": [],
+        "api_routes": [],
+        "dependencies": [],
+        "inbound_from": [],
+        "outbound_to": [
+          "BomscanCLI"
+        ],
+        "protocols": [
+          "File"
+        ]
+      },
+      "sidecars": []
+    },
+    {
+      "id": "BomscanCLI",
+      "display": "bomscan CLI",
+      "type": "process",
+      "tmt_type": "SE.P.TMCore.NonMS",
+      "boundary": "OperatorHost",
+      "boundary_kind": "MachineBoundary",
+      "aliases": [],
+      "source_files": [
+        "crates/bomscan-cli/src/main.rs"
+      ],
+      "source_directories": [
+        "crates/bomscan-cli/src"
+      ],
+      "fingerprint": {
+        "component_type": "process",
+        "boundary_kind": "MachineBoundary",
+        "source_files": [
+          "crates/bomscan-cli/src/main.rs"
+        ],
+        "source_directories": [
+          "crates/bomscan-cli/src"
+        ],
+        "class_names": [],
+        "namespace": "",
+        "config_keys": [
+          "BOMSCAN_API_KEY",
+          "BOMSCAN_SERVER_URL",
+          "BOMSCAN_NVD_API_KEY"
+        ],
+        "api_routes": [],
+        "dependencies": [],
+        "inbound_from": [
+          "CISAKEV",
+          "NVDAPI",
+          "OSVAPI",
+          "Operator",
+          "SbomFile",
+          "BomscanServer",
+          "VulnDB"
+        ],
+        "outbound_to": [
+          "CISAKEV",
+          "NVDAPI",
+          "OSVAPI",
+          "Operator",
+          "ReportFiles",
+          "BomscanServer",
+          "VulnDB"
+        ],
+        "protocols": [
+          "HTTPS",
+          "HTTP",
+          "File",
+          "SQL"
+        ]
+      },
+      "sidecars": []
+    },
+    {
+      "id": "BomscanServer",
+      "display": "bomscan-server API",
+      "type": "process",
+      "tmt_type": "SE.P.TMCore.WebSvc",
+      "boundary": "ServerHost",
+      "boundary_kind": "MachineBoundary",
+      "aliases": [],
+      "source_files": [
+        "crates/bomscan-server/src/main.rs"
+      ],
+      "source_directories": [
+        "crates/bomscan-server/src"
+      ],
+      "fingerprint": {
+        "component_type": "process",
+        "boundary_kind": "MachineBoundary",
+        "source_files": [
+          "crates/bomscan-server/src/main.rs"
+        ],
+        "source_directories": [
+          "crates/bomscan-server/src"
+        ],
+        "class_names": [],
+        "namespace": "",
+        "config_keys": [],
+        "api_routes": [
+          "GET /health",
+          "POST /api/v1/auth/register",
+          "POST /api/v1/scans",
+          "GET /api/v1/scans",
+          "GET /api/v1/scans/{id}"
+        ],
+        "dependencies": [],
+        "inbound_from": [
+          "EndUser",
+          "BomscanCLI",
+          "BomscanServerDB"
+        ],
+        "outbound_to": [
+          "EndUser",
+          "BomscanCLI",
+          "BomscanServerDB"
+        ],
+        "protocols": [
+          "HTTP",
+          "SQL"
+        ]
+      },
+      "sidecars": []
+    },
+    {
+      "id": "BomscanServerDB",
+      "display": "bomscan-server.db",
+      "type": "data_store",
+      "tmt_type": "SE.DS.TMCore.SQL",
+      "boundary": "ServerHost",
+      "boundary_kind": "MachineBoundary",
+      "aliases": [],
+      "source_files": [
+        "crates/bomscan-server/src/db.rs"
+      ],
+      "source_directories": [
+        "crates/bomscan-server/src"
+      ],
+      "fingerprint": {
+        "component_type": "data_store",
+        "boundary_kind": "MachineBoundary",
+        "source_files": [
+          "crates/bomscan-server/src/db.rs"
+        ],
+        "source_directories": [
+          "crates/bomscan-server/src"
+        ],
+        "class_names": [],
+        "namespace": "",
+        "config_keys": [],
+        "api_routes": [],
+        "dependencies": [],
+        "inbound_from": [
+          "BomscanServer"
+        ],
+        "outbound_to": [
+          "BomscanServer"
+        ],
+        "protocols": [
+          "SQL"
+        ]
+      },
+      "sidecars": []
+    },
+    {
+      "id": "VulnDB",
+      "display": "Offline vulnerability database",
+      "type": "data_store",
+      "tmt_type": "SE.DS.TMCore.SQL",
+      "boundary": "OperatorHost",
+      "boundary_kind": "MachineBoundary",
+      "aliases": [],
+      "source_files": [
+        "crates/bomscan-core/src/db/mod.rs"
+      ],
+      "source_directories": [
+        "crates/bomscan-core/src/db"
+      ],
+      "fingerprint": {
+        "component_type": "data_store",
+        "boundary_kind": "MachineBoundary",
+        "source_files": [
+          "crates/bomscan-core/src/db/mod.rs"
+        ],
+        "source_directories": [
+          "crates/bomscan-core/src/db"
+        ],
+        "class_names": [],
+        "namespace": "",
+        "config_keys": [],
+        "api_routes": [],
+        "dependencies": [],
+        "inbound_from": [
+          "BomscanCLI"
+        ],
+        "outbound_to": [
+          "BomscanCLI"
+        ],
+        "protocols": [
+          "SQL"
+        ]
+      },
+      "sidecars": []
+    }
+  ],
+  "boundaries": [
+    {
+      "id": "GitHubActions",
+      "display": "GitHub Actions",
+      "kind": "NetworkBoundary",
+      "aliases": [],
+      "contains": [
+        "ReleaseWorkflow"
+      ],
+      "contains_fingerprint": "ReleaseWorkflow"
+    },
+    {
+      "id": "OperatorHost",
+      "display": "Operator host or CI runner",
+      "kind": "MachineBoundary",
+      "aliases": [],
+      "contains": [
+        "ReportFiles",
+        "SbomFile",
+        "BomscanCLI",
+        "VulnDB"
+      ],
+      "contains_fingerprint": "ReportFiles|SbomFile|BomscanCLI|VulnDB"
+    },
+    {
+      "id": "ServerHost",
+      "display": "Server host",
+      "kind": "MachineBoundary",
+      "aliases": [],
+      "contains": [
+        "BomscanServer",
+        "BomscanServerDB"
+      ],
+      "contains_fingerprint": "BomscanServer|BomscanServerDB"
+    }
+  ],
+  "flows": [
+    {
+      "id": "DF_EndUser_to_BomscanServer",
+      "from": "EndUser",
+      "to": "BomscanServer",
+      "protocol": "HTTP",
+      "description": "Registration, scan list and scan read."
+    },
+    {
+      "id": "DF_Operator_to_BomscanCLI",
+      "from": "Operator",
+      "to": "BomscanCLI",
+      "protocol": "Process arguments, environment, stdio",
+      "description": "Subcommands, flags, environment variables, console output and exit code."
+    },
+    {
+      "id": "DF_ReleaseWorkflow_to_Operator",
+      "from": "ReleaseWorkflow",
+      "to": "Operator",
+      "protocol": "HTTPS",
+      "description": "Release archives from GitHub Releases."
+    },
+    {
+      "id": "DF_SbomFile_to_BomscanCLI",
+      "from": "SbomFile",
+      "to": "BomscanCLI",
+      "protocol": "File read",
+      "description": "SBOM text read by parse_sbom."
+    },
+    {
+      "id": "DF_BomscanCLI_to_CISAKEV",
+      "from": "BomscanCLI",
+      "to": "CISAKEV",
+      "protocol": "HTTPS",
+      "description": "Download of the KEV catalogue."
+    },
+    {
+      "id": "DF_BomscanCLI_to_NVDAPI",
+      "from": "BomscanCLI",
+      "to": "NVDAPI",
+      "protocol": "HTTPS",
+      "description": "CPE or keyword queries to the CVE API 2.0."
+    },
+    {
+      "id": "DF_BomscanCLI_to_OSVAPI",
+      "from": "BomscanCLI",
+      "to": "OSVAPI",
+      "protocol": "HTTPS",
+      "description": "PURL and version queries to /v1/query."
+    },
+    {
+      "id": "DF_BomscanCLI_to_ReportFiles",
+      "from": "BomscanCLI",
+      "to": "ReportFiles",
+      "protocol": "stdout, file write",
+      "description": "Rendered report, badge SVG and init files."
+    },
+    {
+      "id": "DF_BomscanCLI_to_BomscanServer",
+      "from": "BomscanCLI",
+      "to": "BomscanServer",
+      "protocol": "HTTPS or HTTP",
+      "description": "Scan upload with Bearer API key."
+    },
+    {
+      "id": "DF_BomscanCLI_to_VulnDB",
+      "from": "BomscanCLI",
+      "to": "VulnDB",
+      "protocol": "SQLite file I/O",
+      "description": "Offline lookups, db update inserts, db import and export copies."
+    },
+    {
+      "id": "DF_BomscanServer_to_BomscanServerDB",
+      "from": "BomscanServer",
+      "to": "BomscanServerDB",
+      "protocol": "SQLite file I/O",
+      "description": "Parameterized SQL through one Mutex<Connection>."
+    }
+  ],
+  "threats": [
+    {
+      "id": "T01.D",
+      "title": "Oversized SBOM exhausts scan resources",
+      "description": "An oversized SBOM or one with very many components keeps the scan and the network lookups busy",
+      "stride_category": "D",
+      "tier": 3,
+      "prerequisites": "SbomFile Compromise",
+      "status": "Mitigated",
+      "mitigation": "50 MiB file limit, 100,000 component limit, OSV paging capped at 10 pages, NVD at 5 pages, per-request timeouts",
+      "identity_key": {
+        "component_id": "BomscanCLI",
+        "data_flow_id": "DF_SbomFile_to_BomscanCLI",
+        "stride_category": "D",
+        "attack_surface": "DF02, DF05, DF06"
+      }
+    },
+    {
+      "id": "T01.D2",
+      "title": "Upload client without timeout",
+      "description": "The --sync upload client has no request timeout, so a stalled server keeps the CI job waiting",
+      "stride_category": "D",
+      "tier": 3,
+      "prerequisites": "BomscanServer Compromise",
+      "status": "Open",
+      "mitigation": "None: sync_to_server builds the client without .timeout()",
+      "identity_key": {
+        "component_id": "BomscanCLI",
+        "data_flow_id": "DF_BomscanCLI_to_BomscanServer",
+        "stride_category": "D",
+        "attack_surface": "DF08"
+      }
+    },
+    {
+      "id": "T01.I",
+      "title": "API key visible as command-line argument",
+      "description": "An API key passed with --api-key is visible in process listings and in CI logs that echo commands",
+      "stride_category": "I",
+      "tier": 3,
+      "prerequisites": "Host/OS Access",
+      "status": "Open",
+      "mitigation": "BOMSCAN_API_KEY is accepted as an alternative, but the flag stays available",
+      "identity_key": {
+        "component_id": "BomscanCLI",
+        "data_flow_id": "DF_Operator_to_BomscanCLI",
+        "stride_category": "I",
+        "attack_surface": "DF01"
+      }
+    },
+    {
+      "id": "T01.I2",
+      "title": "Report uploaded to default external host",
+      "description": "--sync without --server sends the full component inventory and findings to the default host https://api.shieldbom.com, which the deploying organization may not operate",
+      "stride_category": "I",
+      "tier": 3,
+      "prerequisites": "Host/OS Access",
+      "status": "Open",
+      "mitigation": "Upload is opt-in (--sync); the default URL is not",
+      "identity_key": {
+        "component_id": "BomscanCLI",
+        "data_flow_id": "DF_BomscanCLI_to_BomscanServer",
+        "stride_category": "I",
+        "attack_surface": "DF08"
+      }
+    },
+    {
+      "id": "T01.S",
+      "title": "Upload redirected to attacker-controlled server URL",
+      "description": "A person who can set BOMSCAN_SERVER_URL or --server in the CI environment points --sync at a host they control, which then receives the Bearer API key and the full report",
+      "stride_category": "S",
+      "tier": 3,
+      "prerequisites": "Host/OS Access",
+      "status": "Open",
+      "mitigation": "None in code: sync_to_server accepts any URL, including http://",
+      "identity_key": {
+        "component_id": "BomscanCLI",
+        "data_flow_id": "DF_BomscanCLI_to_BomscanServer",
+        "stride_category": "S",
+        "attack_surface": "DF08"
+      }
+    },
+    {
+      "id": "T01.T",
+      "title": "Terminal escape injection from SBOM strings",
+      "description": "SBOM strings with ANSI escape sequences or control characters rewrite the operator's terminal output",
+      "stride_category": "T",
+      "tier": 3,
+      "prerequisites": "SbomFile Compromise",
+      "status": "Mitigated",
+      "mitigation": "strip_ansi and the control-character filter in crates/bomscan-core/src/report/mod.rs",
+      "identity_key": {
+        "component_id": "BomscanCLI",
+        "data_flow_id": "DF_SbomFile_to_BomscanCLI",
+        "stride_category": "T",
+        "attack_surface": "DF02, DF01"
+      }
+    },
+    {
+      "id": "T02.D",
+      "title": "Oversized file or component flood",
+      "description": "A very large file or a flood of components exhausts memory or time",
+      "stride_category": "D",
+      "tier": 3,
+      "prerequisites": "SbomFile Compromise",
+      "status": "Mitigated",
+      "mitigation": "parse_sbom checks the file size with metadata() before reading (50 MiB) and rejects more than 100,000 components",
+      "identity_key": {
+        "component_id": "SbomFile",
+        "data_flow_id": "DF_SbomFile_to_BomscanCLI",
+        "stride_category": "D",
+        "attack_surface": "DF02"
+      }
+    },
+    {
+      "id": "T02.T",
+      "title": "XML entity expansion or external entities",
+      "description": "A CycloneDX XML file with a DOCTYPE or ENTITY declaration attempts entity expansion or external entity resolution",
+      "stride_category": "T",
+      "tier": 3,
+      "prerequisites": "SbomFile Compromise",
+      "status": "Mitigated",
+      "mitigation": "The XML parser rejects any <!DOCTYPE or <!ENTITY (case-insensitive) before parsing",
+      "identity_key": {
+        "component_id": "SbomFile",
+        "data_flow_id": "DF_SbomFile_to_BomscanCLI",
+        "stride_category": "T",
+        "attack_surface": "DF02"
+      }
+    },
+    {
+      "id": "T02.T2",
+      "title": "Unauthenticated SBOM content hides components",
+      "description": "An SBOM author omits or renames components so that vulnerable code is not matched; the SBOM content is not authenticated",
+      "stride_category": "T",
+      "tier": 3,
+      "prerequisites": "SbomFile Compromise",
+      "status": "Open",
+      "mitigation": "None: no signature or attestation check on the SBOM",
+      "identity_key": {
+        "component_id": "SbomFile",
+        "data_flow_id": "DF_SbomFile_to_BomscanCLI",
+        "stride_category": "T",
+        "attack_surface": "DF02"
+      }
+    },
+    {
+      "id": "T03.A",
+      "title": "LIKE wildcard and prefix false matches",
+      "description": "The offline PURL match uses LIKE 'prefix%' with no name boundary and no escaping of % and _, so unrelated packages (for example pkg:npm/lodash.merge for pkg:npm/lodash) or a crafted PURL match records",
+      "stride_category": "A",
+      "tier": 3,
+      "prerequisites": "SbomFile Compromise",
+      "status": "Open",
+      "mitigation": "Version filter is_version_affected removes some false matches",
+      "identity_key": {
+        "component_id": "VulnDB",
+        "data_flow_id": "DF_SbomFile_to_BomscanCLI",
+        "stride_category": "A",
+        "attack_surface": "DF02, DF03"
+      }
+    },
+    {
+      "id": "T03.T",
+      "title": "Crafted database installed by db import",
+      "description": "db import installs any SQLite file that has vulnerabilities and metadata tables; a crafted file hides vulnerabilities from scan --offline",
+      "stride_category": "T",
+      "tier": 3,
+      "prerequisites": "Host/OS Access",
+      "status": "Open",
+      "mitigation": "Structure check only (validate_bomscan_db); no checksum or signature",
+      "identity_key": {
+        "component_id": "VulnDB",
+        "data_flow_id": "DF_BomscanCLI_to_VulnDB",
+        "stride_category": "T",
+        "attack_surface": "DF03"
+      }
+    },
+    {
+      "id": "T03.T2",
+      "title": "Freshness recorded after failed update",
+      "description": "db update writes a new last_updated value even when every OSV fetch failed, so stale data looks current",
+      "stride_category": "T",
+      "tier": 3,
+      "prerequisites": "OSVAPI Compromise",
+      "status": "Open",
+      "mitigation": "None: failures are only printed to stderr",
+      "identity_key": {
+        "component_id": "VulnDB",
+        "data_flow_id": "DF_BomscanCLI_to_VulnDB",
+        "stride_category": "T",
+        "attack_surface": "DF03, DF05"
+      }
+    },
+    {
+      "id": "T04.I",
+      "title": "Reports expose component inventory",
+      "description": "Reports, SARIF files and CI artifacts contain the complete component inventory and the list of open vulnerabilities, readable by anyone with access to the artifact store",
+      "stride_category": "I",
+      "tier": 3,
+      "prerequisites": "Host/OS Access",
+      "status": "Open",
+      "mitigation": "None in code; storage and retention are the operator's choice",
+      "identity_key": {
+        "component_id": "ReportFiles",
+        "data_flow_id": "DF_BomscanCLI_to_ReportFiles",
+        "stride_category": "I",
+        "attack_surface": "DF04"
+      }
+    },
+    {
+      "id": "T04.T",
+      "title": "Markup injection into HTML or CRA report",
+      "description": "SBOM strings inject markup or script into the HTML or CRA report",
+      "stride_category": "T",
+      "tier": 3,
+      "prerequisites": "SbomFile Compromise",
+      "status": "Mitigated",
+      "mitigation": "Tera autoescaping for the .html templates; the templates use no safe filter",
+      "identity_key": {
+        "component_id": "ReportFiles",
+        "data_flow_id": "DF_SbomFile_to_BomscanCLI",
+        "stride_category": "T",
+        "attack_surface": "DF02, DF04"
+      }
+    },
+    {
+      "id": "T04.T2",
+      "title": "init overwrites existing CI files",
+      "description": "bomscan init overwrites existing CI workflow or bomscan.toml files",
+      "stride_category": "T",
+      "tier": 3,
+      "prerequisites": "Host/OS Access",
+      "status": "Mitigated",
+      "mitigation": "init refuses to overwrite an existing file unless --force is given",
+      "identity_key": {
+        "component_id": "ReportFiles",
+        "data_flow_id": "DF_BomscanCLI_to_ReportFiles",
+        "stride_category": "T",
+        "attack_surface": "DF04"
+      }
+    },
+    {
+      "id": "T05.A",
+      "title": "Fabricated reports and counters stored",
+      "description": "A client stores a fabricated report or counters; the server stores the AnalysisReport and its statistics exactly as sent, without recomputing them",
+      "stride_category": "A",
+      "tier": 2,
+      "prerequisites": "Authenticated User",
+      "status": "Open",
+      "mitigation": "None",
+      "identity_key": {
+        "component_id": "BomscanServer",
+        "data_flow_id": "DF_BomscanCLI_to_BomscanServer",
+        "stride_category": "A",
+        "attack_surface": "DF08"
+      }
+    },
+    {
+      "id": "T05.D",
+      "title": "Unindexed key lookup under global lock",
+      "description": "Mass registration grows api_keys, which has no index on key_hash; every request with any Bearer token runs that lookup while holding the single Mutex<Connection>, and the synchronous SQLite call blocks a Tokio worker",
+      "stride_category": "D",
+      "tier": 1,
+      "prerequisites": "None",
+      "status": "Open",
+      "mitigation": "None",
+      "identity_key": {
+        "component_id": "BomscanServer",
+        "data_flow_id": "DF_EndUser_to_BomscanServer",
+        "stride_category": "D",
+        "attack_surface": "DF09, DF10"
+      }
+    },
+    {
+      "id": "T05.D2",
+      "title": "Oversized bodies or page sizes",
+      "description": "Oversized request bodies or very large page sizes exhaust memory",
+      "stride_category": "D",
+      "tier": 1,
+      "prerequisites": "None",
+      "status": "Mitigated",
+      "mitigation": "axum Json default body limit of 2 MiB; limit clamped to 1..=100, offset to at least 0",
+      "identity_key": {
+        "component_id": "BomscanServer",
+        "data_flow_id": "DF_BomscanCLI_to_BomscanServer",
+        "stride_category": "D",
+        "attack_surface": "DF08, DF09"
+      }
+    },
+    {
+      "id": "T05.D3",
+      "title": "Unlimited report uploads fill the disk",
+      "description": "An account uploads an unlimited number of reports of up to 2 MiB each and fills the disk",
+      "stride_category": "D",
+      "tier": 2,
+      "prerequisites": "Authenticated User",
+      "status": "Open",
+      "mitigation": "None: no per-account quota",
+      "identity_key": {
+        "component_id": "BomscanServer",
+        "data_flow_id": "DF_BomscanCLI_to_BomscanServer",
+        "stride_category": "D",
+        "attack_surface": "DF08, DF10"
+      }
+    },
+    {
+      "id": "T05.E",
+      "title": "Cross-account scan read",
+      "description": "An authenticated user reads another account's scan by guessing or learning its id",
+      "stride_category": "E",
+      "tier": 2,
+      "prerequisites": "Authenticated User",
+      "status": "Mitigated",
+      "mitigation": "get_by_id and list filter on account_id; scan ids are random UUID v4",
+      "identity_key": {
+        "component_id": "BomscanServer",
+        "data_flow_id": "DF_EndUser_to_BomscanServer",
+        "stride_category": "E",
+        "attack_surface": "DF09, DF10"
+      }
+    },
+    {
+      "id": "T05.I",
+      "title": "Account enumeration through registration",
+      "description": "POST /api/v1/auth/register answers email already registered, which lets anyone test whether an email address has an account",
+      "stride_category": "I",
+      "tier": 1,
+      "prerequisites": "None",
+      "status": "Open",
+      "mitigation": "None",
+      "identity_key": {
+        "component_id": "BomscanServer",
+        "data_flow_id": "DF_EndUser_to_BomscanServer",
+        "stride_category": "I",
+        "attack_surface": "DF09"
+      }
+    },
+    {
+      "id": "T05.I2",
+      "title": "Database error text in responses",
+      "description": "Internal errors return the raw rusqlite or serde_json error text in the JSON body",
+      "stride_category": "I",
+      "tier": 1,
+      "prerequisites": "None",
+      "status": "Open",
+      "mitigation": "None: ApiError::Internal(e.to_string()) is sent to the client",
+      "identity_key": {
+        "component_id": "BomscanServer",
+        "data_flow_id": "DF_EndUser_to_BomscanServer",
+        "stride_category": "I",
+        "attack_surface": "DF09"
+      }
+    },
+    {
+      "id": "T05.I3",
+      "title": "Reports readable in transit on plain HTTP",
+      "description": "On plain HTTP, uploaded and downloaded reports (component inventories and vulnerabilities) can be read in transit",
+      "stride_category": "I",
+      "tier": 2,
+      "prerequisites": "Internal Network",
+      "status": "Open",
+      "mitigation": "None",
+      "identity_key": {
+        "component_id": "BomscanServer",
+        "data_flow_id": "DF_BomscanCLI_to_BomscanServer",
+        "stride_category": "I",
+        "attack_surface": "DF08, DF09"
+      }
+    },
+    {
+      "id": "T05.R",
+      "title": "No request or audit logging",
+      "description": "Registrations, uploads, reads and failed authentication attempts leave no record, so abuse cannot be traced",
+      "stride_category": "R",
+      "tier": 1,
+      "prerequisites": "None",
+      "status": "Open",
+      "mitigation": "None: tracing logs only the startup line",
+      "identity_key": {
+        "component_id": "BomscanServer",
+        "data_flow_id": "DF_BomscanCLI_to_BomscanServer",
+        "stride_category": "R",
+        "attack_surface": "DF08, DF09"
+      }
+    },
+    {
+      "id": "T05.S",
+      "title": "Open registration and email squatting",
+      "description": "Anyone registers accounts without email verification or rate limit, including with an email address that belongs to someone else, which blocks the real owner from registering",
+      "stride_category": "S",
+      "tier": 1,
+      "prerequisites": "None",
+      "status": "Open",
+      "mitigation": "Only a check that the email is non-empty and contains @",
+      "identity_key": {
+        "component_id": "BomscanServer",
+        "data_flow_id": "DF_EndUser_to_BomscanServer",
+        "stride_category": "S",
+        "attack_surface": "DF09"
+      }
+    },
+    {
+      "id": "T05.S2",
+      "title": "API key sniffed on plain HTTP and replayed",
+      "description": "An on-path attacker reads the API key from the Authorization header or from the registration response on the plain HTTP listener and replays it",
+      "stride_category": "S",
+      "tier": 2,
+      "prerequisites": "Internal Network",
+      "status": "Open",
+      "mitigation": "None: no TLS in the server and no option to enable it",
+      "identity_key": {
+        "component_id": "BomscanServer",
+        "data_flow_id": "DF_BomscanCLI_to_BomscanServer",
+        "stride_category": "S",
+        "attack_surface": "DF08, DF09"
+      }
+    },
+    {
+      "id": "T05.S3",
+      "title": "Leaked API key cannot be revoked",
+      "description": "A leaked API key stays valid without end, because no endpoint or code path writes revoked_at and no rotation exists",
+      "stride_category": "S",
+      "tier": 2,
+      "prerequisites": "Authenticated User",
+      "status": "Open",
+      "mitigation": "The lookup honors revoked_at IS NULL, but nothing sets it",
+      "identity_key": {
+        "component_id": "BomscanServer",
+        "data_flow_id": "DF_BomscanCLI_to_BomscanServer",
+        "stride_category": "S",
+        "attack_surface": "DF08, DF09"
+      }
+    },
+    {
+      "id": "T05.T",
+      "title": "SQL injection",
+      "description": "SQL injection through the email, the scan id or the report fields",
+      "stride_category": "T",
+      "tier": 1,
+      "prerequisites": "None",
+      "status": "Mitigated",
+      "mitigation": "All SQL uses rusqlite::params! placeholders",
+      "identity_key": {
+        "component_id": "BomscanServer",
+        "data_flow_id": "DF_EndUser_to_BomscanServer",
+        "stride_category": "T",
+        "attack_surface": "DF09, DF10"
+      }
+    },
+    {
+      "id": "T06.I",
+      "title": "Plaintext emails and reports in database file",
+      "description": "A local user or a backup reader obtains all email addresses and full reports, which are stored in plaintext",
+      "stride_category": "I",
+      "tier": 3,
+      "prerequisites": "Host/OS Access",
+      "status": "Open",
+      "mitigation": "None: no encryption at rest; file mode is left to SQLite and the process umask",
+      "identity_key": {
+        "component_id": "BomscanServerDB",
+        "data_flow_id": "DF_BomscanServer_to_BomscanServerDB",
+        "stride_category": "I",
+        "attack_surface": "DF10"
+      }
+    },
+    {
+      "id": "T06.I2",
+      "title": "Stolen database reveals API keys",
+      "description": "A stolen database copy reveals usable API keys",
+      "stride_category": "I",
+      "tier": 3,
+      "prerequisites": "Host/OS Access",
+      "status": "Mitigated",
+      "mitigation": "Only the SHA-256 hash and a 15-character prefix are stored; the 160-bit random secret is not",
+      "identity_key": {
+        "component_id": "BomscanServerDB",
+        "data_flow_id": "DF_BomscanServer_to_BomscanServerDB",
+        "stride_category": "I",
+        "attack_surface": "DF10"
+      }
+    },
+    {
+      "id": "T06.T",
+      "title": "Direct modification of server database",
+      "description": "A local user who can write the file inserts an api_keys row with a known hash, or edits stored reports",
+      "stride_category": "T",
+      "tier": 3,
+      "prerequisites": "Host/OS Access",
+      "status": "Open",
+      "mitigation": "None: no integrity protection; file mode is left to SQLite and the process umask",
+      "identity_key": {
+        "component_id": "BomscanServerDB",
+        "data_flow_id": "DF_BomscanServer_to_BomscanServerDB",
+        "stride_category": "T",
+        "attack_surface": "DF10"
+      }
+    },
+    {
+      "id": "T07.E",
+      "title": "Workflow-wide write token in build jobs",
+      "description": "permissions: contents: write is set for the whole workflow, so every build job, including cargo install cross --locked without a version pin, runs with a token that can write releases",
+      "stride_category": "E",
+      "tier": 3,
+      "prerequisites": "BuildDependency Compromise",
+      "status": "Open",
+      "mitigation": "None: the write permission is not limited to the release job",
+      "identity_key": {
+        "component_id": "ReleaseWorkflow",
+        "data_flow_id": "DF_ReleaseWorkflow_to_Operator",
+        "stride_category": "E",
+        "attack_surface": "DF11"
+      }
+    },
+    {
+      "id": "T07.S",
+      "title": "Unauthorized release tag push",
+      "description": "Someone without repository rights pushes a v* tag to publish a release",
+      "stride_category": "S",
+      "tier": 2,
+      "prerequisites": "Privileged User",
+      "status": "Platform",
+      "mitigation": "GitHub allows tag pushes only to accounts with write access",
+      "identity_key": {
+        "component_id": "ReleaseWorkflow",
+        "data_flow_id": "DF_ReleaseWorkflow_to_Operator",
+        "stride_category": "S",
+        "attack_surface": "DF11"
+      }
+    },
+    {
+      "id": "T07.T",
+      "title": "Release archives without integrity data",
+      "description": "Release archives are published without checksums, signatures or provenance attestations, so users cannot verify that a downloaded archive is the one the workflow built",
+      "stride_category": "T",
+      "tier": 3,
+      "prerequisites": "ReleaseWorkflow Compromise",
+      "status": "Open",
+      "mitigation": "None",
+      "identity_key": {
+        "component_id": "ReleaseWorkflow",
+        "data_flow_id": "DF_ReleaseWorkflow_to_Operator",
+        "stride_category": "T",
+        "attack_surface": "DF11"
+      }
+    },
+    {
+      "id": "T07.T2",
+      "title": "Mutable third-party action tags",
+      "description": "Third-party actions are referenced by mutable tags (actions/checkout@v4, actions/upload-artifact@v4, actions/download-artifact@v4, Swatinem/rust-cache@v2, dtolnay/rust-toolchain@stable, softprops/action-gh-release@v2); a moved tag runs foreign code in the release",
+      "stride_category": "T",
+      "tier": 3,
+      "prerequisites": "GitHubAction Compromise",
+      "status": "Open",
+      "mitigation": "None: no commit-SHA pinning",
+      "identity_key": {
+        "component_id": "ReleaseWorkflow",
+        "data_flow_id": "DF_ReleaseWorkflow_to_Operator",
+        "stride_category": "T",
+        "attack_surface": "DF11"
+      }
+    },
+    {
+      "id": "T08.D",
+      "title": "OSV outage or slowness",
+      "description": "OSV is slow or unreachable and the scan stalls or reports nothing",
+      "stride_category": "D",
+      "tier": 3,
+      "prerequisites": "OSVAPI Compromise",
+      "status": "Mitigated",
+      "mitigation": "10 s connect and 30 s request timeouts, at most 10 pages, failed lookups become scan gaps that force exit code 2",
+      "identity_key": {
+        "component_id": "OSVAPI",
+        "data_flow_id": "DF_BomscanCLI_to_OSVAPI",
+        "stride_category": "D",
+        "attack_surface": "DF05"
+      }
+    },
+    {
+      "id": "T08.I",
+      "title": "Component inventory sent to OSV.dev",
+      "description": "Every PURL and version of the scanned SBOM is sent to OSV.dev, which reveals the product's component inventory to the service operator",
+      "stride_category": "I",
+      "tier": 3,
+      "prerequisites": "OSVAPI Compromise",
+      "status": "Open",
+      "mitigation": "None: inherent to online mode; --offline avoids it",
+      "identity_key": {
+        "component_id": "OSVAPI",
+        "data_flow_id": "DF_BomscanCLI_to_OSVAPI",
+        "stride_category": "I",
+        "attack_surface": "DF05"
+      }
+    },
+    {
+      "id": "T08.S",
+      "title": "OSV endpoint impersonation",
+      "description": "A network attacker impersonates api.osv.dev and returns forged answers",
+      "stride_category": "S",
+      "tier": 3,
+      "prerequisites": "OSVAPI Compromise",
+      "status": "Mitigated",
+      "mitigation": "rustls with the *ring* provider and only the bundled Mozilla roots (crates/bomscan-core/src/http.rs)",
+      "identity_key": {
+        "component_id": "OSVAPI",
+        "data_flow_id": "DF_BomscanCLI_to_OSVAPI",
+        "stride_category": "S",
+        "attack_surface": "DF05"
+      }
+    },
+    {
+      "id": "T08.T",
+      "title": "Wrong or missing OSV advisories",
+      "description": "A compromised or faulty OSV service omits or alters advisories, which produces false negatives",
+      "stride_category": "T",
+      "tier": 3,
+      "prerequisites": "OSVAPI Compromise",
+      "status": "Open",
+      "mitigation": "None: answers are not cross-checked",
+      "identity_key": {
+        "component_id": "OSVAPI",
+        "data_flow_id": "DF_BomscanCLI_to_OSVAPI",
+        "stride_category": "T",
+        "attack_surface": "DF05"
+      }
+    },
+    {
+      "id": "T09.D",
+      "title": "NVD rate limit or outage",
+      "description": "NVD rate limits (HTTP 429/403) or outages stall the scan",
+      "stride_category": "D",
+      "tier": 3,
+      "prerequisites": "NVDAPI Compromise",
+      "status": "Mitigated",
+      "mitigation": "10 s connect and 60 s request timeouts, at most 5 pages, 3 attempts for retryable errors, failures become scan gaps",
+      "identity_key": {
+        "component_id": "NVDAPI",
+        "data_flow_id": "DF_BomscanCLI_to_NVDAPI",
+        "stride_category": "D",
+        "attack_surface": "DF06"
+      }
+    },
+    {
+      "id": "T09.I",
+      "title": "Component inventory sent to NVD",
+      "description": "CPE strings and keyword queries derived from the SBOM reveal the component inventory to the NVD operator",
+      "stride_category": "I",
+      "tier": 3,
+      "prerequisites": "NVDAPI Compromise",
+      "status": "Open",
+      "mitigation": "None: inherent to online mode; --offline avoids it",
+      "identity_key": {
+        "component_id": "NVDAPI",
+        "data_flow_id": "DF_BomscanCLI_to_NVDAPI",
+        "stride_category": "I",
+        "attack_surface": "DF06"
+      }
+    },
+    {
+      "id": "T09.S",
+      "title": "NVD endpoint impersonation",
+      "description": "A network attacker impersonates the NVD host and collects the apiKey header or returns forged CVE data",
+      "stride_category": "S",
+      "tier": 3,
+      "prerequisites": "NVDAPI Compromise",
+      "status": "Mitigated",
+      "mitigation": "rustls with bundled Mozilla roots; the apiKey header value is marked sensitive",
+      "identity_key": {
+        "component_id": "NVDAPI",
+        "data_flow_id": "DF_BomscanCLI_to_NVDAPI",
+        "stride_category": "S",
+        "attack_surface": "DF06"
+      }
+    },
+    {
+      "id": "T09.T",
+      "title": "Wrong or missing NVD data",
+      "description": "Wrong or incomplete NVD data produces false negatives or false positives",
+      "stride_category": "T",
+      "tier": 3,
+      "prerequisites": "NVDAPI Compromise",
+      "status": "Open",
+      "mitigation": "None: answers are not cross-checked",
+      "identity_key": {
+        "component_id": "NVDAPI",
+        "data_flow_id": "DF_BomscanCLI_to_NVDAPI",
+        "stride_category": "T",
+        "attack_surface": "DF06"
+      }
+    },
+    {
+      "id": "T10.D",
+      "title": "KEV download failure",
+      "description": "The catalogue download fails and KEV flags are silently missing",
+      "stride_category": "D",
+      "tier": 3,
+      "prerequisites": "CISAKEV Compromise",
+      "status": "Mitigated",
+      "mitigation": "10 s connect and 30 s request timeouts; a failed download becomes a scan gap when there are findings",
+      "identity_key": {
+        "component_id": "CISAKEV",
+        "data_flow_id": "DF_BomscanCLI_to_CISAKEV",
+        "stride_category": "D",
+        "attack_surface": "DF07"
+      }
+    },
+    {
+      "id": "T10.S",
+      "title": "CISA endpoint impersonation",
+      "description": "A network attacker impersonates www.cisa.gov and serves a forged catalogue",
+      "stride_category": "S",
+      "tier": 3,
+      "prerequisites": "CISAKEV Compromise",
+      "status": "Mitigated",
+      "mitigation": "rustls with bundled Mozilla roots",
+      "identity_key": {
+        "component_id": "CISAKEV",
+        "data_flow_id": "DF_BomscanCLI_to_CISAKEV",
+        "stride_category": "S",
+        "attack_surface": "DF07"
+      }
+    },
+    {
+      "id": "T10.T",
+      "title": "Wrong KEV catalogue",
+      "description": "A wrong catalogue removes or adds KEV flags and due dates, which changes triage priority",
+      "stride_category": "T",
+      "tier": 3,
+      "prerequisites": "CISAKEV Compromise",
+      "status": "Open",
+      "mitigation": "None: the catalogue is not cross-checked",
+      "identity_key": {
+        "component_id": "CISAKEV",
+        "data_flow_id": "DF_BomscanCLI_to_CISAKEV",
+        "stride_category": "T",
+        "attack_surface": "DF07"
+      }
+    }
+  ],
+  "findings": [
+    {
+      "id": "FIND-01",
+      "title": "Open registration without email verification or rate limit",
+      "severity": "Moderate",
+      "cvss_score": 6.9,
+      "cvss_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:L/VA:L/SC:N/SI:N/SA:N",
+      "cwe": "CWE-799",
+      "owasp": "A07:2025",
+      "tier": 1,
+      "effort": "Medium",
+      "related_threats": [
+        "T05.S"
+      ],
+      "evidence_files": [
+        "crates/bomscan-server/Cargo.toml",
+        "crates/bomscan-server/src/main.rs",
+        "crates/bomscan-server/src/routes/auth.rs",
+        "crates/bomscan-server/src/routes/mod.rs"
+      ],
+      "component": "BomscanServer",
+      "identity_key": {
+        "component_id": "BomscanServer",
+        "vulnerability": "CWE-799",
+        "attack_surface": "crates/bomscan-server/Cargo.toml"
+      }
+    },
+    {
+      "id": "FIND-02",
+      "title": "Unindexed API key lookup under one global database lock",
+      "severity": "Moderate",
+      "cvss_score": 6.9,
+      "cvss_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N",
+      "cwe": "CWE-400",
+      "owasp": "A10:2025",
+      "tier": 1,
+      "effort": "Low",
+      "related_threats": [
+        "T05.D"
+      ],
+      "evidence_files": [
+        "crates/bomscan-server/src/db.rs",
+        "crates/bomscan-server/src/main.rs",
+        "crates/bomscan-server/src/routes/mod.rs"
+      ],
+      "component": "BomscanServer",
+      "identity_key": {
+        "component_id": "BomscanServer",
+        "vulnerability": "CWE-400",
+        "attack_surface": "crates/bomscan-server/src/db.rs"
+      }
+    },
+    {
+      "id": "FIND-03",
+      "title": "No request or audit logging in the server",
+      "severity": "Moderate",
+      "cvss_score": 6.9,
+      "cvss_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:L/VA:N/SC:N/SI:N/SA:N",
+      "cwe": "CWE-778",
+      "owasp": "A09:2025",
+      "tier": 1,
+      "effort": "Low",
+      "related_threats": [
+        "T05.R"
+      ],
+      "evidence_files": [
+        "crates/bomscan-server/src/main.rs",
+        "crates/bomscan-server/src/routes/mod.rs"
+      ],
+      "component": "BomscanServer",
+      "identity_key": {
+        "component_id": "BomscanServer",
+        "vulnerability": "CWE-778",
+        "attack_surface": "crates/bomscan-server/src/main.rs"
+      }
+    },
+    {
+      "id": "FIND-04",
+      "title": "Registration response reveals registered email addresses",
+      "severity": "Low",
+      "cvss_score": 6.9,
+      "cvss_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N",
+      "cwe": "CWE-204",
+      "owasp": "A07:2025",
+      "tier": 1,
+      "effort": "Low",
+      "related_threats": [
+        "T05.I"
+      ],
+      "evidence_files": [
+        "crates/bomscan-server/src/routes/auth.rs",
+        "crates/bomscan-server/src/routes/mod.rs"
+      ],
+      "component": "BomscanServer",
+      "identity_key": {
+        "component_id": "BomscanServer",
+        "vulnerability": "CWE-204",
+        "attack_surface": "crates/bomscan-server/src/routes/auth.rs"
+      }
+    },
+    {
+      "id": "FIND-05",
+      "title": "Internal error responses expose database error text",
+      "severity": "Low",
+      "cvss_score": 6.9,
+      "cvss_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N",
+      "cwe": "CWE-209",
+      "owasp": "A02:2025",
+      "tier": 1,
+      "effort": "Low",
+      "related_threats": [
+        "T05.I2"
+      ],
+      "evidence_files": [
+        "crates/bomscan-server/src/errors.rs",
+        "crates/bomscan-server/src/routes/mod.rs"
+      ],
+      "component": "BomscanServer",
+      "identity_key": {
+        "component_id": "BomscanServer",
+        "vulnerability": "CWE-209",
+        "attack_surface": "crates/bomscan-server/src/errors.rs"
+      }
+    },
+    {
+      "id": "FIND-06",
+      "title": "Existing control: parameterized SQL and request size limits",
+      "severity": "Low",
+      "cvss_score": 6.9,
+      "cvss_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N",
+      "cwe": "CWE-89",
+      "owasp": "A05:2025",
+      "tier": 1,
+      "effort": "Low",
+      "related_threats": [
+        "T05.T",
+        "T05.D2"
+      ],
+      "evidence_files": [
+        "crates/bomscan-server/src/routes/auth.rs",
+        "crates/bomscan-server/src/routes/scans.rs"
+      ],
+      "component": "BomscanServer",
+      "identity_key": {
+        "component_id": "BomscanServer",
+        "vulnerability": "CWE-89",
+        "attack_surface": "crates/bomscan-server/src/routes/auth.rs"
+      }
+    },
+    {
+      "id": "FIND-07",
+      "title": "Plain HTTP listener exposes API keys and reports in transit",
+      "severity": "Important",
+      "cvss_score": 8.3,
+      "cvss_vector": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:H/VI:L/VA:N/SC:N/SI:N/SA:N",
+      "cwe": "CWE-319",
+      "owasp": "A04:2025",
+      "tier": 2,
+      "effort": "Medium",
+      "related_threats": [
+        "T05.S2",
+        "T05.I3"
+      ],
+      "evidence_files": [
+        "crates/bomscan-cli/src/main.rs",
+        "crates/bomscan-server/Cargo.toml",
+        "crates/bomscan-server/src/main.rs"
+      ],
+      "component": "BomscanServer",
+      "identity_key": {
+        "component_id": "BomscanServer",
+        "vulnerability": "CWE-319",
+        "attack_surface": "crates/bomscan-cli/src/main.rs"
+      }
+    },
+    {
+      "id": "FIND-08",
+      "title": "No per-account limit on stored scans",
+      "severity": "Moderate",
+      "cvss_score": 7.1,
+      "cvss_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N",
+      "cwe": "CWE-770",
+      "owasp": "A06:2025",
+      "tier": 2,
+      "effort": "Medium",
+      "related_threats": [
+        "T05.D3"
+      ],
+      "evidence_files": [
+        "crates/bomscan-server/src/db.rs",
+        "crates/bomscan-server/src/routes/mod.rs",
+        "crates/bomscan-server/src/routes/scans.rs"
+      ],
+      "component": "BomscanServer",
+      "identity_key": {
+        "component_id": "BomscanServer",
+        "vulnerability": "CWE-770",
+        "attack_surface": "crates/bomscan-server/src/db.rs"
+      }
+    },
+    {
+      "id": "FIND-09",
+      "title": "API keys cannot be revoked or rotated",
+      "severity": "Moderate",
+      "cvss_score": 6.0,
+      "cvss_vector": "CVSS:4.0/AV:N/AC:L/AT:P/PR:L/UI:N/VC:H/VI:L/VA:N/SC:N/SI:N/SA:N",
+      "cwe": "CWE-613",
+      "owasp": "A07:2025",
+      "tier": 2,
+      "effort": "Medium",
+      "related_threats": [
+        "T05.S3"
+      ],
+      "evidence_files": [
+        "crates/bomscan-server/src/db.rs",
+        "crates/bomscan-server/src/routes/mod.rs"
+      ],
+      "component": "BomscanServer",
+      "identity_key": {
+        "component_id": "BomscanServer",
+        "vulnerability": "CWE-613",
+        "attack_surface": "crates/bomscan-server/src/db.rs"
+      }
+    },
+    {
+      "id": "FIND-10",
+      "title": "Server stores client-supplied scan counters without checking",
+      "severity": "Low",
+      "cvss_score": 5.3,
+      "cvss_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:N/VI:L/VA:N/SC:N/SI:N/SA:N",
+      "cwe": "CWE-345",
+      "owasp": "A08:2025",
+      "tier": 2,
+      "effort": "Medium",
+      "related_threats": [
+        "T05.A"
+      ],
+      "evidence_files": [
+        "crates/bomscan-server/src/routes/mod.rs",
+        "crates/bomscan-server/src/routes/scans.rs"
+      ],
+      "component": "BomscanServer",
+      "identity_key": {
+        "component_id": "BomscanServer",
+        "vulnerability": "CWE-345",
+        "attack_surface": "crates/bomscan-server/src/routes/mod.rs"
+      }
+    },
+    {
+      "id": "FIND-11",
+      "title": "Existing control: scan reads are scoped to the owning account",
+      "severity": "Low",
+      "cvss_score": 5.3,
+      "cvss_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N",
+      "cwe": "CWE-639",
+      "owasp": "A01:2025",
+      "tier": 2,
+      "effort": "Low",
+      "related_threats": [
+        "T05.E"
+      ],
+      "evidence_files": [
+        "crates/bomscan-server/src/routes/mod.rs",
+        "crates/bomscan-server/src/routes/scans.rs"
+      ],
+      "component": "BomscanServer",
+      "identity_key": {
+        "component_id": "BomscanServer",
+        "vulnerability": "CWE-639",
+        "attack_surface": "crates/bomscan-server/src/routes/mod.rs"
+      }
+    },
+    {
+      "id": "FIND-12",
+      "title": "Mutable action tags with a workflow-wide write token",
+      "severity": "Important",
+      "cvss_score": 8.9,
+      "cvss_vector": "CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:N/VI:H/VA:N/SC:N/SI:H/SA:N",
+      "cwe": "CWE-829",
+      "owasp": "A03:2025",
+      "tier": 3,
+      "effort": "Low",
+      "related_threats": [
+        "T07.T2",
+        "T07.E"
+      ],
+      "evidence_files": [
+        ".github/workflows/release.yml"
+      ],
+      "component": "ReleaseWorkflow",
+      "identity_key": {
+        "component_id": "ReleaseWorkflow",
+        "vulnerability": "CWE-829",
+        "attack_surface": ".github/workflows/release.yml"
+      }
+    },
+    {
+      "id": "FIND-13",
+      "title": "Release archives are published without checksums or signatures",
+      "severity": "Important",
+      "cvss_score": 7.5,
+      "cvss_vector": "CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:A/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+      "cwe": "CWE-494",
+      "owasp": "A08:2025",
+      "tier": 3,
+      "effort": "Low",
+      "related_threats": [
+        "T07.T"
+      ],
+      "evidence_files": [
+        ".github/workflows/release.yml"
+      ],
+      "component": "ReleaseWorkflow",
+      "identity_key": {
+        "component_id": "ReleaseWorkflow",
+        "vulnerability": "CWE-494",
+        "attack_surface": ".github/workflows/release.yml"
+      }
+    },
+    {
+      "id": "FIND-14",
+      "title": "Server database file holds plaintext data with default file permissions",
+      "severity": "Moderate",
+      "cvss_score": 8.4,
+      "cvss_vector": "CVSS:4.0/AV:L/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+      "cwe": "CWE-732",
+      "owasp": "A02:2025",
+      "tier": 3,
+      "effort": "Low",
+      "related_threats": [
+        "T06.T",
+        "T06.I"
+      ],
+      "evidence_files": [
+        "crates/bomscan-server/src/db.rs",
+        "crates/bomscan-server/src/main.rs"
+      ],
+      "component": "BomscanServerDB",
+      "identity_key": {
+        "component_id": "BomscanServerDB",
+        "vulnerability": "CWE-732",
+        "attack_surface": "crates/bomscan-server/src/db.rs"
+      }
+    },
+    {
+      "id": "FIND-15",
+      "title": "Scan upload trusts any configured server URL",
+      "severity": "Moderate",
+      "cvss_score": 6.9,
+      "cvss_vector": "CVSS:4.0/AV:L/AC:L/AT:N/PR:L/UI:N/VC:H/VI:N/VA:L/SC:N/SI:N/SA:N",
+      "cwe": "CWE-200",
+      "owasp": "A06:2025",
+      "tier": 3,
+      "effort": "Low",
+      "related_threats": [
+        "T01.S",
+        "T01.I2",
+        "T01.D2"
+      ],
+      "evidence_files": [
+        "crates/bomscan-cli/src/cli.rs",
+        "crates/bomscan-cli/src/main.rs"
+      ],
+      "component": "BomscanCLI",
+      "identity_key": {
+        "component_id": "BomscanCLI",
+        "vulnerability": "CWE-200",
+        "attack_surface": "crates/bomscan-cli/src/cli.rs"
+      }
+    },
+    {
+      "id": "FIND-16",
+      "title": "API key accepted as a command-line argument",
+      "severity": "Moderate",
+      "cvss_score": 6.8,
+      "cvss_vector": "CVSS:4.0/AV:L/AC:L/AT:N/PR:L/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N",
+      "cwe": "CWE-214",
+      "owasp": "A04:2025",
+      "tier": 3,
+      "effort": "Low",
+      "related_threats": [
+        "T01.I"
+      ],
+      "evidence_files": [
+        "crates/bomscan-cli/src/cli.rs"
+      ],
+      "component": "BomscanCLI",
+      "identity_key": {
+        "component_id": "BomscanCLI",
+        "vulnerability": "CWE-214",
+        "attack_surface": "crates/bomscan-cli/src/cli.rs"
+      }
+    },
+    {
+      "id": "FIND-17",
+      "title": "db import installs unauthenticated database files",
+      "severity": "Moderate",
+      "cvss_score": 6.7,
+      "cvss_vector": "CVSS:4.0/AV:L/AC:L/AT:N/PR:N/UI:A/VC:N/VI:H/VA:N/SC:N/SI:N/SA:N",
+      "cwe": "CWE-345",
+      "owasp": "A08:2025",
+      "tier": 3,
+      "effort": "Medium",
+      "related_threats": [
+        "T03.T"
+      ],
+      "evidence_files": [
+        "crates/bomscan-core/src/db/mod.rs"
+      ],
+      "component": "VulnDB",
+      "identity_key": {
+        "component_id": "VulnDB",
+        "vulnerability": "CWE-345",
+        "attack_surface": "crates/bomscan-core/src/db/mod.rs"
+      }
+    },
+    {
+      "id": "FIND-18",
+      "title": "SBOM content is not authenticated",
+      "severity": "Moderate",
+      "cvss_score": 6.7,
+      "cvss_vector": "CVSS:4.0/AV:L/AC:L/AT:N/PR:N/UI:A/VC:N/VI:H/VA:N/SC:N/SI:N/SA:N",
+      "cwe": "CWE-345",
+      "owasp": "A08:2025",
+      "tier": 3,
+      "effort": "High",
+      "related_threats": [
+        "T02.T2"
+      ],
+      "evidence_files": [
+        "crates/bomscan-core/src/parser/mod.rs",
+        "crates/bomscan-core/src/parser/spdx.rs"
+      ],
+      "component": "SbomFile",
+      "identity_key": {
+        "component_id": "SbomFile",
+        "vulnerability": "CWE-345",
+        "attack_surface": "crates/bomscan-core/src/parser/mod.rs"
+      }
+    },
+    {
+      "id": "FIND-19",
+      "title": "db update records freshness after failed fetches",
+      "severity": "Moderate",
+      "cvss_score": 6.3,
+      "cvss_vector": "CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:N/VI:L/VA:N/SC:N/SI:N/SA:N",
+      "cwe": "CWE-392",
+      "owasp": "A10:2025",
+      "tier": 3,
+      "effort": "Low",
+      "related_threats": [
+        "T03.T2"
+      ],
+      "evidence_files": [
+        "crates/bomscan-core/src/db/mod.rs"
+      ],
+      "component": "VulnDB",
+      "identity_key": {
+        "component_id": "VulnDB",
+        "vulnerability": "CWE-392",
+        "attack_surface": "crates/bomscan-core/src/db/mod.rs"
+      }
+    },
+    {
+      "id": "FIND-20",
+      "title": "Vulnerability data from third parties is trusted without cross-check",
+      "severity": "Low",
+      "cvss_score": 6.3,
+      "cvss_vector": "CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:N/VI:L/VA:N/SC:N/SI:N/SA:N",
+      "cwe": "CWE-345",
+      "owasp": "A08:2025",
+      "tier": 3,
+      "effort": "High",
+      "related_threats": [
+        "T08.T",
+        "T09.T",
+        "T10.T"
+      ],
+      "evidence_files": [
+        "crates/bomscan-core/src/vuln/osv.rs"
+      ],
+      "component": "OSVAPI",
+      "identity_key": {
+        "component_id": "OSVAPI",
+        "vulnerability": "CWE-345",
+        "attack_surface": "crates/bomscan-core/src/vuln/osv.rs"
+      }
+    },
+    {
+      "id": "FIND-21",
+      "title": "Component inventory is sent to OSV.dev and NVD",
+      "severity": "Low",
+      "cvss_score": 6.3,
+      "cvss_vector": "CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N",
+      "cwe": "CWE-201",
+      "owasp": "A06:2025",
+      "tier": 3,
+      "effort": "Low",
+      "related_threats": [
+        "T08.I",
+        "T09.I"
+      ],
+      "evidence_files": [
+        "crates/bomscan-core/src/vuln/nvd.rs",
+        "crates/bomscan-core/src/vuln/osv.rs"
+      ],
+      "component": "OSVAPI",
+      "identity_key": {
+        "component_id": "OSVAPI",
+        "vulnerability": "CWE-201",
+        "attack_surface": "crates/bomscan-core/src/vuln/nvd.rs"
+      }
+    },
+    {
+      "id": "FIND-22",
+      "title": "Existing control: outbound TLS policy and scan-gap handling",
+      "severity": "Low",
+      "cvss_score": 6.3,
+      "cvss_vector": "CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:N/VI:L/VA:L/SC:N/SI:N/SA:N",
+      "cwe": "CWE-295",
+      "owasp": "A04:2025",
+      "tier": 3,
+      "effort": "Low",
+      "related_threats": [
+        "T08.S",
+        "T09.S",
+        "T10.S",
+        "T08.D",
+        "T09.D",
+        "T10.D"
+      ],
+      "evidence_files": [
+        "crates/bomscan-core/src/http.rs",
+        "crates/bomscan-core/src/vuln/osv.rs"
+      ],
+      "component": "OSVAPI",
+      "identity_key": {
+        "component_id": "OSVAPI",
+        "vulnerability": "CWE-295",
+        "attack_surface": "crates/bomscan-core/src/http.rs"
+      }
+    },
+    {
+      "id": "FIND-23",
+      "title": "Reports contain the full component inventory",
+      "severity": "Low",
+      "cvss_score": 4.8,
+      "cvss_vector": "CVSS:4.0/AV:L/AC:L/AT:N/PR:L/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N",
+      "cwe": "CWE-538",
+      "owasp": "A06:2025",
+      "tier": 3,
+      "effort": "Low",
+      "related_threats": [
+        "T04.I"
+      ],
+      "evidence_files": [
+        "crates/bomscan-cli/src/init.rs"
+      ],
+      "component": "ReportFiles",
+      "identity_key": {
+        "component_id": "ReportFiles",
+        "vulnerability": "CWE-538",
+        "attack_surface": "crates/bomscan-cli/src/init.rs"
+      }
+    },
+    {
+      "id": "FIND-24",
+      "title": "Offline PURL match treats LIKE wildcards and name prefixes as matches",
+      "severity": "Low",
+      "cvss_score": 4.6,
+      "cvss_vector": "CVSS:4.0/AV:L/AC:L/AT:N/PR:N/UI:A/VC:N/VI:L/VA:N/SC:N/SI:N/SA:N",
+      "cwe": "CWE-155",
+      "owasp": "A05:2025",
+      "tier": 3,
+      "effort": "Low",
+      "related_threats": [
+        "T03.A"
+      ],
+      "evidence_files": [
+        "crates/bomscan-core/src/db/mod.rs"
+      ],
+      "component": "VulnDB",
+      "identity_key": {
+        "component_id": "VulnDB",
+        "vulnerability": "CWE-155",
+        "attack_surface": "crates/bomscan-core/src/db/mod.rs"
+      }
+    },
+    {
+      "id": "FIND-25",
+      "title": "Existing control: SBOM input limits and output encoding",
+      "severity": "Low",
+      "cvss_score": 4.6,
+      "cvss_vector": "CVSS:4.0/AV:L/AC:L/AT:N/PR:N/UI:A/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N",
+      "cwe": "CWE-611",
+      "owasp": "A05:2025",
+      "tier": 3,
+      "effort": "Low",
+      "related_threats": [
+        "T01.T",
+        "T01.D",
+        "T02.T",
+        "T02.D",
+        "T04.T",
+        "T04.T2"
+      ],
+      "evidence_files": [
+        "crates/bomscan-cli/src/init.rs",
+        "crates/bomscan-core/src/parser/cyclonedx.rs",
+        "crates/bomscan-core/src/parser/mod.rs",
+        "crates/bomscan-core/src/report/html.rs",
+        "crates/bomscan-core/src/report/mod.rs"
+      ],
+      "component": "BomscanCLI",
+      "identity_key": {
+        "component_id": "BomscanCLI",
+        "vulnerability": "CWE-611",
+        "attack_surface": "crates/bomscan-cli/src/init.rs"
+      }
+    },
+    {
+      "id": "FIND-26",
+      "title": "Existing control: API keys stored as SHA-256 hashes",
+      "severity": "Low",
+      "cvss_score": 4.6,
+      "cvss_vector": "CVSS:4.0/AV:L/AC:L/AT:N/PR:H/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N",
+      "cwe": "CWE-256",
+      "owasp": "A04:2025",
+      "tier": 3,
+      "effort": "Low",
+      "related_threats": [
+        "T06.I2"
+      ],
+      "evidence_files": [
+        "crates/bomscan-server/src/db.rs"
+      ],
+      "component": "BomscanServerDB",
+      "identity_key": {
+        "component_id": "BomscanServerDB",
+        "vulnerability": "CWE-256",
+        "attack_surface": "crates/bomscan-server/src/db.rs"
+      }
+    }
+  ],
+  "metrics": {
+    "total_components": 12,
+    "total_boundaries": 3,
+    "total_flows": 11,
+    "total_threats": 46,
+    "total_findings": 26,
+    "threats_by_tier": {
+      "T1": 7,
+      "T2": 7,
+      "T3": 32
+    },
+    "findings_by_tier": {
+      "T1": 6,
+      "T2": 5,
+      "T3": 15
+    },
+    "threats_by_stride": {
+      "S": 8,
+      "T": 14,
+      "R": 1,
+      "I": 10,
+      "D": 9,
+      "E": 2,
+      "A": 2
+    },
+    "findings_by_severity": {
+      "Critical": 0,
+      "Important": 3,
+      "Moderate": 11,
+      "Low": 12
+    }
+  }
+}

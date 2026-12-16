@@ -1,8 +1,8 @@
 {
-  "name": "shieldbom-report-e2e",
+  "name": "bomscan-report-e2e",
   "version": "1.0.0",
   "private": true,
-  "description": "Playwright end-to-end tests of the shieldbom HTML and EU CRA reports",
+  "description": "Playwright end-to-end tests of the bomscan HTML and EU CRA reports",
   "license": "Apache-2.0",
   "scripts": {
     "test": "playwright test",

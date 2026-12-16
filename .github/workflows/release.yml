@@ -59,25 +59,25 @@ jobs:
       # (skills/rust-hardening-elf). The exact file that gets packaged is checked.
       - name: Verify ELF hardening
         if: contains(matrix.target, '-linux-')
-        run: bash scripts/verify_elf_hardening.sh --no-emoji target/${{ matrix.target }}/release/shieldbom
+        run: bash scripts/verify_elf_hardening.sh --no-emoji target/${{ matrix.target }}/release/bomscan
 
       - name: Package (Unix)
         if: matrix.archive == 'tar.gz'
         run: |
           cd target/${{ matrix.target }}/release
-          tar czf ../../../shieldbom-${{ github.ref_name }}-${{ matrix.target }}.tar.gz shieldbom
+          tar czf ../../../bomscan-${{ github.ref_name }}-${{ matrix.target }}.tar.gz bomscan
           cd ../../..
 
       - name: Package (Windows)
         if: matrix.archive == 'zip'
         shell: pwsh
         run: |
-          Compress-Archive -Path "target/${{ matrix.target }}/release/shieldbom.exe" -DestinationPath "shieldbom-${{ github.ref_name }}-${{ matrix.target }}.zip"
+          Compress-Archive -Path "target/${{ matrix.target }}/release/bomscan.exe" -DestinationPath "bomscan-${{ github.ref_name }}-${{ matrix.target }}.zip"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: shieldbom-${{ matrix.target }}
-          path: shieldbom-${{ github.ref_name }}-${{ matrix.target }}.*
+          name: bomscan-${{ matrix.target }}
+          path: bomscan-${{ github.ref_name }}-${{ matrix.target }}.*
 
   release:
     name: Create Release

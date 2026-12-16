@@ -226,6 +226,73 @@ dependencies = [
 ]
 
 [[package]]
+name = "bomscan"
+version = "0.3.6"
+dependencies = [
+ "anyhow",
+ "assert_cmd",
+ "bomscan-core",
+ "clap",
+ "mimalloc",
+ "predicates",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "bomscan-core"
+version = "0.3.6"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "clap",
+ "colored",
+ "criterion",
+ "insta",
+ "proptest",
+ "quick-xml",
+ "reqwest",
+ "rusqlite",
+ "rustls",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tera",
+ "test-fuzz",
+ "thiserror",
+ "tokio",
+ "tracing",
+ "webpki-root-certs",
+]
+
+[[package]]
+name = "bomscan-server"
+version = "0.3.6"
+dependencies = [
+ "anyhow",
+ "axum",
+ "bomscan-core",
+ "chrono",
+ "hex",
+ "mimalloc",
+ "rand",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
+]
+
+[[package]]
 name = "borsh"
 version = "1.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2055,73 +2122,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f40ca3c46823713e0d4209592e8d6e826aa57e928f09752619fc696c499637f6"
 dependencies = [
  "lazy_static",
-]
-
-[[package]]
-name = "shieldbom"
-version = "0.3.5"
-dependencies = [
- "anyhow",
- "assert_cmd",
- "clap",
- "mimalloc",
- "predicates",
- "reqwest",
- "serde",
- "serde_json",
- "shieldbom-core",
- "tempfile",
- "tokio",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "shieldbom-core"
-version = "0.3.5"
-dependencies = [
- "anyhow",
- "chrono",
- "clap",
- "colored",
- "criterion",
- "insta",
- "proptest",
- "quick-xml",
- "reqwest",
- "rusqlite",
- "rustls",
- "serde",
- "serde_json",
- "tempfile",
- "tera",
- "test-fuzz",
- "thiserror",
- "tokio",
- "tracing",
- "webpki-root-certs",
-]
-
-[[package]]
-name = "shieldbom-server"
-version = "0.3.5"
-dependencies = [
- "anyhow",
- "axum",
- "chrono",
- "hex",
- "mimalloc",
- "rand",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2",
- "shieldbom-core",
- "thiserror",
- "tokio",
- "tracing",
- "tracing-subscriber",
- "uuid",
 ]
 
 [[package]]

@@ -1,0 +1,21 @@
+sequenceDiagram
+  actor A as API client
+  participant C as bomscan CLI
+  participant S as bomscan-server
+  participant M as require_api_key
+  participant D as SQLite bomscan-server.db
+  A->>S: POST /api/v1/auth/register {email}
+  S->>D: INSERT accounts, api_keys (SHA-256 of key)
+  S-->>A: account_id, api_key sk_live_...
+  C->>S: POST /api/v1/scans (Bearer key, AnalysisReport JSON)
+  S->>M: check Authorization header
+  M->>D: SELECT account_id by key hash, not revoked
+  alt key valid
+    M->>S: AccountId in request extensions
+    S->>D: INSERT scans (counts + report_json)
+    S-->>C: 200 ScanResponse (id, counts)
+  else key missing or invalid
+    M-->>C: 401 {"error": ...}
+  end
+  A->>S: GET /api/v1/scans?limit&offset
+  S-->>A: scans of this account only

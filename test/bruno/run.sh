@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
 #
-# SPDX-License-Identifier: Apache-2.0
-# SPDX-FileCopyrightText: 2026 ndaal Gesellschaft für Sicherheit in der Informationstechnik mbH & Co KG, Cologne
-# SPDX-FileCopyrightText: Author: Pierre Gronau <Pierre.Gronau@ndaal.eu>
-#
 # License: All content is licensed under the terms of the <Apache 2.0>
 # Developed on: Debian 13.x; macOS Sequoia (x86_64 and arm64, Homebrew Bash)
 # Tested on:    Debian 13.x; macOS Sequoia (x86_64 and arm64, Homebrew Bash)
@@ -12,7 +8,7 @@
 # Designed for Bash >= 4.4 on Linux (Debian 12/13) and macOS (Homebrew Bash).
 #
 # @file run.sh
-# @brief Run the Bruno API collection against a running shieldbom-server.
+# @brief Run the Bruno API collection against a running bomscan-server.
 # @description
 #   Non-interactive runner for test/bruno (skills/bruno, section "Runner"):
 #
@@ -441,7 +437,7 @@ print_usage() {
 
 
 Run every folder of the Bruno collection in test/bruno/collections against a
-running shieldbom-server. ENVIRONMENT names a file in test/bruno/environments
+running bomscan-server. ENVIRONMENT names a file in test/bruno/environments
 (default: development). Needs npm and node.
 
 Environment variables:

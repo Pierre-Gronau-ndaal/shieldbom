@@ -1,7 +1,3 @@
-// SPDX-License-Identifier: Apache-2.0
-// SPDX-FileCopyrightText: 2026 ndaal Gesellschaft für Sicherheit in der Informationstechnik mbH & Co KG, Cologne
-// SPDX-FileCopyrightText: Author: Pierre Gronau <Pierre.Gronau@ndaal.eu>
-//
 // global-setup.ts — transport-level preconditions checked once, before any
 // test starts. A suite that only discovers "TLS 1.0 is still enabled" or
 // "the locale tag is malformed" mid-run has already wasted a CI slot.

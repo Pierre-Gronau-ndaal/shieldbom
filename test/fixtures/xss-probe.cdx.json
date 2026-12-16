@@ -8,12 +8,12 @@
       "name": "xss-probe",
       "version": "1.0.0",
       "purl": "pkg:generic/xss-probe@1.0.0",
-      "supplier": { "name": "<img src=x onerror=\"window.__shieldbomXss = 3\">" },
-      "licenses": [{ "license": { "name": "<script>window.__shieldbomXss = 4</script>" } }]
+      "supplier": { "name": "<img src=x onerror=\"window.__bomscanXss = 3\">" },
+      "licenses": [{ "license": { "name": "<script>window.__bomscanXss = 4</script>" } }]
     },
     {
       "type": "library",
-      "name": "<svg onload=\"window.__shieldbomXss = 5\">",
+      "name": "<svg onload=\"window.__bomscanXss = 5\">",
       "version": "2.0.0"
     }
   ]

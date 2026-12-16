@@ -6,8 +6,8 @@
     "timestamp": "2026-03-15T10:30:00Z",
     "tools": [
       {
-        "vendor": "ShieldBOM",
-        "name": "shieldbom",
+        "vendor": "bomscan",
+        "name": "bomscan",
         "version": "0.1.0"
       }
     ],

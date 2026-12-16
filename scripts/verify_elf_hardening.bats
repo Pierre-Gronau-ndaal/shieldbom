@@ -1,9 +1,5 @@
 #!/usr/bin/env bats
 #
-# SPDX-License-Identifier: Apache-2.0
-# SPDX-FileCopyrightText: 2026 ndaal Gesellschaft für Sicherheit in der Informationstechnik mbH & Co KG, Cologne
-# SPDX-FileCopyrightText: Author: Pierre Gronau <Pierre.Gronau@ndaal.eu>
-#
 # bats-core sister test for `verify_elf_hardening.sh`, built from
 # skills/bash/assets/template.bats: the structural contract and the CLI
 # overlay, plus behaviour tests of the four ELF checks.
@@ -121,14 +117,6 @@ _has_flag() {
 	fi
 	run shellcheck -o all "${SCRIPT}"
 	[[ "${status}" -eq 0 ]]
-}
-
-@test "verify_elf_hardening.sh has the canonical 3-line SPDX header" {
-	run head -6 "${SCRIPT}"
-	[[ "${status}" -eq 0 ]]
-	echo "${output}" | grep -q 'SPDX-License-Identifier: Apache-2.0'
-	echo "${output}" | grep -q 'SPDX-FileCopyrightText: 2026 ndaal'
-	echo "${output}" | grep -q 'SPDX-FileCopyrightText: Author: '
 }
 
 @test "verify_elf_hardening.sh installs the canonical ndaal trap set" {

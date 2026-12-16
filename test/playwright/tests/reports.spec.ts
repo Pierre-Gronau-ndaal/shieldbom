@@ -1,10 +1,7 @@
-// SPDX-License-Identifier: Apache-2.0
-// SPDX-FileCopyrightText: 2026 ndaal Gesellschaft für Sicherheit in der Informationstechnik mbH & Co KG, Cologne
-// SPDX-FileCopyrightText: Author: Pierre Gronau <Pierre.Gronau@ndaal.eu>
 
-// End-to-end coverage of the reports shieldbom renders for a browser.
+// End-to-end coverage of the reports bomscan renders for a browser.
 //
-// shieldbom has no web UI: its browser-facing output is the static HTML scan
+// bomscan has no web UI: its browser-facing output is the static HTML scan
 // report (`--format html`) and the EU CRA report (`--format cra`). run.sh
 // renders four of them from fixed fixtures (test/fixtures) and serves them
 // over HTTPS:
@@ -15,7 +12,7 @@
 //   /xss-cra.html   the XSS probe, CRA report with script in the metadata
 //
 // Groups: rendering and content, script injection (every payload sets
-// window.__shieldbomXss if it runs), self-containment (no request leaves the
+// window.__bomscanXss if it runs), self-containment (no request leaves the
 // page), and WCAG 2.2 AA via axe-core (skills/playwright-axe-core).
 //
 // The file self-skips when the report server is not reachable, as the
@@ -55,14 +52,14 @@ async function open(page: Page, path: string): Promise<{ problems: string[] }> {
 
 /** The value every XSS payload in the fixtures writes when it executes. */
 async function xssMarker(page: Page): Promise<unknown> {
-	return page.evaluate(() => (window as unknown as { __shieldbomXss?: unknown }).__shieldbomXss);
+	return page.evaluate(() => (window as unknown as { __bomscanXss?: unknown }).__bomscanXss);
 }
 
 test.describe('HTML scan report', () => {
 	test('renders the summary, components, vulnerabilities and license issues', async ({ page }) => {
 		const { problems } = await open(page, '/report.html');
-		await expect(page).toHaveTitle('ShieldBOM Scan Report');
-		await expect(page.getByRole('heading', { level: 1 })).toHaveText('ShieldBOM Scan Report');
+		await expect(page).toHaveTitle('bomscan Scan Report');
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText('bomscan Scan Report');
 		await expect(page.getByRole('heading', { name: 'Components (8)' })).toBeVisible();
 		await expect(page.getByRole('heading', { name: 'Vulnerabilities (2)' })).toBeVisible();
 		await expect(page.getByRole('heading', { name: 'License Issues (1)' })).toBeVisible();
@@ -115,14 +112,14 @@ test.describe('script injection', () => {
 
 	test('the payloads are shown literally', async ({ page }) => {
 		await open(page, '/xss.html');
-		await expect(page.getByText('<svg onload="window.__shieldbomXss = 5">').first()).toBeVisible();
-		await expect(page.getByText(/<script>window\.__shieldbomXss = 1<\/script>/).first()).toBeVisible();
+		await expect(page.getByText('<svg onload="window.__bomscanXss = 5">').first()).toBeVisible();
+		await expect(page.getByText(/<script>window\.__bomscanXss = 1<\/script>/).first()).toBeVisible();
 	});
 
 	test('CRA metadata is shown literally', async ({ page }) => {
 		await open(page, '/xss-cra.html');
-		await expect(page.getByText('<script>window.__shieldbomXss = 7</script>').first()).toBeVisible();
-		await expect(page.getByText('<img src=x onerror="window.__shieldbomXss = 6">').first()).toBeVisible();
+		await expect(page.getByText('<script>window.__bomscanXss = 7</script>').first()).toBeVisible();
+		await expect(page.getByText('<img src=x onerror="window.__bomscanXss = 6">').first()).toBeVisible();
 	});
 });
 

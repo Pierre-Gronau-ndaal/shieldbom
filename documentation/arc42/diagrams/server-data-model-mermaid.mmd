@@ -1,0 +1,32 @@
+erDiagram
+  accounts ||--o{ api_keys : owns
+  accounts ||--o{ scans : owns
+  accounts {
+    TEXT id PK
+    TEXT email UK
+    TEXT plan
+    TEXT created_at
+  }
+  api_keys {
+    TEXT id PK
+    TEXT account_id FK
+    TEXT key_hash
+    TEXT key_prefix
+    TEXT created_at
+    TEXT revoked_at
+  }
+  scans {
+    TEXT id PK
+    TEXT account_id FK
+    TEXT sbom_filename
+    TEXT format_detected
+    INTEGER total_components
+    INTEGER total_vulns
+    INTEGER critical_count
+    INTEGER high_count
+    INTEGER medium_count
+    INTEGER low_count
+    INTEGER license_issues
+    TEXT report_json
+    TEXT created_at
+  }

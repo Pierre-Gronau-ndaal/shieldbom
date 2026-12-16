@@ -1,0 +1,39 @@
+@startuml
+title bomscan-server SQLite schema
+hide circle
+skinparam linetype ortho
+entity accounts {
+  * id : TEXT <<PK>>
+  --
+  * email : TEXT <<UNIQUE>>
+  * plan : TEXT
+  * created_at : TEXT
+}
+entity api_keys {
+  * id : TEXT <<PK>>
+  --
+  * account_id : TEXT <<FK>>
+  * key_hash : TEXT
+  * key_prefix : TEXT
+  * created_at : TEXT
+  revoked_at : TEXT
+}
+entity scans {
+  * id : TEXT <<PK>>
+  --
+  * account_id : TEXT <<FK>>
+  * sbom_filename : TEXT
+  * format_detected : TEXT
+  * total_components : INTEGER
+  * total_vulns : INTEGER
+  * critical_count : INTEGER
+  * high_count : INTEGER
+  * medium_count : INTEGER
+  * low_count : INTEGER
+  * license_issues : INTEGER
+  * report_json : TEXT
+  * created_at : TEXT
+}
+accounts ||--o{ api_keys : owns
+accounts ||--o{ scans : owns
+@enduml
