@@ -750,6 +750,39 @@ _load_zigbuild_cross() {
 	[[ "${status}" -eq 101 ]]
 }
 
+@test "Windows triples downgrade mimalloc's date-time error in CFLAGS" {
+	_load_zigbuild_cross
+	unset CFLAGS_x86_64_pc_windows_gnu CFLAGS_aarch64_pc_windows_gnullvm
+	cargo() {
+		printf 'x86=%s\n' "${CFLAGS_x86_64_pc_windows_gnu-unset}"
+		printf 'arm=%s\n' "${CFLAGS_aarch64_pc_windows_gnullvm-unset}"
+	}
+	run zigbuild_cross x86_64-pc-windows-gnu
+	[[ "${status}" -eq 0 ]]
+	[[ "${lines[0]}" == "x86=-Wno-error=date-time" ]]
+	run zigbuild_cross aarch64-pc-windows-gnullvm
+	[[ "${status}" -eq 0 ]]
+	[[ "${lines[1]}" == "arm=-Wno-error=date-time" ]]
+}
+
+@test "CFLAGS already set for a Windows triple are kept" {
+	_load_zigbuild_cross
+	export CFLAGS_x86_64_pc_windows_gnu='-O2'
+	cargo() { printf 'x86=%s\n' "${CFLAGS_x86_64_pc_windows_gnu-unset}"; }
+	run zigbuild_cross x86_64-pc-windows-gnu
+	[[ "${status}" -eq 0 ]]
+	[[ "${lines[0]}" == "x86=-O2 -Wno-error=date-time" ]]
+}
+
+@test "non-Windows triples get no date-time CFLAGS" {
+	_load_zigbuild_cross
+	unset CFLAGS_x86_64_unknown_linux_musl
+	cargo() { printf 'musl=%s\n' "${CFLAGS_x86_64_unknown_linux_musl-unset}"; }
+	run zigbuild_cross x86_64-unknown-linux-musl
+	[[ "${status}" -eq 0 ]]
+	[[ "${lines[0]}" == "musl=unset" ]]
+}
+
 @test "a missing cargo exits 2 instead of passing" {
 	local empty="${BATS_TEST_TMPDIR}/emptybin" tool
 	mkdir -p "${empty}"

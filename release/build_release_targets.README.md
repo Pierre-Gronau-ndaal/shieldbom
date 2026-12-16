@@ -28,6 +28,10 @@ Self-skip versus failure (a binary is never faked):
 - aarch64 Windows (gnullvm) needs `-C link-arg=-lunwind`; it is added to
   RUSTFLAGS when that is set (cargo then ignores the per-target variable),
   otherwise to `CARGO_TARGET_AARCH64_PC_WINDOWS_GNULLVM_RUSTFLAGS`.
+- For the Windows triples zig's clang reports mimalloc's `__DATE__` / `__TIME__`
+  use as an error (`-Werror,-Wdate-time`). The script adds
+  `-Wno-error=date-time` to the per-target `CFLAGS_<triple>` that cc-rs reads,
+  so the warning stays visible but no longer stops the build.
 
 Options:
 
