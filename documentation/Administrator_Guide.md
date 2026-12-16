@@ -4,7 +4,7 @@ English, [Deutsch](Administrator_Guide.de.md),
 [Français](Administrator_Guide.fr.md), [Español](Administrator_Guide.es.md),
 [Italiano](Administrator_Guide.it.md)
 
-This guide shows how to build, install, configure and operate bomscan 0.3.5. It
+This guide shows how to build, install, configure and operate bomscan 0.3.6. It
 covers the `bomscan` command and the `bomscan-server` HTTP API. It also covers
 backup, recovery and the management of API keys.
 
@@ -44,14 +44,20 @@ The `bomscan` command does not need the server. The server is necessary only for
 
 ## Platform support
 
-The release workflow builds the `bomscan` command for these targets:
+The GitLab release has prebuilt `bomscan` binaries for these targets:
 
-| OS      | Architecture  | Target triple                |
-| ------- | ------------- | ---------------------------- |
-| Linux   | x86_64        | `x86_64-unknown-linux-gnu`   |
-| Linux   | arm64         | `aarch64-unknown-linux-musl` |
-| macOS   | Apple Silicon | `aarch64-apple-darwin`       |
-| Windows | x86_64        | `x86_64-pc-windows-msvc`     |
+| OS      | Architecture | Target triple                |
+| ------- | ------------ | ---------------------------- |
+| Linux   | x86_64       | `x86_64-unknown-linux-musl`  |
+| Linux   | arm64        | `aarch64-unknown-linux-musl` |
+| macOS   | x86_64       | `x86_64-apple-darwin`        |
+| macOS   | arm64        | `aarch64-apple-darwin`       |
+| Windows | x86_64       | `x86_64-pc-windows-gnu`      |
+| Windows | arm64        | `aarch64-pc-windows-gnullvm` |
+
+The workflow `release.yml` on the GitHub mirror builds archives for
+`x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-musl`, `aarch64-apple-darwin`
+and `x86_64-pc-windows-msvc`.
 
 CI runs the tests on `ubuntu-latest` only. Other targets build from source where
 Rust and a C compiler are available. These targets are not tested.
@@ -75,8 +81,8 @@ environment variable. If `HOME` is not set, these commands fail. On Windows, set
 1. Get the source code:
 
    ```bash
-   git clone https://github.com/Pierre-Gronau-ndaal/shieldbom.git
-   cd bomscan
+   git clone https://gitlab.com/vPierre/ndaal_public_bomscan.git
+   cd ndaal_public_bomscan
    ```
 
 2. Build the `bomscan` command:
@@ -91,7 +97,7 @@ environment variable. If `HOME` is not set, these commands fail. On Windows, set
    ./target/release/bomscan --version
    ```
 
-4. Make sure that the output is `bomscan 0.3.5`.
+4. Make sure that the output is `bomscan 0.3.6`.
 
 5. Optional: install the binary in `$HOME/.cargo/bin`:
 
@@ -101,7 +107,8 @@ environment variable. If `HOME` is not set, these commands fail. On Windows, set
 
 ### Build the server from source
 
-The release archives do not contain the server. Build the server from source.
+The GitLab release and crates.io do not contain the server. Build the server
+from source.
 
 1. In the source directory, build the server:
 
@@ -111,15 +118,68 @@ The release archives do not contain the server. Build the server from source.
 
 2. Copy `target/release/bomscan-server` to the server host.
 
-### Release archives
+### Install a released binary
 
-The workflow `.github/workflows/release.yml` starts when you push a `v*` tag. It
-builds one archive for each target in [Platform support](#platform-support).
-Each archive contains only the `bomscan` binary.
+The primary repository is
+[vPierre/ndaal_public_bomscan on GitLab](https://gitlab.com/vPierre/ndaal_public_bomscan).
+The repository on GitHub is a mirror. The GitLab releases are the canonical
+releases. Use one of these procedures.
 
-The workflow does not publish checksums or signatures. This fork publishes no
-GitHub releases. Thus, build from source, or get the archives from a release
-that you control.
+To install from crates.io, run this command. Cargo builds the binary from
+source, so you need the prerequisites above:
+
+```bash
+cargo install bomscan --locked
+```
+
+To install the prebuilt binary with
+[cargo-binstall](https://github.com/cargo-bins/cargo-binstall), run this
+command. `cargo binstall` does not check the checksum files:
+
+```bash
+cargo binstall bomscan
+```
+
+To download and verify the prebuilt binary:
+
+1. Set the version and the target triple of the host:
+
+   ```bash
+   version=0.3.6
+   target=x86_64-unknown-linux-musl
+   base="https://gitlab.com/vPierre/ndaal_public_bomscan/-/releases/v${version}/downloads"
+   ```
+
+2. Download the binary and the checksum list:
+
+   ```bash
+   curl -fLO "${base}/bomscan-${version}-${target}"
+   curl -fLO "${base}/bomscan-${version}-SHA256SUMS.txt"
+   ```
+
+3. Verify the binary. On macOS, use `shasum -a 256 -c -` instead of
+   `sha256sum -c -`:
+
+   ```bash
+   grep " bomscan-${version}-${target}\$" "bomscan-${version}-SHA256SUMS.txt" | sha256sum -c -
+   ```
+
+4. Make sure that the output ends with `OK`. If it does not, do not use the
+   binary.
+
+5. Install the binary:
+
+   ```bash
+   install -m 0755 "bomscan-${version}-${target}" "$HOME/.cargo/bin/bomscan"
+   ```
+
+On Windows, the binary has the suffix `.exe`. Each binary also has the checksum
+files `.sha-256`, `.sha-512`, `.sha3-512`, `.blake3-512` and `.shake256-512`.
+The release tooling is described in [release/README.md](../release/README.md).
+
+The workflow `.github/workflows/release.yml` on the GitHub mirror builds tar and
+zip archives when you push a `v*` tag. It does not publish checksums or
+signatures. Use the GitLab release instead.
 
 ### Hardening of the binaries
 
@@ -184,7 +244,7 @@ To change the address or the port, you must change the source code.
 
 ### Configuration files
 
-`bomscan init` writes `bomscan.toml`. In version 0.3.5, `bomscan` does not read
+`bomscan init` writes `bomscan.toml`. In version 0.3.6, `bomscan` does not read
 this file. All settings come from options and environment variables.
 
 ### Default server of the command
@@ -608,10 +668,15 @@ Documents in this repository:
 - [Cross-cutting concepts](arc42/en/08-cross-cutting-concepts.md): security,
   logging and error handling.
 - [SECURITY.md](../SECURITY.md): how to report a vulnerability.
+- [release/README.md](../release/README.md): the release tooling and the
+  checksum files.
 
 External sources:
 
 - [The Cargo book: `cargo build` and `cargo install`](https://doc.rust-lang.org/cargo/)
+- [cargo-binstall: install prebuilt Rust binaries](https://github.com/cargo-bins/cargo-binstall)
+- [GNU coreutils: `sha256sum`](https://www.gnu.org/software/coreutils/manual/html_node/sha2-utilities.html)
+- [GitLab: releases](https://docs.gitlab.com/user/project/releases/)
 - [rustc code generation options: `relro-level` and `relocation-model`](https://doc.rust-lang.org/rustc/codegen-options/index.html)
 - [mimalloc: the allocator and its secure mode](https://github.com/microsoft/mimalloc)
 - [GNU binutils: `readelf`](https://sourceware.org/binutils/docs/binutils/readelf.html)

@@ -77,19 +77,91 @@ La plupart des outils SCA sont conçus pour les applications web et les
 
 ## Installation
 
+Le dépôt principal est
+[vPierre/ndaal_public_bomscan sur GitLab](https://gitlab.com/vPierre/ndaal_public_bomscan).
+[Pierre-Gronau-ndaal/shieldbom sur GitHub](https://github.com/Pierre-Gronau-ndaal/shieldbom)
+est un miroir. Les releases GitLab sont les releases de référence.
+
+### Depuis crates.io
+
+Ce fork publie la CLI sur crates.io sous le nom `bomscan` et la bibliothèque
+sous le nom `bomscan-core`. `cargo install` compile le binaire depuis les
+sources : il faut donc une chaîne d'outils Rust et un compilateur C.
+
+```bash
+cargo install bomscan --locked
+```
+
+Le projet amont publie sa CLI sur crates.io sous le nom `shieldbom`. Ce paquet
+est compilé à partir du dépôt amont, pas de ce fork : sa version et son contenu
+peuvent donc différer de cette branche.
+
+```bash
+cargo install shieldbom --locked
+```
+
+`bomscan-server` n'est pas publié sur crates.io. Le compiler depuis les sources.
+
+### Binaires précompilés
+
+Chaque
+[release GitLab](https://gitlab.com/vPierre/ndaal_public_bomscan/-/releases)
+contient un binaire brut `bomscan-<version>-<target>` pour chaque cible listée
+dans « Compatibilité », avec le suffixe `.exe` sous Windows. Chaque binaire a
+cinq fichiers de somme de contrôle : `.sha-256`, `.sha-512`, `.sha3-512`,
+`.blake3-512` et `.shake256-512`. Le fichier `bomscan-<version>-SHA256SUMS.txt`
+liste les sommes SHA-256 de tous les binaires de la release.
+
+Télécharger le binaire de la cible et la liste des sommes, vérifier le binaire,
+puis l'exécuter :
+
+```bash
+version=0.3.6
+target=x86_64-unknown-linux-musl
+base="https://gitlab.com/vPierre/ndaal_public_bomscan/-/releases/v${version}/downloads"
+curl -fLO "${base}/bomscan-${version}-${target}"
+curl -fLO "${base}/bomscan-${version}-SHA256SUMS.txt"
+grep " bomscan-${version}-${target}\$" "bomscan-${version}-SHA256SUMS.txt" | sha256sum -c -
+chmod +x "bomscan-${version}-${target}"
+"./bomscan-${version}-${target}" --version
+```
+
+Sous macOS, utiliser `shasum -a 256 -c -` au lieu de `sha256sum -c -`. Continuer
+uniquement si la vérification affiche `OK`. L'outillage de release et le fichier
+cumulatif de sommes `release/SHA256SUMS` sont décrits dans
+[release/README.md](release/README.md).
+
+Le miroir GitHub contient toujours le workflow `.github/workflows/release.yml`.
+Il produit des archives tar et zip pour quatre cibles quand une étiquette `v*`
+est poussée, et les publie sans sommes de contrôle ni signatures. Utiliser
+plutôt la release GitLab.
+
+### `cargo binstall`
+
+[cargo-binstall](https://github.com/cargo-bins/cargo-binstall) télécharge le
+binaire précompilé de la cible hôte depuis la release GitLab. Si aucun binaire
+ne correspond à la cible hôte, il compile depuis les sources :
+
+```bash
+cargo binstall bomscan
+```
+
+`cargo binstall` ne vérifie pas les fichiers de somme de contrôle. Pour vérifier
+le binaire, suivre les étapes de « Binaires précompilés ».
+
 ### Compilation depuis les sources
 
 Prérequis :
 
 - Git.
 - Une chaîne d'outils Rust avec Cargo. La CI compile avec la chaîne stable
-  actuelle ; l'espace de travail ne déclare pas de version minimale de Rust.
+  actuelle ; l'espace de travail ne déclare pas de version minimale de Rust.
 - Un compilateur C. SQLite (intégré) et le fournisseur TLS `ring` compilent du
   code C.
 
 ```bash
-git clone https://github.com/Pierre-Gronau-ndaal/shieldbom.git
-cd bomscan
+git clone https://gitlab.com/vPierre/ndaal_public_bomscan.git
+cd ndaal_public_bomscan
 cargo build --release --locked -p bomscan
 ./target/release/bomscan --version
 ```
@@ -100,25 +172,6 @@ Le binaire se trouve dans `target/release/bomscan`. Pour le copier dans
 ```bash
 cargo install --locked --path crates/bomscan-cli
 ```
-
-### Depuis crates.io
-
-Le projet amont publie la CLI sur crates.io sous le nom `shieldbom`. Ce paquet
-est compilé à partir du dépôt amont, pas de ce fork : sa version et son contenu
-peuvent donc différer de cette branche.
-
-```bash
-cargo install shieldbom --locked
-```
-
-### Binaires précompilés et `cargo binstall`
-
-Ce fork ne publie aucune release GitHub : il n'y a donc pas d'archive
-précompilée à télécharger, et `cargo binstall` n'a rien à y récupérer. Le
-workflow de publication (`.github/workflows/release.yml`) produit des archives
-quand une étiquette `v*` est poussée, pour les cibles listées dans
-« Compatibilité ». Il ne publie ni sommes de contrôle ni signatures, et le crate
-n'a pas de section `[package.metadata.binstall]`.
 
 ## Démarrage rapide
 
@@ -437,14 +490,20 @@ Pour tous les paramètres et toutes les options, voir
 
 ## Compatibilité
 
-Le workflow de publication produit ces cibles :
+La release GitLab contient des binaires précompilés pour ces cibles :
 
-| Système | Architecture  | Triplet de cible             |
-| ------- | ------------- | ---------------------------- |
-| Linux   | x86_64        | `x86_64-unknown-linux-gnu`   |
-| Linux   | arm64         | `aarch64-unknown-linux-musl` |
-| macOS   | Apple Silicon | `aarch64-apple-darwin`       |
-| Windows | x86_64        | `x86_64-pc-windows-msvc`     |
+| Système | Architecture | Triplet de cible             |
+| ------- | ------------ | ---------------------------- |
+| Linux   | x86_64       | `x86_64-unknown-linux-musl`  |
+| Linux   | arm64        | `aarch64-unknown-linux-musl` |
+| macOS   | x86_64       | `x86_64-apple-darwin`        |
+| macOS   | arm64        | `aarch64-apple-darwin`       |
+| Windows | x86_64       | `x86_64-pc-windows-gnu`      |
+| Windows | arm64        | `aarch64-pc-windows-gnullvm` |
+
+Le workflow `release.yml` du miroir GitHub produit des archives pour
+`x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-musl`, `aarch64-apple-darwin`
+et `x86_64-pc-windows-msvc`.
 
 La CI n'exécute la suite de tests que sur `ubuntu-latest`. Les autres cibles se
 compilent depuis les sources partout où Rust et un compilateur C sont

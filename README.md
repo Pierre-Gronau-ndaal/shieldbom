@@ -69,6 +69,76 @@ software has other gaps:
 
 ## Installation
 
+The primary repository is
+[vPierre/ndaal_public_bomscan on GitLab](https://gitlab.com/vPierre/ndaal_public_bomscan).
+[Pierre-Gronau-ndaal/shieldbom on GitHub](https://github.com/Pierre-Gronau-ndaal/shieldbom)
+is a mirror. The GitLab releases are the canonical releases.
+
+### From crates.io
+
+This fork publishes the CLI on crates.io as `bomscan` and the library as
+`bomscan-core`. `cargo install` builds the binary from source, so you need a
+Rust toolchain and a C compiler:
+
+```bash
+cargo install bomscan --locked
+```
+
+The upstream project publishes its CLI on crates.io as `shieldbom`. That package
+is built from the upstream repository, not from this fork, so its version and
+content can differ from this branch.
+
+```bash
+cargo install shieldbom --locked
+```
+
+`bomscan-server` is not published on crates.io. Build it from source.
+
+### Prebuilt binaries
+
+Each
+[GitLab release](https://gitlab.com/vPierre/ndaal_public_bomscan/-/releases) has
+a raw binary `bomscan-<version>-<target>` for each target listed under
+Compatibility, with the suffix `.exe` on Windows. Each binary has five checksum
+files: `.sha-256`, `.sha-512`, `.sha3-512`, `.blake3-512` and `.shake256-512`.
+The file `bomscan-<version>-SHA256SUMS.txt` lists the SHA-256 checksums of all
+binaries of the release.
+
+Download the binary for your target and the checksum list, verify the binary and
+run it:
+
+```bash
+version=0.3.6
+target=x86_64-unknown-linux-musl
+base="https://gitlab.com/vPierre/ndaal_public_bomscan/-/releases/v${version}/downloads"
+curl -fLO "${base}/bomscan-${version}-${target}"
+curl -fLO "${base}/bomscan-${version}-SHA256SUMS.txt"
+grep " bomscan-${version}-${target}\$" "bomscan-${version}-SHA256SUMS.txt" | sha256sum -c -
+chmod +x "bomscan-${version}-${target}"
+"./bomscan-${version}-${target}" --version
+```
+
+On macOS, use `shasum -a 256 -c -` instead of `sha256sum -c -`. Continue only if
+the check prints `OK`. The release tooling and the cumulative checksum file
+`release/SHA256SUMS` are described in [release/README.md](release/README.md).
+
+The GitHub mirror still has the workflow `.github/workflows/release.yml`. It
+builds tar and zip archives for four targets when a `v*` tag is pushed and
+publishes them without checksums or signatures. Use the GitLab release instead.
+
+### `cargo binstall`
+
+[cargo-binstall](https://github.com/cargo-bins/cargo-binstall) downloads the
+prebuilt binary for your host target from the GitLab release. If no binary
+matches the host target, it builds from source:
+
+```bash
+cargo binstall bomscan
+```
+
+`cargo binstall` does not check the checksum files. To verify the binary, use
+the steps under Prebuilt binaries.
+
 ### Build from source
 
 Prerequisites:
@@ -79,8 +149,8 @@ Prerequisites:
 - A C compiler. The bundled SQLite and the `ring` TLS provider compile C code.
 
 ```bash
-git clone https://github.com/Pierre-Gronau-ndaal/shieldbom.git
-cd bomscan
+git clone https://gitlab.com/vPierre/ndaal_public_bomscan.git
+cd ndaal_public_bomscan
 cargo build --release --locked -p bomscan
 ./target/release/bomscan --version
 ```
@@ -91,24 +161,6 @@ this command from the same directory:
 ```bash
 cargo install --locked --path crates/bomscan-cli
 ```
-
-### From crates.io
-
-The upstream project publishes the CLI on crates.io as `shieldbom`. That package
-is built from the upstream repository, not from this fork, so its version and
-content can differ from this branch.
-
-```bash
-cargo install shieldbom --locked
-```
-
-### Prebuilt binaries and `cargo binstall`
-
-This fork publishes no GitHub releases, so there are no prebuilt archives to
-download and `cargo binstall` has nothing to fetch from it. The release workflow
-(`.github/workflows/release.yml`) builds archives when a `v*` tag is pushed, for
-the targets listed under Compatibility. It does not publish checksums or
-signatures, and the crate has no `[package.metadata.binstall]` section.
 
 ## Quickstart
 
@@ -412,14 +464,20 @@ For all settings and flags, see [REFERENCE.md](REFERENCE.md) and the
 
 ## Compatibility
 
-The release workflow builds these targets:
+The GitLab release has prebuilt binaries for these targets:
 
-| OS      | Architecture  | Target triple                |
-| ------- | ------------- | ---------------------------- |
-| Linux   | x86_64        | `x86_64-unknown-linux-gnu`   |
-| Linux   | arm64         | `aarch64-unknown-linux-musl` |
-| macOS   | Apple Silicon | `aarch64-apple-darwin`       |
-| Windows | x86_64        | `x86_64-pc-windows-msvc`     |
+| OS      | Architecture | Target triple                |
+| ------- | ------------ | ---------------------------- |
+| Linux   | x86_64       | `x86_64-unknown-linux-musl`  |
+| Linux   | arm64        | `aarch64-unknown-linux-musl` |
+| macOS   | x86_64       | `x86_64-apple-darwin`        |
+| macOS   | arm64        | `aarch64-apple-darwin`       |
+| Windows | x86_64       | `x86_64-pc-windows-gnu`      |
+| Windows | arm64        | `aarch64-pc-windows-gnullvm` |
+
+The workflow `release.yml` on the GitHub mirror builds archives for
+`x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-musl`, `aarch64-apple-darwin`
+and `x86_64-pc-windows-msvc`.
 
 CI runs the test suite on `ubuntu-latest` only. Other targets build from source
 wherever Rust and a C compiler are available, but they are not tested.

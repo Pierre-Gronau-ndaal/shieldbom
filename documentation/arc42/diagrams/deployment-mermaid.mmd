@@ -1,6 +1,6 @@
 flowchart LR
   subgraph ws["Workstation or CI runner"]
-    bin["bomscan binary<br/>release targets: x86_64-linux-gnu,<br/>aarch64-linux-musl, aarch64-darwin,<br/>x86_64-windows-msvc"]
+    bin["bomscan binary<br/>GitLab release targets: Linux musl,<br/>macOS and Windows, x86_64 and ARM64"]
     home[("~/.bomscan/vuln.db<br/>offline database")]
     bin --- home
   end

@@ -75,6 +75,80 @@ gebaut. Embedded-Software hat andere Lücken:
 
 ## Installation
 
+Das primäre Repository ist
+[vPierre/ndaal_public_bomscan auf GitLab](https://gitlab.com/vPierre/ndaal_public_bomscan).
+[Pierre-Gronau-ndaal/shieldbom auf GitHub](https://github.com/Pierre-Gronau-ndaal/shieldbom)
+ist ein Spiegel. Die GitLab-Releases sind die maßgeblichen Releases.
+
+### Von crates.io
+
+Dieser Fork veröffentlicht die CLI auf crates.io als `bomscan` und die
+Bibliothek als `bomscan-core`. `cargo install` baut das Binärprogramm aus dem
+Quellcode; dafür sind eine Rust-Toolchain und ein C-Compiler nötig:
+
+```bash
+cargo install bomscan --locked
+```
+
+Das Upstream-Projekt veröffentlicht seine CLI auf crates.io als `shieldbom`.
+Dieses Paket wird aus dem Upstream-Repository gebaut, nicht aus diesem Fork;
+Version und Inhalt können daher von diesem Branch abweichen.
+
+```bash
+cargo install shieldbom --locked
+```
+
+`bomscan-server` ist nicht auf crates.io veröffentlicht. Den Server aus dem
+Quellcode bauen.
+
+### Vorgefertigte Binärprogramme
+
+Jedes
+[GitLab-Release](https://gitlab.com/vPierre/ndaal_public_bomscan/-/releases)
+enthält ein rohes Binärprogramm `bomscan-<version>-<target>` für jedes unter
+„Kompatibilität“ genannte Ziel, unter Windows mit der Endung `.exe`. Zu jedem
+Binärprogramm gehören fünf Prüfsummendateien: `.sha-256`, `.sha-512`,
+`.sha3-512`, `.blake3-512` und `.shake256-512`. Die Datei
+`bomscan-<version>-SHA256SUMS.txt` listet die SHA-256-Prüfsummen aller
+Binärprogramme des Release.
+
+Das Binärprogramm für das eigene Ziel und die Prüfsummenliste herunterladen, das
+Binärprogramm prüfen und starten:
+
+```bash
+version=0.3.6
+target=x86_64-unknown-linux-musl
+base="https://gitlab.com/vPierre/ndaal_public_bomscan/-/releases/v${version}/downloads"
+curl -fLO "${base}/bomscan-${version}-${target}"
+curl -fLO "${base}/bomscan-${version}-SHA256SUMS.txt"
+grep " bomscan-${version}-${target}\$" "bomscan-${version}-SHA256SUMS.txt" | sha256sum -c -
+chmod +x "bomscan-${version}-${target}"
+"./bomscan-${version}-${target}" --version
+```
+
+Unter macOS `shasum -a 256 -c -` statt `sha256sum -c -` verwenden. Nur
+fortfahren, wenn die Prüfung `OK` ausgibt. Die Release-Werkzeuge und die
+kumulative Prüfsummendatei `release/SHA256SUMS` beschreibt
+[release/README.md](release/README.md).
+
+Der GitHub-Spiegel enthält weiterhin den Workflow
+`.github/workflows/release.yml`. Er baut tar- und zip-Archive für vier Ziele,
+sobald ein Tag `v*` gepusht wird, und veröffentlicht sie ohne Prüfsummen oder
+Signaturen. Stattdessen das GitLab-Release verwenden.
+
+### `cargo binstall`
+
+[cargo-binstall](https://github.com/cargo-bins/cargo-binstall) lädt das
+vorgefertigte Binärprogramm für das Ziel des Hosts aus dem GitLab-Release. Passt
+kein Binärprogramm zum Ziel des Hosts, baut es aus dem Quellcode:
+
+```bash
+cargo binstall bomscan
+```
+
+`cargo binstall` prüft die Prüfsummendateien nicht. Zum Prüfen des
+Binärprogramms die Schritte unter „Vorgefertigte Binärprogramme“ verwenden.
+
 ### Aus dem Quellcode bauen
 
 Voraussetzungen:
@@ -86,8 +160,8 @@ Voraussetzungen:
   kompilieren C-Code.
 
 ```bash
-git clone https://github.com/Pierre-Gronau-ndaal/shieldbom.git
-cd bomscan
+git clone https://gitlab.com/vPierre/ndaal_public_bomscan.git
+cd ndaal_public_bomscan
 cargo build --release --locked -p bomscan
 ./target/release/bomscan --version
 ```
@@ -98,25 +172,6 @@ Das Binärprogramm liegt unter `target/release/bomscan`. Zum Kopieren nach
 ```bash
 cargo install --locked --path crates/bomscan-cli
 ```
-
-### Von crates.io
-
-Das Upstream-Projekt veröffentlicht die CLI auf crates.io als `shieldbom`.
-Dieses Paket wird aus dem Upstream-Repository gebaut, nicht aus diesem Fork;
-Version und Inhalt können daher von diesem Branch abweichen.
-
-```bash
-cargo install shieldbom --locked
-```
-
-### Vorgefertigte Binärprogramme und `cargo binstall`
-
-Dieser Fork veröffentlicht keine GitHub-Releases. Es gibt daher keine
-vorgefertigten Archive zum Herunterladen, und `cargo binstall` findet hier
-nichts. Der Release-Workflow (`.github/workflows/release.yml`) baut Archive,
-sobald ein Tag `v*` gepusht wird, für die unter „Kompatibilität“ genannten
-Ziele. Er veröffentlicht keine Prüfsummen oder Signaturen, und das Crate hat
-keinen Abschnitt `[package.metadata.binstall]`.
 
 ## Schnellstart
 
@@ -431,14 +486,20 @@ Alle Einstellungen und Optionen stehen in [REFERENCE.md](REFERENCE.md) und im
 
 ## Kompatibilität
 
-Der Release-Workflow baut diese Ziele:
+Das GitLab-Release enthält vorgefertigte Binärprogramme für diese Ziele:
 
-| Betriebssystem | Architektur   | Target Triple                |
-| -------------- | ------------- | ---------------------------- |
-| Linux          | x86_64        | `x86_64-unknown-linux-gnu`   |
-| Linux          | arm64         | `aarch64-unknown-linux-musl` |
-| macOS          | Apple Silicon | `aarch64-apple-darwin`       |
-| Windows        | x86_64        | `x86_64-pc-windows-msvc`     |
+| Betriebssystem | Architektur | Target Triple                |
+| -------------- | ----------- | ---------------------------- |
+| Linux          | x86_64      | `x86_64-unknown-linux-musl`  |
+| Linux          | arm64       | `aarch64-unknown-linux-musl` |
+| macOS          | x86_64      | `x86_64-apple-darwin`        |
+| macOS          | arm64       | `aarch64-apple-darwin`       |
+| Windows        | x86_64      | `x86_64-pc-windows-gnu`      |
+| Windows        | arm64       | `aarch64-pc-windows-gnullvm` |
+
+Der Workflow `release.yml` auf dem GitHub-Spiegel baut Archive für
+`x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-musl`, `aarch64-apple-darwin`
+und `x86_64-pc-windows-msvc`.
 
 CI führt die Testsuite nur auf `ubuntu-latest` aus. Andere Ziele lassen sich
 überall aus dem Quellcode bauen, wo Rust und ein C-Compiler verfügbar sind, sind

@@ -5,10 +5,14 @@
 If you discover a security vulnerability in bomscan, please report it
 responsibly.
 
-**Do NOT open a public GitHub issue for security vulnerabilities.**
+**Do NOT open a public issue for security vulnerabilities.**
 
 Instead, please open a
+[confidential issue on GitLab](https://gitlab.com/vPierre/ndaal_public_bomscan/-/issues)
+in the primary repository. Select "This issue is confidential" before you
+submit it. As an alternative, open a
 [GitHub Security Advisory](https://github.com/Pierre-Gronau-ndaal/shieldbom/security/advisories/new)
+on the GitHub mirror.
 
 Include:
 

@@ -5,7 +5,7 @@ The elevator pitch of the bomscan architecture, on one page. Template:
 full detail is in the arc42 sections under [`../en/`](../en/). Keep this file in
 sync with the `.drawio`, `.svg` and `.png` siblings.
 
-> System: bomscan · Version: 0.3.5 · Date: 2026-12-16
+> System: bomscan · Version: 0.3.6 · Date: 2026-12-16
 
 ## Requirements
 

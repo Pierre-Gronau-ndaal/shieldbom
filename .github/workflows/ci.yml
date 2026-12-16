@@ -84,9 +84,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install bats
         run: sudo apt-get update && sudo apt-get install -y bats
-      - run: bash -n scripts/verify_elf_hardening.sh test/bruno/run.sh test/playwright/run.sh
-      - run: shellcheck -o all scripts/verify_elf_hardening.sh test/bruno/run.sh test/playwright/run.sh
-      - run: bats scripts/verify_elf_hardening.bats test/bruno/run.bats test/playwright/run.bats
+      - run: for f in scripts/verify_elf_hardening.sh test/bruno/run.sh test/playwright/run.sh release/build_release_targets.sh release/verify_release_artifacts.sh release/create_release_on_crates.io.sh release/create_release_on_gitlab.sh release/release_pipeline.sh; do bash -n "$f"; done
+      - run: shellcheck -o all scripts/verify_elf_hardening.sh test/bruno/run.sh test/playwright/run.sh release/build_release_targets.sh release/verify_release_artifacts.sh release/create_release_on_crates.io.sh release/create_release_on_gitlab.sh release/release_pipeline.sh
+      - run: bats scripts/verify_elf_hardening.bats test/bruno/run.bats test/playwright/run.bats release/build_release_targets.bats release/verify_release_artifacts.bats release/create_release_on_crates.io.bats release/create_release_on_gitlab.bats release/release_pipeline.bats
 
   # Wire contract of bomscan-server (skills/bruno): start the real binary,
   # run every folder of test/bruno through the pinned Bruno CLI, stop it.

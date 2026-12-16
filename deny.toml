@@ -1,0 +1,12 @@
+# cargo-deny configuration (run by release/create_release_on_crates.io.sh
+# before a crates.io publish: `cargo deny check advisories`).
+
+[advisories]
+ignore = [
+    # chrono is unmaintained (RUSTSEC-2026-0543). There is no fixed version and
+    # no known vulnerability; the advisory is about maintenance only.
+    # bomscan-core and bomscan-server use chrono directly. Replace it with jiff
+    # or time in a later release, then remove this entry.
+    # Accepted 2026-12-16 for the 0.3.6 release; review at the next release.
+    { id = "RUSTSEC-2026-0543", reason = "unmaintained, no fix available; replacement planned after 0.3.6" },
+]

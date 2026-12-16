@@ -22,8 +22,8 @@ current stable toolchain.
 1. Clone the repository and go into it:
 
    ```bash
-   git clone https://github.com/Pierre-Gronau-ndaal/shieldbom.git
-   cd bomscan
+   git clone https://gitlab.com/vPierre/ndaal_public_bomscan.git
+   cd ndaal_public_bomscan
    ```
 
 2. Activate the versioned Git hooks:
@@ -67,7 +67,8 @@ cargo test -p bomscan --test known_answer_live -- --ignored --test-threads=1
 2. Keep one topic in one pull request.
 3. Write the test first. A bug fix comes with a regression test.
 4. Run the checks in "Rules every change meets" before you push.
-5. Open a pull request against `master`. Say what changes and why.
+5. Open a merge request on GitLab, or a pull request on the GitHub mirror,
+   against `master`. Say what changes and why.
 
 ## Rules every change meets
 
@@ -132,7 +133,9 @@ if you agree. Your email address is listed only if you ask for it.
 
 ## Reporting bugs
 
-Open a GitHub issue with:
+Open an issue in the
+[GitLab issue tracker](https://gitlab.com/vPierre/ndaal_public_bomscan/-/issues)
+with:
 
 - the bomscan version (`bomscan --version`),
 - the operating system and architecture,

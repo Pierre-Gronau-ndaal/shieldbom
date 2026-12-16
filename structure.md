@@ -18,24 +18,26 @@ It is checked by hand, see [Verification](#verification).
 │   └── workflows/
 │       ├── ci.yml           # Format, Clippy, tests, ELF, shell, Bruno, Playwright
 │       ├── deep-testing.yml # Fuzzing, Kani, Miri, proptest, cargo-mutants
-│       └── release.yml      # Release builds and GitHub release
+│       └── release.yml      # Release archives on the GitHub mirror
 ├── assets/                  # Images used by README.md (demo.gif)
 ├── crates/                  # Rust workspace members
-│   ├── bomscan-cli/       # Package and binary `bomscan` (CLI)
+│   ├── bomscan-cli/         # Package and binary `bomscan` (CLI)
 │   │   ├── src/             # cli.rs (arguments), init.rs, main.rs
 │   │   └── tests/           # Known-answer tests against live APIs
-│   ├── bomscan-core/      # Library: parsers, matching, licences, reports
+│   ├── bomscan-core/        # Library: parsers, matching, licences, reports
 │   │   ├── src/             # db, license, parser, report, vuln modules
 │   │   ├── tests/           # proptest suites
 │   │   ├── benches/         # criterion benchmarks
 │   │   ├── fuzz/            # cargo-fuzz targets and corpus
 │   │   ├── afl/             # AFL++ targets
 │   │   └── hfuzz/           # honggfuzz targets
-│   └── bomscan-server/    # HTTP API server (axum, SQLite)
+│   └── bomscan-server/      # HTTP API server (axum, SQLite)
 │       └── src/             # main.rs, db.rs, errors.rs, routes/
 ├── csaf/                    # CSAF security advisories
 │   └── 2026/                # One directory per advisory, with checksums
 ├── examples/                # Example SPDX and CycloneDX SBOMs
+├── release/                 # Release tooling (build, checksums, GitLab, crates.io)
+│   └── SHA256SUMS           # Cumulative checksums of all released binaries
 ├── scripts/                 # Bash scripts with sibling README and bats test
 ├── test/
 │   ├── bruno/               # Bruno API suite for bomscan-server
@@ -53,9 +55,11 @@ It is checked by hand, see [Verification](#verification).
 ├── Cargo.toml               # Workspace manifest and shared dependencies
 ├── LICENSE                  # Apache License 2.0
 ├── MAINTAINERS.md           # Who decides and reviews
+├── NOTICE                   # Attribution to ShieldBOM (upstream)
 ├── README.md
 ├── REFERENCE.md             # CLI and HTTP API reference
 ├── SECURITY.md              # How to report a vulnerability
+├── deny.toml                # cargo-deny advisory policy for releases
 ├── structure.md             # This file
 └── typos.toml               # typos spell-check configuration
 ```

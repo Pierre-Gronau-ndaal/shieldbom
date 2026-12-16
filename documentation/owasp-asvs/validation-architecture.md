@@ -6,7 +6,7 @@ and its clients only.
 > OWASP ASVS 5.0.0 V1.1 + V2.1. Last updated: 2026-12-16T05:00:00Z · Owner:
 > bomscan maintainers · Source state: commit `d22ef42`.
 
-This document records how bomscan 0.3.5 decodes, validates, limits and encodes
+This document records how bomscan 0.3.6 decodes, validates, limits and encodes
 untrusted data. It covers the `bomscan` CLI with `bomscan-core` and the
 `bomscan-server` HTTP API. Every rule below is taken from the code; gaps are
 marked as such and point to the threat model findings.

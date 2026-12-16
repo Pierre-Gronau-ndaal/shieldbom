@@ -7,7 +7,7 @@ and its clients only.
 > updated: 2026-12-16T05:00:00Z · Owner: bomscan maintainers · Source state:
 > commit `d22ef42`, `Cargo.lock` of that commit.
 
-This inventory lists every place where bomscan 0.3.5 uses cryptography or
+This inventory lists every place where bomscan 0.3.6 uses cryptography or
 cryptographic randomness. It is derived from the source code and `Cargo.lock`,
 not from documentation. bomscan itself implements no cryptographic algorithm; it
 uses the crates named below.
@@ -25,11 +25,15 @@ uses the crates named below.
 | NVD API key                  | Opaque secret issued by NIST                                                                                                                                                                     | Not defined by bomscan                                                                                                                                        | Higher NVD rate limit                                                                                  | `apiKey` request header to `services.nvd.nist.gov` only, marked sensitive  | Not in logs, reports or other hosts                                                                      | —                                                                                                   | Per NIST policy                                               | Environment variable `BOMSCAN_NVD_API_KEY` (`crates/bomscan-core/src/vuln/nvd.rs`)                                      | Operator       |
 | SBOM component hashes        | As declared in the SBOM (for example SHA-1, SHA-256, MD5)                                                                                                                                        | —                                                                                                                                                             | Parsed and carried as data                                                                             | Report content                                                             | Not used for any integrity decision; bomscan does not verify them                                        | —                                                                                                   | —                                                             | `crates/bomscan-core/src/parser/spdx.rs`                                                                                | SBOM author    |
 | CSAF advisory sidecars       | SHA-256, SHA-512, SHA3-512, BLAKE3-512, SHAKE256-512                                                                                                                                             | —                                                                                                                                                             | Integrity of the files in `csaf/`                                                                      | Verification by consumers of the advisories                                | Not produced or checked by bomscan code                                                                  | CSAF JSON documents                                                                                 | Regenerated with each advisory change                         | Tooling outside the workspace crates                                                                                    | Maintainers    |
+| Release binary sidecars      | SHA-256, SHA-512, SHA3-512, BLAKE3-512, SHAKE256-512                                                                                                                                             | —                                                                                                                                                             | Integrity of the raw binaries of a GitLab release                                                      | Verification by users (`sha256sum -c`, `shasum -a 256 -c`)                 | Not produced or checked by bomscan code                                                                  | `bomscan` release binaries, `bomscan-<version>-SHA256SUMS.txt`, `release/SHA256SUMS`                | Generated for each release                                    | `release/` tooling                                                                                                      | Maintainers    |
 | Dependency checksums         | SHA-256                                                                                                                                                                                          | —                                                                                                                                                             | Integrity of crates downloaded by Cargo                                                                | `cargo` builds with `Cargo.lock`                                           | —                                                                                                        | Third-party source code                                                                             | With each lock file update                                    | `Cargo.lock` `checksum` fields                                                                                          | Maintainers    |
 
 The server listener (`0.0.0.0:3000`) uses no cryptography: it serves plain HTTP.
-Release archives are published without checksums or signatures. Both are open
-findings in the threat model (FIND-07, FIND-13).
+The GitLab releases (from 0.3.6) publish five checksum sidecars and a SHA-256
+list for each binary, but no signatures. The archives of the workflow
+`release.yml` on the GitHub mirror have no checksums or signatures. The plain
+HTTP listener and these archives are open findings in the threat model (FIND-07,
+FIND-13).
 
 `mimalloc` is built with its `secure` feature (encrypted free lists, guard
 pages). This is heap hardening with internal random values, not a cryptographic
@@ -111,7 +115,7 @@ certificates of the services it calls.
 | Post-quantum readiness                | Not met: no hybrid ML-KEM key exchange                                                          | Section 5              |
 | TLS for every network service         | Not met: `bomscan-server` serves plain HTTP                                                     | FIND-07                |
 | Argon2id for passwords                | Not applicable: no passwords                                                                    | Section 3              |
-| Five-hash integrity sidecars          | Present for CSAF advisories; absent for release archives                                        | FIND-13                |
+| Five-hash integrity sidecars          | Present for CSAF advisories and GitLab release binaries; absent for the GitHub mirror archives  | FIND-13                |
 
 ## References
 

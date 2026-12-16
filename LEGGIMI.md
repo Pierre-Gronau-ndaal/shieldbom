@@ -74,6 +74,77 @@ ecosistemi di container. Il software embedded ha altre lacune:
 
 ## Installazione
 
+Il repository principale è
+[vPierre/ndaal_public_bomscan su GitLab](https://gitlab.com/vPierre/ndaal_public_bomscan).
+[Pierre-Gronau-ndaal/shieldbom su GitHub](https://github.com/Pierre-Gronau-ndaal/shieldbom)
+è un mirror. Le release su GitLab sono le release di riferimento.
+
+### Da crates.io
+
+Questo fork pubblica la CLI su crates.io come `bomscan` e la libreria come
+`bomscan-core`. `cargo install` compila il binario dai sorgenti: servono quindi
+una toolchain Rust e un compilatore C:
+
+```bash
+cargo install bomscan --locked
+```
+
+Il progetto originale pubblica la propria CLI su crates.io come `shieldbom`.
+Quel pacchetto è compilato dal repository originale, non da questo fork:
+versione e contenuto possono quindi differire da questo branch.
+
+```bash
+cargo install shieldbom --locked
+```
+
+`bomscan-server` non è pubblicato su crates.io. Compilarlo dai sorgenti.
+
+### Binari precompilati
+
+Ogni
+[release su GitLab](https://gitlab.com/vPierre/ndaal_public_bomscan/-/releases)
+contiene un binario `bomscan-<version>-<target>` per ciascun target elencato in
+«Compatibilità», con il suffisso `.exe` su Windows. Ogni binario ha cinque file
+di checksum: `.sha-256`, `.sha-512`, `.sha3-512`, `.blake3-512` e
+`.shake256-512`. Il file `bomscan-<version>-SHA256SUMS.txt` elenca i checksum
+SHA-256 di tutti i binari della release.
+
+Scaricare il binario per il proprio target e l'elenco dei checksum, verificare
+il binario ed eseguirlo:
+
+```bash
+version=0.3.6
+target=x86_64-unknown-linux-musl
+base="https://gitlab.com/vPierre/ndaal_public_bomscan/-/releases/v${version}/downloads"
+curl -fLO "${base}/bomscan-${version}-${target}"
+curl -fLO "${base}/bomscan-${version}-SHA256SUMS.txt"
+grep " bomscan-${version}-${target}\$" "bomscan-${version}-SHA256SUMS.txt" | sha256sum -c -
+chmod +x "bomscan-${version}-${target}"
+"./bomscan-${version}-${target}" --version
+```
+
+Su macOS usare `shasum -a 256 -c -` al posto di `sha256sum -c -`. Proseguire
+solo se la verifica stampa `OK`. Gli strumenti di rilascio e il file cumulativo
+dei checksum `release/SHA256SUMS` sono descritti in
+[release/README.md](release/README.md).
+
+Il mirror su GitHub contiene ancora il workflow `.github/workflows/release.yml`.
+Produce archivi tar e zip per quattro target quando viene inviato un tag `v*` e
+li pubblica senza checksum né firme. Usare invece la release su GitLab.
+
+### `cargo binstall`
+
+[cargo-binstall](https://github.com/cargo-bins/cargo-binstall) scarica dalla
+release su GitLab il binario precompilato per il target dell'host. Se nessun
+binario corrisponde al target dell'host, compila dai sorgenti:
+
+```bash
+cargo binstall bomscan
+```
+
+`cargo binstall` non controlla i file di checksum. Per verificare il binario,
+seguire i passi in «Binari precompilati».
+
 ### Compilazione dai sorgenti
 
 Prerequisiti:
@@ -85,8 +156,8 @@ Prerequisiti:
   C.
 
 ```bash
-git clone https://github.com/Pierre-Gronau-ndaal/shieldbom.git
-cd bomscan
+git clone https://gitlab.com/vPierre/ndaal_public_bomscan.git
+cd ndaal_public_bomscan
 cargo build --release --locked -p bomscan
 ./target/release/bomscan --version
 ```
@@ -97,25 +168,6 @@ Il binario si trova in `target/release/bomscan`. Per copiarlo in
 ```bash
 cargo install --locked --path crates/bomscan-cli
 ```
-
-### Da crates.io
-
-Il progetto originale pubblica la CLI su crates.io come `shieldbom`. Quel
-pacchetto è compilato dal repository originale, non da questo fork: versione e
-contenuto possono quindi differire da questo branch.
-
-```bash
-cargo install shieldbom --locked
-```
-
-### Binari precompilati e `cargo binstall`
-
-Questo fork non pubblica release su GitHub: non ci sono quindi archivi
-precompilati da scaricare e `cargo binstall` non trova nulla da scaricare. Il
-workflow di rilascio (`.github/workflows/release.yml`) produce archivi quando
-viene inviato un tag `v*`, per i target elencati in «Compatibilità». Non
-pubblica checksum né firme, e il crate non ha la sezione
-`[package.metadata.binstall]`.
 
 ## Avvio rapido
 
@@ -430,14 +482,20 @@ Tutte le impostazioni e le opzioni sono in [REFERENCE.md](REFERENCE.md) e nella
 
 ## Compatibilità
 
-Il workflow di rilascio produce questi target:
+La release su GitLab contiene binari precompilati per questi target:
 
-| Sistema | Architettura  | Target triple                |
-| ------- | ------------- | ---------------------------- |
-| Linux   | x86_64        | `x86_64-unknown-linux-gnu`   |
-| Linux   | arm64         | `aarch64-unknown-linux-musl` |
-| macOS   | Apple Silicon | `aarch64-apple-darwin`       |
-| Windows | x86_64        | `x86_64-pc-windows-msvc`     |
+| Sistema | Architettura | Target triple                |
+| ------- | ------------ | ---------------------------- |
+| Linux   | x86_64       | `x86_64-unknown-linux-musl`  |
+| Linux   | arm64        | `aarch64-unknown-linux-musl` |
+| macOS   | x86_64       | `x86_64-apple-darwin`        |
+| macOS   | arm64        | `aarch64-apple-darwin`       |
+| Windows | x86_64       | `x86_64-pc-windows-gnu`      |
+| Windows | arm64        | `aarch64-pc-windows-gnullvm` |
+
+Il workflow `release.yml` del mirror su GitHub produce archivi per
+`x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-musl`, `aarch64-apple-darwin`
+e `x86_64-pc-windows-msvc`.
 
 La CI esegue i test solo su `ubuntu-latest`. Gli altri target si compilano dai
 sorgenti ovunque siano disponibili Rust e un compilatore C, ma non sono testati.

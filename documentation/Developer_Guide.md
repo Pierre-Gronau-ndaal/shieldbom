@@ -7,7 +7,7 @@ layer in this repository, with the exact commands to run each one.
 ## Architecture overview
 
 bomscan is a Rust workspace with three member crates. The root `Cargo.toml` sets
-the shared version (0.3.5), the edition (2021), the license and all dependency
+the shared version (0.3.6), the edition (2021), the license and all dependency
 versions in `[workspace.dependencies]`. Member crates inherit them with
 `workspace = true`.
 

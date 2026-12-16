@@ -1,7 +1,7 @@
 @startuml
 title bomscan deployment view
 node "Workstation or CI runner" as ws {
-  artifact "bomscan binary\nx86_64-linux-gnu, aarch64-linux-musl,\naarch64-darwin, x86_64-windows-msvc" as bin
+  artifact "bomscan binary\nGitLab release targets: Linux musl,\nmacOS and Windows, x86_64 and ARM64" as bin
   database "~~/.bomscan/vuln.db\noffline database" as home
   bin -- home
 }

@@ -4,9 +4,11 @@ Report security issues as described in [SECURITY.md](SECURITY.md), not to a
 maintainer directly and not in a public issue.
 
 This repository is the fork
+[vPierre/ndaal_public_bomscan](https://gitlab.com/vPierre/ndaal_public_bomscan)
+of [kazu11max17/shieldbom](https://github.com/kazu11max17/shieldbom). The GitHub
+repository
 [Pierre-Gronau-ndaal/shieldbom](https://github.com/Pierre-Gronau-ndaal/shieldbom)
-of [kazu11max17/shieldbom](https://github.com/kazu11max17/shieldbom). This file
-lists who decides on the fork.
+is a mirror. This file lists who decides on the fork.
 
 ## People
 

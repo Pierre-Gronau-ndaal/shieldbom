@@ -10,7 +10,7 @@ vérification et une première analyse du SBOM d'exemple fourni avec le dépôt.
   L'espace de travail ne déclare pas de version minimale de Rust.
 - Un compilateur C. SQLite (intégré) et le fournisseur TLS `ring` compilent du
   code C.
-- Un accès réseau à GitHub et à crates.io pour la compilation.
+- Un accès réseau à GitLab et à crates.io pour la compilation.
 - Un accès réseau à `api.osv.dev`, `services.nvd.nist.gov` et `www.cisa.gov`
   pour une analyse en ligne.
 
@@ -21,8 +21,8 @@ Ces étapes ne demandent pas de droits d'administrateur.
 1. Cloner le dépôt et aller dans le répertoire :
 
    ```bash
-   git clone https://github.com/Pierre-Gronau-ndaal/shieldbom.git
-   cd bomscan
+   git clone https://gitlab.com/vPierre/ndaal_public_bomscan.git
+   cd ndaal_public_bomscan
    ```
 
 2. Compiler le binaire `bomscan` :
@@ -33,6 +33,30 @@ Ces étapes ne demandent pas de droits d'administrateur.
 
    La compilation écrit le binaire dans `target/release/bomscan`.
 
+### Autres méthodes d'installation
+
+Les premiers pas utilisent le SBOM d'exemple du dépôt cloné : cloner aussi le
+dépôt avec l'une de ces méthodes. Exécuter ensuite `bomscan` au lieu de
+`./target/release/bomscan`.
+
+- Installer depuis crates.io. Cargo compile le binaire depuis les sources :
+
+  ```bash
+  cargo install bomscan --locked
+  ```
+
+- Installer le binaire précompilé de la
+  [release GitLab](https://gitlab.com/vPierre/ndaal_public_bomscan/-/releases)
+  avec [cargo-binstall](https://github.com/cargo-bins/cargo-binstall) :
+
+  ```bash
+  cargo binstall bomscan
+  ```
+
+- Télécharger le binaire précompilé depuis la release GitLab et le vérifier avec
+  `bomscan-0.3.6-SHA256SUMS.txt` et `sha256sum -c` (Linux) ou `shasum -a 256 -c`
+  (macOS). La section Installation du README donne les commandes.
+
 ## Vérifier l'installation
 
 Afficher la version :
@@ -41,7 +65,7 @@ Afficher la version :
 ./target/release/bomscan --version
 ```
 
-La commande affiche le nom et la version, par exemple `bomscan 0.3.5`.
+La commande affiche le nom et la version, par exemple `bomscan 0.3.6`.
 
 ## Premiers pas
 
@@ -96,7 +120,9 @@ Remplacer `<your-nvd-api-key>` par la clé envoyée par NVD.
 
 ## Désinstallation
 
-Pour retirer le logiciel, supprimer le répertoire cloné `bomscan`.
+Pour retirer le logiciel, supprimer le répertoire cloné `ndaal_public_bomscan`.
+Si l'installation a utilisé `cargo install` ou `cargo binstall`, exécuter aussi
+`cargo uninstall bomscan`.
 
 `bomscan db update` écrit la base locale de vulnérabilités dans
 `~/.bomscan/vuln.db`. Supprimer le clone ne supprime pas ce fichier.

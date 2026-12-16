@@ -6,7 +6,7 @@
 Questa guida mostra come analizzare una SBOM con il comando `bomscan` e come
 leggere i risultati. Mostra inoltre come fermare una pipeline CI con il codice
 di uscita e come inviare le analisi a un `bomscan-server`. La guida si applica a
-bomscan 0.3.5.
+bomscan 0.3.6.
 
 Ogni opzione, valore predefinito e campo dell'API è descritto nel
 [riferimento](../REFERENCE.md). Per installare e gestire il server, consultare
@@ -75,7 +75,7 @@ L'analisi offline non usa il catalogo CISA KEV.
    L'output è simile a:
 
    ```text
-   bomscan 0.3.5
+   bomscan 0.3.6
    ```
 
 ## Convalidare un file SBOM
@@ -412,7 +412,7 @@ directory corrente.
 Se un file esiste, `init` si ferma con un errore. Per sostituire il file,
 aggiungere `--force`.
 
-> **AVVISO:** In bomscan 0.3.5 il comando `scan` non legge `bomscan.toml`.
+> **AVVISO:** In bomscan 0.3.6 il comando `scan` non legge `bomscan.toml`.
 > Indicare le opzioni sulla riga di comando.
 
 ## Usare l'API del server

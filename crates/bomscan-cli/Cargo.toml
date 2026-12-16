@@ -9,6 +9,16 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+# cargo-binstall: fetch the prebuilt binary from the GitLab release instead of
+# compiling from source. The name matches the raw-binary release assets that
+# release/build_release_targets.sh produces: `bomscan-<version>-<triple>`, with
+# a `.exe` suffix on Windows. When no asset matches the host target,
+# cargo-binstall falls back to a source build.
+[package.metadata.binstall]
+pkg-url = "{repo}/-/releases/v{version}/downloads/{name}-{version}-{target}{binary-ext}"
+pkg-fmt = "bin"
+bin-dir = "{name}{binary-ext}"
+
 [[bin]]
 name = "bomscan"
 path = "src/main.rs"

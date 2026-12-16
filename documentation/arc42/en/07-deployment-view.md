@@ -15,8 +15,28 @@ The PlantUML rendering of the same view is
 
 ## Build and release
 
-The workflow `.github/workflows/release.yml` builds the CLI for four targets and
-attaches the archives to a GitHub release:
+The canonical releases are the GitLab releases of
+`gitlab.com/vPierre/ndaal_public_bomscan`. The tooling in `release/` builds the
+CLI for six targets and publishes these artifacts:
+
+| Channel        | Artifact                                                                              |
+| -------------- | ------------------------------------------------------------------------------------- |
+| crates.io      | The crates `bomscan-core` and `bomscan`. `cargo install bomscan` builds from source.  |
+| GitLab release | Raw binaries `bomscan-<version>-<target>`, `.exe` on Windows.                         |
+| GitLab release | Five checksum sidecars for each binary: SHA-256, SHA-512, SHA3-512, BLAKE3, SHAKE256. |
+| GitLab release | `bomscan-<version>-SHA256SUMS.txt`, the SHA-256 list of all binaries of the release.  |
+| Repository     | `release/SHA256SUMS`, the cumulative SHA-256 list of all releases.                    |
+
+The targets are `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`,
+`x86_64-apple-darwin`, `aarch64-apple-darwin`, `x86_64-pc-windows-gnu` and
+`aarch64-pc-windows-gnullvm`. `[package.metadata.binstall]` in
+`crates/bomscan-cli/Cargo.toml` lets `cargo binstall bomscan` download the
+binary for the host target from the GitLab release. The release tooling is
+described in [release/README.md](../../../release/README.md).
+
+The GitHub repository is a mirror. Its workflow `.github/workflows/release.yml`
+builds the CLI for four targets when a `v*` tag is pushed and attaches archives
+without checksums to a GitHub release:
 
 | Target                       | Runner           | Build tool | Archive  |
 | ---------------------------- | ---------------- | ---------- | -------- |
@@ -25,13 +45,14 @@ attaches the archives to a GitHub release:
 | `aarch64-apple-darwin`       | `macos-latest`   | `cargo`    | `tar.gz` |
 | `x86_64-pc-windows-msvc`     | `windows-latest` | `cargo`    | `zip`    |
 
-For every Linux target, the release job runs `scripts/verify_elf_hardening.sh`
-on the built `bomscan` binary. The job fails if PIE, Full RELRO or the
-non-executable stack is missing. The CI workflow runs the same check on each
-push to `master` and on each pull request: for the CLI and the server on
-`x86_64-unknown-linux-gnu`, and for the CLI on `aarch64-unknown-linux-musl`.
+For every Linux target, the GitHub release job runs
+`scripts/verify_elf_hardening.sh` on the built `bomscan` binary. The job fails
+if PIE, Full RELRO or the non-executable stack is missing. The CI workflow runs
+the same check on each push to `master` and on each pull request: for the CLI
+and the server on `x86_64-unknown-linux-gnu`, and for the CLI on
+`aarch64-unknown-linux-musl`.
 
-The release archives contain only the CLI. The server is built from source
+The releases contain only the CLI. The server is built from source
 (`cargo build --release -p bomscan-server`).
 
 ## Server operation
@@ -75,6 +96,8 @@ Libraries and tools:
 - [PlantUML](https://plantuml.com/)
 - [The Cargo book: `cargo build` and `cargo install`](https://doc.rust-lang.org/cargo/)
 - [cross: zero-setup cross compilation](https://github.com/cross-rs/cross)
+- [cargo-binstall](https://github.com/cargo-bins/cargo-binstall)
+- [GitLab: releases](https://docs.gitlab.com/user/project/releases/)
 - [GitHub Actions documentation](https://docs.github.com/en/actions)
 - [rustc code generation options: `relro-level` and `relocation-model`](https://doc.rust-lang.org/rustc/codegen-options/index.html)
 - [GNU binutils: `readelf`](https://sourceware.org/binutils/docs/binutils/readelf.html)
@@ -87,6 +110,7 @@ Related documents in this repository:
 - [Troubleshooting guide](../../Troubleshooting_Guide.md)
 - [Deployment diagram (Mermaid source)](../diagrams/deployment-mermaid.mmd)
 - [Deployment diagram (PlantUML source)](../diagrams/deployment-plantuml.puml)
+- [Release tooling README](../../../release/README.md)
 - [Release workflow `release.yml`](../../../.github/workflows/release.yml)
 - [CI workflow `ci.yml`](../../../.github/workflows/ci.yml)
 - [`scripts/verify_elf_hardening.sh`](../../../scripts/verify_elf_hardening.sh)

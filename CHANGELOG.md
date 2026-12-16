@@ -8,8 +8,24 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [0.3.6] - 2026-12-16
+
+First release under the name bomscan. The crates `bomscan-core` and `bomscan`
+are published on crates.io, and the GitLab release
+[v0.3.6](https://gitlab.com/vPierre/ndaal_public_bomscan/-/releases/v0.3.6)
+carries prebuilt binaries for six targets with checksum files.
+
 ### Added
 
+- Release tooling in `release/`, modelled on sbom-auditor: a six-target build
+  (Linux musl, macOS and Windows, x86_64 and ARM64), five checksum files per
+  binary plus `SHA256SUMS`, an artifact check, and the GitLab and crates.io
+  publish steps.
+- `cargo binstall bomscan` support through `[package.metadata.binstall]`; it
+  downloads the binary from the GitLab release.
+- `deny.toml`: the release gate runs `cargo deny check advisories`. It ignores
+  only RUSTSEC-2026-0543 (`chrono` is unmaintained, no fixed version, no known
+  vulnerability) until `chrono` is replaced in a later release.
 - Project documentation set: `REFERENCE.md` (every `bomscan` subcommand, flag,
   default, environment variable, exit code and output format, and every
   `bomscan-server` route with its authentication, query parameters, status codes
