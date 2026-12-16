@@ -1,0 +1,32 @@
+sequenceDiagram
+  actor U as User / CI
+  participant C as shieldbom CLI
+  participant P as parser
+  participant V as vuln
+  participant O as OSV.dev
+  participant N as NVD API 2.0
+  participant K as CISA KEV
+  participant L as license
+  participant R as report
+  U->>C: shieldbom scan FILE
+  C->>P: parse_sbom(FILE)
+  P-->>C: ParsedSbom (max 50 MB, 100000 components)
+  C->>V: match_vulnerabilities(components, --nvd)
+  V->>V: route by PURL type and namespace
+  loop each OSV-covered component
+    V->>O: POST /v1/query
+    O-->>V: vulns or error (error becomes ScanGap)
+  end
+  loop each NVD component (rate-limited)
+    V->>N: GET /rest/json/cves/2.0
+    N-->>V: CVEs or error (error becomes ScanGap)
+  end
+  V->>V: deduplicate by component and CVE
+  V->>K: GET known_exploited_vulnerabilities.json
+  K-->>V: KEV catalogue
+  V-->>C: MatchOutcome (vulns, gaps, unverified)
+  C->>L: check(components)
+  L-->>C: license issues
+  C->>R: render_with_product(format)
+  R-->>U: report on stdout, notes on stderr
+  C-->>U: exit 0, 1 or 2

@@ -10,3 +10,33 @@ projet = "projet"
 mosquitto = "mosquitto"
 # Accepted variant spelling, used throughout version.rs.
 unparseable = "unparseable"
+# Linux tools and terms in the copied Linux and SSH field guides: chage
+# (password ageing), wrk (HTTP benchmark), rto (TCP retransmission timeout,
+# an ss(8) field) and ETCP (the TCP column of the Linux SNMP counters).
+chage = "chage"
+wrk = "wrk"
+rto = "rto"
+ETCP = "ETCP"
+
+[files]
+# Translated documents (German, French, Spanish, Italian). typos checks
+# English spelling, so ordinary words in these languages ("ist",
+# "licences", "analyse") would all be reported.
+extend-exclude = [
+  "LIESMICH.md",
+  "LISEZMOI.md",
+  "LEEME.md",
+  "LEGGIMI.md",
+  "SCHNELLSTART.md",
+  "DEMARRAGE-RAPIDE.md",
+  "INICIO-RAPIDO.md",
+  "AVVIO-RAPIDO.md",
+  "*.de.md",
+  "*.fr.md",
+  "*.es.md",
+  "*.it.md",
+  # Rendered diagrams and canvases: encoded path and font data, not prose.
+  "*.svg",
+  "*.drawio",
+  "*.tm7",
+]

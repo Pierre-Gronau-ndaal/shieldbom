@@ -1,0 +1,33 @@
+technical_names:
+  - ShieldBOM
+  - shieldbom
+  - shieldbom-server
+  - SBOM
+  - SPDX
+  - CycloneDX
+  - CPE
+  - CVE
+  - CVSS
+  - OSV
+  - OSV.dev
+  - NVD
+  - CISA
+  - KEV
+  - CSAF
+  - SARIF
+  - JSON
+  - XML
+  - SQLite
+  - axum
+  - cargo
+  - rustc
+  - mimalloc
+  - TLS
+  - HTTP
+  - HTTPS
+  - API
+  - systemd
+  - journalctl
+rules:
+  disable: []
+  severity: {}

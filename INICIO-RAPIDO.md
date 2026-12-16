@@ -1,0 +1,133 @@
+# Inicio rápido de ShieldBOM
+
+Esta guía compila ShieldBOM desde el código fuente y ejecuta una primera
+comprobación y un primer análisis del SBOM de ejemplo incluido en el
+repositorio.
+
+## Requisitos previos
+
+- Git.
+- Una cadena de herramientas de Rust con Cargo. La CI usa la cadena estable
+  actual. El espacio de trabajo no declara una versión mínima de Rust.
+- Un compilador de C. SQLite (incluido) y el proveedor TLS `ring` compilan
+  código C.
+- Acceso a la red a GitHub y crates.io para la compilación.
+- Acceso a la red a `api.osv.dev`, `services.nvd.nist.gov` y `www.cisa.gov` para
+  un análisis en línea.
+
+Estos pasos no requieren permisos de administrador.
+
+## Instalación
+
+1. Clonar el repositorio y entrar en el directorio:
+
+   ```bash
+   git clone https://github.com/Pierre-Gronau-ndaal/shieldbom.git
+   cd shieldbom
+   ```
+
+2. Compilar el binario `shieldbom`:
+
+   ```bash
+   cargo build --release --locked -p shieldbom
+   ```
+
+   La compilación deja el binario en `target/release/shieldbom`.
+
+## Comprobar la instalación
+
+Mostrar la versión:
+
+```bash
+./target/release/shieldbom --version
+```
+
+El comando muestra el nombre y la versión, por ejemplo `shieldbom 0.3.5`.
+
+## Primeros pasos
+
+1. Comprobar el SBOM de ejemplo. Este paso no usa la red:
+
+   ```bash
+   ./target/release/shieldbom validate examples/smart-gateway-firmware.spdx.json
+   ```
+
+   El comando muestra `Valid SPDX 2.3 (JSON) with 9 components`.
+
+2. Analizar el SBOM de ejemplo. Este paso usa la red:
+
+   ```bash
+   ./target/release/shieldbom scan examples/smart-gateway-firmware.spdx.json
+   ```
+
+   El comando muestra las vulnerabilidades y los problemas de licencias en una
+   tabla. El ejemplo contiene componentes con vulnerabilidades conocidas, así
+   que el comando termina con el código de salida 1. El código de salida 2
+   significa que falló una consulta y el análisis está incompleto.
+
+3. Escribir el resultado en formato JSON en un archivo:
+
+   ```bash
+   ./target/release/shieldbom scan examples/smart-gateway-firmware.spdx.json --format json > scan.json
+   ```
+
+## Configuración
+
+Sin clave de API de NVD, cada consulta a NVD tarda unos 6,5 segundos por
+componente. Para acelerarlas, definir la clave antes del análisis:
+
+```bash
+export SHIELDBOM_NVD_API_KEY="<your-nvd-api-key>"
+```
+
+Sustituir `<your-nvd-api-key>` por la clave enviada por NVD.
+
+## Próximos pasos
+
+- [README.md](README.md): funciones, formatos de salida y análisis sin conexión.
+- [Guía de usuario](documentation/User_Guide.md): análisis, informes y uso en
+  CI.
+- [Guía de administración](documentation/Administrator_Guide.md): instalación,
+  base de datos y servidor.
+- [Guía de solución de problemas](documentation/Troubleshooting_Guide.md):
+  fallos habituales.
+- [REFERENCE.md](REFERENCE.md): todos los comandos, opciones y códigos de
+  salida.
+
+## Desinstalación
+
+Para quitar el software, borrar el directorio clonado `shieldbom`.
+
+`shieldbom db update` escribe la base de datos local de vulnerabilidades en
+`~/.shieldbom/vuln.db`. Borrar el clon no elimina este archivo.
+
+> **AVISO:** El siguiente comando borra la base de datos local de
+> vulnerabilidades. Los análisis sin conexión no son posibles hasta volver a
+> ejecutar `shieldbom db update` o `shieldbom db import`.
+
+```bash
+rm -r ~/.shieldbom
+```
+
+## Referencias
+
+- [Install Rust](https://www.rust-lang.org/tools/install): la guía oficial de
+  instalación de Rust y Cargo.
+- [cargo build](https://doc.rust-lang.org/cargo/commands/cargo-build.html): la
+  referencia del comando de Cargo para el paso de compilación.
+- [Documentación de Git](https://git-scm.com/doc): la referencia de `git clone`.
+- [Especificación SPDX 2.3](https://spdx.github.io/spdx-spec/v2.3/): el formato
+  del SBOM de ejemplo.
+- [API de OSV.dev](https://google.github.io/osv.dev/api/): la API de
+  vulnerabilidades que consulta el análisis.
+- [NVD CVE API 2.0](https://nvd.nist.gov/developers/vulnerabilities): la API de
+  NVD que consulta el análisis.
+- [Solicitud de clave de API de NVD](https://nvd.nist.gov/developers/request-an-api-key):
+  dónde obtener una clave para `SHIELDBOM_NVD_API_KEY`.
+- [CISA Known Exploited Vulnerabilities catalog](https://www.cisa.gov/known-exploited-vulnerabilities-catalog):
+  el catálogo que descarga el análisis.
+- [README.md](README.md), [REFERENCE.md](REFERENCE.md),
+  [Guía de usuario](documentation/User_Guide.md),
+  [Guía de administración](documentation/Administrator_Guide.md) y
+  [Guía de solución de problemas](documentation/Troubleshooting_Guide.md): los
+  documentos de ShieldBOM relacionados.

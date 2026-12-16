@@ -1,0 +1,45 @@
+%%{init: {'theme': 'base', 'themeVariables': { 'background': '#ffffff', 'primaryColor': '#ffffff', 'lineColor': '#666666' }}}%%
+flowchart LR
+    classDef process fill:#6baed6,stroke:#2171b5,stroke-width:2px,color:#000000
+    classDef external fill:#fdae61,stroke:#d94701,stroke-width:2px,color:#000000
+    classDef datastore fill:#74c476,stroke:#238b45,stroke-width:2px,color:#000000
+
+    Operator["Operator"]:::external
+    EndUser["EndUser"]:::external
+    OSVAPI["OSVAPI"]:::external
+    NVDAPI["NVDAPI"]:::external
+    CISAKEV["CISAKEV"]:::external
+
+    subgraph OperatorHost["Operator host or CI runner"]
+        ShieldbomCLI(("ShieldbomCLI")):::process
+        SbomFile[("SbomFile")]:::datastore
+        VulnDB[("VulnDB")]:::datastore
+        ReportFiles[("ReportFiles")]:::datastore
+    end
+
+    subgraph ServerHost["Server host"]
+        ShieldbomServer(("ShieldbomServer")):::process
+        ShieldbomServerDB[("ShieldbomServerDB")]:::datastore
+    end
+
+    subgraph GitHubActions["GitHub Actions"]
+        ReleaseWorkflow(("ReleaseWorkflow")):::process
+    end
+
+    Operator <-->|"DF01: arguments, env vars, console output"| ShieldbomCLI
+    SbomFile -->|"DF02: SBOM text"| ShieldbomCLI
+    ShieldbomCLI <-->|"DF03: SQLite lookups, import, export"| VulnDB
+    ShieldbomCLI -->|"DF04: reports, badge, CI files"| ReportFiles
+    ShieldbomCLI <-->|"DF05: HTTPS PURL queries"| OSVAPI
+    ShieldbomCLI <-->|"DF06: HTTPS CVE queries"| NVDAPI
+    ShieldbomCLI <-->|"DF07: HTTPS KEV download"| CISAKEV
+    ShieldbomCLI <-->|"DF08: scan upload with Bearer key"| ShieldbomServer
+    EndUser <-->|"DF09: HTTP register, list, read"| ShieldbomServer
+    ShieldbomServer <-->|"DF10: SQLite"| ShieldbomServerDB
+    ReleaseWorkflow -->|"DF11: release archives"| Operator
+
+    style OperatorHost fill:none,stroke:#e31a1c,stroke-width:3px,stroke-dasharray: 5 5
+    style ServerHost fill:none,stroke:#e31a1c,stroke-width:3px,stroke-dasharray: 5 5
+    style GitHubActions fill:none,stroke:#e31a1c,stroke-width:3px,stroke-dasharray: 5 5
+
+    linkStyle default stroke:#666666,stroke-width:2px

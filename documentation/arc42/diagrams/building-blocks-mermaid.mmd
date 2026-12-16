@@ -1,0 +1,38 @@
+flowchart TB
+  subgraph clic["crate shieldbom (binary shieldbom)"]
+    clirs["cli.rs<br/>clap arguments"]
+    mainrs["main.rs<br/>command dispatch, --sync client"]
+    initrs["init.rs<br/>CI workflow + shieldbom.toml"]
+  end
+  subgraph core["crate shieldbom-core (library)"]
+    parser["parser<br/>SPDX, CycloneDX"]
+    vuln["vuln<br/>osv, nvd, kev, routing, dedup"]
+    db["db<br/>local SQLite vuln.db"]
+    license["license<br/>copyleft, unknown, missing"]
+    report["report<br/>table, JSON, SARIF, HTML, CRA, badge"]
+    models["models<br/>Component, VulnMatch, AnalysisReport"]
+    version["version<br/>version comparison"]
+    http["http<br/>rustls + ring, bundled roots"]
+  end
+  subgraph srv["crate shieldbom-server (binary)"]
+    routes["routes<br/>auth, scans, health"]
+    sdb["db.rs<br/>schema, API keys"]
+    errs["errors.rs<br/>ApiError to JSON"]
+  end
+  mainrs --> clirs
+  mainrs --> initrs
+  mainrs --> parser
+  mainrs --> vuln
+  mainrs --> license
+  mainrs --> report
+  mainrs --> db
+  mainrs --> http
+  vuln --> http
+  vuln --> db
+  vuln --> version
+  db --> http
+  parser --> models
+  report --> models
+  routes --> sdb
+  routes --> errs
+  routes --> models

@@ -1,0 +1,41 @@
+@startuml
+title ShieldBOM building blocks (level 1 and 2)
+skinparam componentStyle rectangle
+package "crate shieldbom (binary shieldbom)" {
+  [cli.rs\nclap arguments] as clirs
+  [main.rs\ncommand dispatch, --sync client] as mainrs
+  [init.rs\nCI workflow + shieldbom.toml] as initrs
+}
+package "crate shieldbom-core (library)" {
+  [parser\nSPDX, CycloneDX] as parser
+  [vuln\nosv, nvd, kev, routing, dedup] as vuln
+  [db\nlocal SQLite vuln.db] as db
+  [license\ncopyleft, unknown, missing] as license
+  [report\ntable, JSON, SARIF, HTML, CRA, badge] as report
+  [models\nComponent, VulnMatch, AnalysisReport] as models
+  [version\nversion comparison] as version
+  [http\nrustls + ring, bundled roots] as http
+}
+package "crate shieldbom-server (binary)" {
+  [routes\nauth, scans, health] as routes
+  [db.rs\nschema, API keys] as sdb
+  [errors.rs\nApiError to JSON] as errs
+}
+mainrs --> clirs
+mainrs --> initrs
+mainrs --> parser
+mainrs --> vuln
+mainrs --> license
+mainrs --> report
+mainrs --> db
+mainrs --> http
+vuln --> http
+vuln --> db
+vuln --> version
+db --> http
+parser --> models
+report --> models
+routes --> sdb
+routes --> errs
+routes --> models
+@enduml
