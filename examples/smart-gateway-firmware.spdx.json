@@ -7,7 +7,7 @@
   "creationInfo": {
     "created": "2026-03-15T10:30:00Z",
     "creators": [
-      "Tool: shieldbom-0.1.0",
+      "Tool: bomscan-0.1.0",
       "Organization: Acme IoT Devices Inc."
     ],
     "licenseListVersion": "3.22"

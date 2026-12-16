@@ -1,9 +1,9 @@
 sequenceDiagram
   actor A as API client
-  participant C as shieldbom CLI
-  participant S as shieldbom-server
+  participant C as bomscan CLI
+  participant S as bomscan-server
   participant M as require_api_key
-  participant D as SQLite shieldbom-server.db
+  participant D as SQLite bomscan-server.db
   A->>S: POST /api/v1/auth/register {email}
   S->>D: INSERT accounts, api_keys (SHA-256 of key)
   S-->>A: account_id, api_key sk_live_...

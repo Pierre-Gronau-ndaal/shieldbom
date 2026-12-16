@@ -1,0 +1,31 @@
+[package]
+name = "bomscan"
+description = "CLI for bomscan — SBOM vulnerability scanner and license checker for embedded/IoT software (fork of ShieldBOM)"
+readme = "../../README.md"
+keywords = ["sbom", "spdx", "cyclonedx", "vulnerability", "embedded"]
+categories = ["command-line-utilities", "development-tools"]
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "bomscan"
+path = "src/main.rs"
+
+[dependencies]
+bomscan-core = { workspace = true }
+clap = { workspace = true }
+anyhow = { workspace = true }
+mimalloc = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+tokio = { workspace = true }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+assert_cmd = { workspace = true }
+predicates = { workspace = true }
+tempfile = { workspace = true }

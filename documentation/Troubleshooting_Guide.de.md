@@ -1,9 +1,9 @@
-# ShieldBOM-Handbuch zur Fehlerbehebung
+# bomscan-Handbuch zur Fehlerbehebung
 
-Dieses Handbuch hilft beim Finden und Beheben von Fehlern in ShieldBOM 0.3.5:
-dem Kommandozeilenwerkzeug `shieldbom` und der HTTP-API `shieldbom-server`.
-Jeder Eintrag nennt das Symptom (die sichtbare Meldung), die Ursache und die
-Abhilfe. Die Meldungen stammen wörtlich aus dem Quellcode.
+Dieses Handbuch hilft beim Finden und Beheben von Fehlern in bomscan 0.3.5: dem
+Kommandozeilenwerkzeug `bomscan` und der HTTP-API `bomscan-server`. Jeder
+Eintrag nennt das Symptom (die sichtbare Meldung), die Ursache und die Abhilfe.
+Die Meldungen stammen wörtlich aus dem Quellcode.
 
 Für Fehler des Hosts (CPU, Speicher, Datenträger, Netzwerk, systemd, Kernel)
 siehe die Abschnitte am Ende dieses Handbuchs.
@@ -19,7 +19,7 @@ siehe die Abschnitte am Ende dieses Handbuchs.
 
 ## Exit-Codes
 
-`shieldbom scan` verwendet diese Exit-Codes:
+`bomscan scan` verwendet diese Exit-Codes:
 
 | Code | Bedeutung                                                                                                                             |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -37,12 +37,12 @@ siehe die Abschnitte am Ende dieses Handbuchs.
 
 Diese Fehler führen zu Exit-Code 1 und beginnen mit `Error:`:
 
-- Fehler von `shieldbom db update`, `db export` und `db import`.
-- Eine fehlende Offline-Datenbank bei `shieldbom scan --offline`.
+- Fehler von `bomscan db update`, `db export` und `db import`.
+- Eine fehlende Offline-Datenbank bei `bomscan scan --offline`.
 - Alle Fehler von `--sync`.
-- Fehler von `shieldbom init`.
+- Fehler von `bomscan init`.
 
-`shieldbom validate` endet mit Exit-Code 2 und der Meldung `Validation failed:`,
+`bomscan validate` endet mit Exit-Code 2 und der Meldung `Validation failed:`,
 wenn die Datei kein gültiges SBOM ist.
 
 ## Diagnosedaten sammeln
@@ -52,26 +52,26 @@ Diese Schritte vor dem Melden eines Problems ausführen.
 1. Die Version notieren:
 
    ```bash
-   shieldbom version
+   bomscan version
    ```
 
 2. Den Zustand der Offline-Datenbank notieren:
 
    ```bash
-   shieldbom db info
+   bomscan db info
    ```
 
 3. Die SBOM-Datei ohne Schwachstellenabfrage validieren:
 
    ```bash
-   shieldbom validate sbom.cdx.json
+   bomscan validate sbom.cdx.json
    ```
 
 4. Den Scan mit Debug-Protokollen erneut ausführen. Der Protokollfilter ist die
    Umgebungsvariable `RUST_LOG`:
 
    ```bash
-   RUST_LOG=debug shieldbom scan sbom.cdx.json
+   RUST_LOG=debug bomscan scan sbom.cdx.json
    ```
 
    Die Protokollzeilen gehen zusammen mit dem Bericht auf die Standardausgabe.
@@ -86,8 +86,8 @@ Diese Schritte vor dem Melden eines Problems ausführen.
 
 ## Fehler der Eingabedatei
 
-`shieldbom scan` und `shieldbom validate` lesen die SBOM-Datei mit demselben
-Parser. Die Fehler in diesem Abschnitt führen zu Exit-Code 2.
+`bomscan scan` und `bomscan validate` lesen die SBOM-Datei mit demselben Parser.
+Die Fehler in diesem Abschnitt führen zu Exit-Code 2.
 
 ### Die Datei ist nicht lesbar
 
@@ -117,7 +117,7 @@ die Datei ist kein gültiger UTF-8-Text.
 
 **Symptom:** `Error: Input file too large: <n> bytes (max 50 MB)`.
 
-**Ursache:** ShieldBOM liest keine Dateien über 50 MiB (52.428.800 Byte). Diese
+**Ursache:** bomscan liest keine Dateien über 50 MiB (52.428.800 Byte). Diese
 Grenze schützt den Prozess vor Speichererschöpfung.
 
 **Abhilfe:**
@@ -131,16 +131,16 @@ Grenze schützt den Prozess vor Speichererschöpfung.
 
 **Symptom:** `Error: Too many components: <n> (max 100,000)`.
 
-**Ursache:** ShieldBOM akzeptiert kein SBOM mit mehr als 100.000 Komponenten.
+**Ursache:** bomscan akzeptiert kein SBOM mit mehr als 100.000 Komponenten.
 
 **Abhilfe:** Das SBOM in kleinere SBOMs aufteilen. Jedes kleinere SBOM scannen.
 
-### ShieldBOM erkennt das Format nicht
+### bomscan erkennt das Format nicht
 
 **Symptom:**
 `Error: Unsupported SBOM format: Could not detect format for: <path>`.
 
-**Ursache:** ShieldBOM ermittelt das Format zuerst aus dem Dateinamen, dann aus
+**Ursache:** bomscan ermittelt das Format zuerst aus dem Dateinamen, dann aus
 dem Inhalt:
 
 | Dateiname endet auf      | Format         |
@@ -165,7 +165,7 @@ Trifft keine Regel zu, ist das Format unbekannt.
 2. Ist das Umbenennen nicht möglich, prüfen, dass der Inhalt einer der Regeln
    aus der zweiten Tabelle entspricht.
 3. Prüfen, dass die Datei SPDX 2.3 oder CycloneDX 1.4 bis 1.7 ist. Andere
-   Formate liest ShieldBOM nicht.
+   Formate liest bomscan nicht.
 
 ### Der Parser weist den Inhalt zurück
 
@@ -184,7 +184,7 @@ Endung, zum Beispiel XML-Inhalt in einer Datei mit dem Namen `sbom.cdx.json`.
 1. `<detail>` lesen. Es nennt die Zeile, die Spalte oder das fehlerhafte Feld.
 2. Prüfen, dass die Endung zum Inhalt passt.
 3. Das SBOM mit dem SBOM-Generator neu erzeugen.
-4. Mit `shieldbom validate <file>` prüfen, dass die Datei korrekt ist.
+4. Mit `bomscan validate <file>` prüfen, dass die Datei korrekt ist.
 
 ### Die XML-Datei enthält eine DOCTYPE- oder ENTITY-Deklaration
 
@@ -196,7 +196,7 @@ Error: Failed to parse SBOM: XML DOCTYPE/ENTITY declarations are not allowed for
 
 **Ursache:** Die CycloneDX-XML-Datei enthält den Text `<!DOCTYPE` oder
 `<!ENTITY` (groß oder klein geschrieben, an beliebiger Stelle, auch in einem
-Kommentar). ShieldBOM weist diese Deklarationen zurück, um Angriffe über externe
+Kommentar). bomscan weist diese Deklarationen zurück, um Angriffe über externe
 XML-Entitäten (XXE) und Entitätsexpansion zu verhindern.
 
 **Abhilfe:**
@@ -224,7 +224,7 @@ Der Exit-Code ist 2.
 
 **Ursache:** Der Parser hat die Datei fehlerfrei gelesen, aber keine Komponente
 gefunden. Beispiele: eine CycloneDX-Datei ohne Array `components` oder eine
-SPDX-Datei ohne Pakete. Für ein leeres SBOM führt ShieldBOM keine
+SPDX-Datei ohne Pakete. Für ein leeres SBOM führt bomscan keine
 Schwachstellenabfrage aus.
 
 **Abhilfe:**
@@ -244,7 +244,7 @@ Ein Online-Scan sendet Abfragen an diese Dienste:
 | NVD      | Komponenten ohne PURL, mit einem PURL-Typ, den OSV.dev nicht abdeckt, oder alle Komponenten bei `--nvd` |
 | CISA KEV | Den Katalog bekannter ausgenutzter Schwachstellen, für die Befunde                                      |
 
-Eine fehlgeschlagene Abfrage stoppt den Scan nicht. ShieldBOM erfasst sie als
+Eine fehlgeschlagene Abfrage stoppt den Scan nicht. bomscan erfasst sie als
 Scan-Lücke.
 
 ### Der Scan ist unvollständig (Exit-Code 2)
@@ -256,11 +256,11 @@ Warning: SCAN INCOMPLETE - <n> vulnerability lookup(s) failed or were not possib
   - <component> @ <version> [<source>]: <reason>
 ```
 
-ShieldBOM zeigt die ersten 10 Lücken und danach `... and <n> more`.
+bomscan zeigt die ersten 10 Lücken und danach `... and <n> more`.
 
 **Ursache:** Eine oder mehr Abfragen haben kein Ergebnis geliefert. Der Bericht
-ist unvollständig. ShieldBOM endet auch bei vorhandenen Befunden mit Exit-Code
-2, weil dem Ergebnis nicht zu trauen ist.
+ist unvollständig. bomscan endet auch bei vorhandenen Befunden mit Exit-Code 2,
+weil dem Ergebnis nicht zu trauen ist.
 
 **Abhilfe:** Den `<reason>` in dieser Tabelle suchen und die zugehörige Abhilfe
 ausführen.
@@ -271,10 +271,10 @@ ausführen.
 | `not queried: OSV.dev unreachable or not responding`                   | Siehe [OSV.dev oder NVD ist nicht erreichbar](#osvdev-oder-nvd-ist-nicht-erreichbar).             |
 | `not queried: NVD unreachable or not responding`                       | Siehe [OSV.dev oder NVD ist nicht erreichbar](#osvdev-oder-nvd-ist-nicht-erreichbar).             |
 | `request timed out`, `could not connect`, `request failed`             | Siehe [OSV.dev oder NVD ist nicht erreichbar](#osvdev-oder-nvd-ist-nicht-erreichbar).             |
-| `unreadable response`                                                  | Den Scan später wiederholen. Der Dienst hat eine für ShieldBOM unlesbare Antwort gesendet.        |
+| `unreadable response`                                                  | Den Scan später wiederholen. Der Dienst hat eine für bomscan unlesbare Antwort gesendet.          |
 | `HTTP <code>` (other status)                                           | Den Scan später wiederholen. Der Dienst hat einen Fehlerstatus gesendet.                          |
-| `rate limited (HTTP 429); set SHIELDBOM_NVD_API_KEY or retry later`    | Siehe [NVD ist langsam oder begrenzt die Rate](#nvd-ist-langsam-oder-begrenzt-die-rate).          |
-| `HTTP 403; check SHIELDBOM_NVD_API_KEY or retry later`                 | Siehe [NVD ist langsam oder begrenzt die Rate](#nvd-ist-langsam-oder-begrenzt-die-rate).          |
+| `rate limited (HTTP 429); set BOMSCAN_NVD_API_KEY or retry later`      | Siehe [NVD ist langsam oder begrenzt die Rate](#nvd-ist-langsam-oder-begrenzt-die-rate).          |
+| `HTTP 403; check BOMSCAN_NVD_API_KEY or retry later`                   | Siehe [NVD ist langsam oder begrenzt die Rate](#nvd-ist-langsam-oder-begrenzt-die-rate).          |
 | `results truncated ...`                                                | Siehe [Die Ergebnisse sind abgeschnitten](#die-ergebnisse-sind-abgeschnitten).                    |
 | `catalogue unavailable; known-exploited status not checked` (CISA KEV) | Siehe [Der CISA-KEV-Katalog ist nicht verfügbar](#der-cisa-kev-katalog-ist-nicht-verf%C3%BCgbar). |
 
@@ -291,7 +291,7 @@ oder `request failed`, gefolgt von Lücken mit dem Grund
 
 **Ursache:** Der Host kann keine HTTPS-Verbindung zu `api.osv.dev` oder
 `services.nvd.nist.gov` aufbauen. Nach 3 aufeinanderfolgenden Fehlern, weil ein
-Host nicht erreichbar ist, fragt ShieldBOM diesen Dienst nicht mehr ab. Die
+Host nicht erreichbar ist, fragt bomscan diesen Dienst nicht mehr ab. Die
 übrigen Komponenten erfasst es als Lücken. Das verhindert, dass ein CI-Job auf
 viele Zeitüberschreitungen wartet.
 
@@ -323,11 +323,11 @@ viele Zeitüberschreitungen wartet.
 `could not connect`, aber `curl` auf dieselbe URL funktioniert auf demselben
 Host.
 
-**Ursache:** ShieldBOM vertraut nur den Mozilla-Stammzertifikaten, die in die
+**Ursache:** bomscan vertraut nur den Mozilla-Stammzertifikaten, die in die
 Binärdatei eingebaut sind. Den Zertifikatsspeicher des Betriebssystems verwendet
 es nicht. Ein Netzwerkgerät, das TLS prüft und Zertifikate mit einer privaten
 Zertifizierungsstelle signiert, ist nicht vertrauenswürdig. Eine
-Zertifizierungsstelle lässt sich in ShieldBOM nicht hinzufügen.
+Zertifizierungsstelle lässt sich in bomscan nicht hinzufügen.
 
 **Abhilfe:**
 
@@ -340,24 +340,23 @@ Zertifizierungsstelle lässt sich in ShieldBOM nicht hinzufügen.
 
 **Symptom:** Der Scan dauert lange, wenn viele Komponenten an NVD gehen. Oder
 Scan-Lücken haben den Grund
-`rate limited (HTTP 429); set SHIELDBOM_NVD_API_KEY or retry later` oder
-`HTTP 403; check SHIELDBOM_NVD_API_KEY or retry later`.
+`rate limited (HTTP 429); set BOMSCAN_NVD_API_KEY or retry later` oder
+`HTTP 403; check BOMSCAN_NVD_API_KEY or retry later`.
 
-**Ursache:** NVD begrenzt die Anfragerate. ShieldBOM sendet jeweils eine
-Anfrage:
+**Ursache:** NVD begrenzt die Anfragerate. bomscan sendet jeweils eine Anfrage:
 
-| Bedingung                           | Pause zwischen Anfragen |
-| ----------------------------------- | ----------------------- |
-| Kein NVD-API-Schlüssel              | 6,5 s                   |
-| `SHIELDBOM_NVD_API_KEY` ist gesetzt | 0,65 s                  |
+| Bedingung                         | Pause zwischen Anfragen |
+| --------------------------------- | ----------------------- |
+| Kein NVD-API-Schlüssel            | 6,5 s                   |
+| `BOMSCAN_NVD_API_KEY` ist gesetzt | 0,65 s                  |
 
-ShieldBOM versucht jede Seite bis zu 3-mal nach HTTP 429, einem Serverfehler
-(5xx) oder einer Zeitüberschreitung. HTTP 403 zeigt meist einen API-Schlüssel,
-den NVD nicht akzeptiert. Ist der Schlüssel leer oder enthält er Zeichen, die in
-einem HTTP-Header ungültig sind, zeigt ShieldBOM diese Meldung:
+bomscan versucht jede Seite bis zu 3-mal nach HTTP 429, einem Serverfehler (5xx)
+oder einer Zeitüberschreitung. HTTP 403 zeigt meist einen API-Schlüssel, den NVD
+nicht akzeptiert. Ist der Schlüssel leer oder enthält er Zeichen, die in einem
+HTTP-Header ungültig sind, zeigt bomscan diese Meldung:
 
 ```text
-Warning: SHIELDBOM_NVD_API_KEY is empty or contains invalid characters; querying NVD without an API key.
+Warning: BOMSCAN_NVD_API_KEY is empty or contains invalid characters; querying NVD without an API key.
 ```
 
 **Abhilfe:**
@@ -367,7 +366,7 @@ Warning: SHIELDBOM_NVD_API_KEY is empty or contains invalid characters; querying
 2. Den Schlüssel in der Umgebung des Scans setzen:
 
    ```bash
-   export SHIELDBOM_NVD_API_KEY='<your-key>'
+   export BOMSCAN_NVD_API_KEY='<your-key>'
    ```
 
 3. Prüfen, dass der Schlüssel keine Leerzeichen oder Zeilenumbrüche enthält.
@@ -392,10 +391,10 @@ results truncated (<n> of <total> CVEs read); add a CPE to this SBOM entry to na
 
 Der erste Grund kommt von OSV.dev, der zweite von NVD.
 
-**Ursache:** Die Abfrage hat mehr Ergebnisse geliefert, als ShieldBOM für eine
+**Ursache:** Die Abfrage hat mehr Ergebnisse geliefert, als bomscan für eine
 Komponente liest. Bei NVD tritt das meist bei einer Stichwortsuche auf: eine
 Komponente ohne CPE wird über ihren Namen gesucht, und ein häufiger Name trifft
-viele CVEs. ShieldBOM behält die gelesenen Befunde, erfasst die Komponente aber
+viele CVEs. bomscan behält die gelesenen Befunde, erfasst die Komponente aber
 als Lücke.
 
 **Abhilfe:**
@@ -410,10 +409,10 @@ als Lücke.
 **Symptom:** Eine Scan-Lücke
 `[CISA KEV]: catalogue unavailable; known-exploited status not checked`.
 
-**Ursache:** ShieldBOM konnte den CISA-Katalog bekannter ausgenutzter
+**Ursache:** bomscan konnte den CISA-Katalog bekannter ausgenutzter
 Schwachstellen nicht von `www.cisa.gov` laden oder lesen. Ohne den Katalog kann
 der Bericht nicht zeigen, welche Befunde bekanntermaßen ausgenutzt werden.
-ShieldBOM erfasst diese Lücke nur, wenn der Scan Befunde hat.
+bomscan erfasst diese Lücke nur, wenn der Scan Befunde hat.
 
 **Abhilfe:**
 
@@ -447,22 +446,22 @@ Ubuntu-PURLs den Qualifier `upstream` schreibt, zum Beispiel
 
 ## Fehler der Offline-Datenbank
 
-`shieldbom scan --offline` verwendet die lokale SQLite-Datenbank
-`~/.shieldbom/vuln.db`. Das Verzeichnis ergibt sich aus der Umgebungsvariablen
+`bomscan scan --offline` verwendet die lokale SQLite-Datenbank
+`~/.bomscan/vuln.db`. Das Verzeichnis ergibt sich aus der Umgebungsvariablen
 `HOME`. Die Option `--db` von `scan` wird akzeptiert, hat in dieser Version aber
-keine Wirkung: der Offline-Scan verwendet immer `~/.shieldbom/vuln.db`.
+keine Wirkung: der Offline-Scan verwendet immer `~/.bomscan/vuln.db`.
 
 ### Die Datenbank existiert nicht
 
 **Symptom:**
 
 ```text
-Error: Database error: Local vulnerability database not found at <path>. Run 'shieldbom db update' first.
+Error: Database error: Local vulnerability database not found at <path>. Run 'bomscan db update' first.
 ```
 
 Der Exit-Code ist 1.
 
-**Ursache:** Die Datei `~/.shieldbom/vuln.db` existiert für den Benutzer nicht,
+**Ursache:** Die Datei `~/.bomscan/vuln.db` existiert für den Benutzer nicht,
 der den Scan ausführt. Ein CI-Runner oder ein Dienstkonto hat oft ein anderes
 `HOME` als das Konto, das die Datenbank erzeugt hat.
 
@@ -471,12 +470,12 @@ der den Scan ausführt. Ein CI-Runner oder ein Dienstkonto hat oft ein anderes
 1. Den erwarteten Speicherort anzeigen:
 
    ```bash
-   shieldbom db info
+   bomscan db info
    ```
 
 2. Einen dieser Schritte ausführen:
 
-   - Auf einem Host mit Internetzugang `shieldbom db update` ausführen.
+   - Auf einem Host mit Internetzugang `bomscan db update` ausführen.
    - Auf einem Host ohne Internetzugang eine exportierte Datenbank importieren
      (siehe
      [Der Import weist die Datei zurück](#der-import-weist-die-datei-zur%C3%BCck)).
@@ -489,13 +488,13 @@ der den Scan ausführt. Ein CI-Runner oder ein Dienstkonto hat oft ein anderes
 
 ```text
 Error: Vulnerability database is <n> days old (last updated >30 days ago).
-Run 'shieldbom db update' to refresh, or pass --allow-stale to override.
+Run 'bomscan db update' to refresh, or pass --allow-stale to override.
 ```
 
 Der Exit-Code ist 2.
 
-Bei 7 bis 29 Tagen zeigt ShieldBOM nur
-`Warning: Vulnerability database is <n> days old. Run 'shieldbom db update' to refresh.`
+Bei 7 bis 29 Tagen zeigt bomscan nur
+`Warning: Vulnerability database is <n> days old. Run 'bomscan db update' to refresh.`
 
 **Ursache:** Der Wert `last_updated` in der Datenbank liegt 30 Tage oder mehr in
 der Vergangenheit. Eine alte Datenbank enthält keine neuen Schwachstellen.
@@ -505,7 +504,7 @@ der Vergangenheit. Eine alte Datenbank enthält keine neuen Schwachstellen.
 1. Die Datenbank aktualisieren:
 
    ```bash
-   shieldbom db update
+   bomscan db update
    ```
 
 2. Auf einem isolierten Host einen neuen Export importieren.
@@ -515,13 +514,13 @@ der Vergangenheit. Eine alte Datenbank enthält keine neuen Schwachstellen.
 
 ### Die Aktualisierung meldet Fehler für einige Quellen
 
-**Symptom:** `shieldbom db update` zeigt Zeilen wie `network error: <detail>`,
+**Symptom:** `bomscan db update` zeigt Zeilen wie `network error: <detail>`,
 `HTTP <code>`, `parse error: <detail>` oder
 `skipped (response too large or parse error)`, endet aber mit
 `Database updated successfully.`
 
 **Ursache:** Die Aktualisierung sendet eine Reihe von Abfragen an OSV.dev.
-Scheitert eine Abfrage, zeigt ShieldBOM den Fehler und fährt mit der nächsten
+Scheitert eine Abfrage, zeigt bomscan den Fehler und fährt mit der nächsten
 Abfrage fort. Am Ende schreibt es die aktuelle Zeit als `last_updated`, auch
 wenn Abfragen gescheitert sind. Eine neue Datenbank kann daher unvollständig
 sein.
@@ -532,8 +531,8 @@ sein.
 2. Zeigt eine Zeile `network error` oder `HTTP`, das Netzwerkproblem beheben
    (siehe
    [OSV.dev oder NVD ist nicht erreichbar](#osvdev-oder-nvd-ist-nicht-erreichbar)).
-3. `shieldbom db update` erneut ausführen.
-4. Prüfen, dass die Anzahl der Datensätze in `shieldbom db info` nicht 0 ist.
+3. `bomscan db update` erneut ausführen.
+4. Prüfen, dass die Anzahl der Datensätze in `bomscan db info` nicht 0 ist.
 
 > **HINWEIS:** Die Offline-Datenbank deckt weniger ab als ein Online-Scan.
 > Komponenten, die nicht in der Datenbank stehen, ergeben keine Befunde. Ein
@@ -551,8 +550,8 @@ manchen Container-Images, systemd-Diensten und Cron-Jobs vor.
 darf:
 
 ```bash
-export HOME=/var/lib/shieldbom
-shieldbom db info
+export HOME=/var/lib/bomscan
+bomscan db info
 ```
 
 ### Das Datenbankverzeichnis lässt sich nicht anlegen
@@ -561,17 +560,17 @@ shieldbom db info
 oder `Error: Database error: Failed to open DB: <detail>`.
 
 **Ursache:** Der Benutzer darf nicht in `$HOME` schreiben, oder
-`~/.shieldbom/vuln.db` gehört einem anderen Benutzer.
+`~/.bomscan/vuln.db` gehört einem anderen Benutzer.
 
 **Abhilfe:**
 
 1. Eigentümer und Berechtigungen prüfen:
 
    ```bash
-   ls -ld "$HOME" "$HOME/.shieldbom" "$HOME/.shieldbom/vuln.db"
+   ls -ld "$HOME" "$HOME/.bomscan" "$HOME/.bomscan/vuln.db"
    ```
 
-2. Verzeichnis und Datei dem Benutzer übergeben, der ShieldBOM ausführt, oder
+2. Verzeichnis und Datei dem Benutzer übergeben, der bomscan ausführt, oder
    `HOME` auf ein Verzeichnis setzen, das diesem Benutzer gehört.
 
 ### Der Export scheitert
@@ -580,7 +579,7 @@ oder `Error: Database error: Failed to open DB: <detail>`.
 
 ```text
 Error: Local vulnerability database not found at <path>.
-Run 'shieldbom db update' first to download vulnerability data.
+Run 'bomscan db update' first to download vulnerability data.
 Error: Failed to copy database from <source> to <target>
 ```
 
@@ -589,7 +588,7 @@ beschreibbar.
 
 **Abhilfe:**
 
-1. `shieldbom db update` ausführen.
+1. `bomscan db update` ausführen.
 
 2. Prüfen, dass das Zielverzeichnis existiert und der Benutzer hineinschreiben
    darf.
@@ -597,7 +596,7 @@ beschreibbar.
 3. Den Export erneut ausführen:
 
    ```bash
-   shieldbom db export shieldbom-vuln.db
+   bomscan db export bomscan-vuln.db
    ```
 
 ### Der Import weist die Datei zurück
@@ -607,22 +606,22 @@ beschreibbar.
 - `Error: Import file not found: <path>`
 - `Error: Database error: File is not a valid SQLite database: <detail>`
 - `Error: Database error: Failed to query database schema: <detail>`
-- `Error: Invalid ShieldBOM database: missing 'vulnerabilities' table.`
-- `Error: Invalid ShieldBOM database: missing 'metadata' table.`
-- `Error: Database error: Invalid ShieldBOM database: 'vulnerabilities'`
+- `Error: Invalid bomscan database: missing 'vulnerabilities' table.`
+- `Error: Invalid bomscan database: missing 'metadata' table.`
+- `Error: Database error: Invalid bomscan database: 'vulnerabilities'`
   `table has unexpected schema: <detail>`
 
-**Ursache:** Die Datei ist keine Datenbank, die `shieldbom db export` erzeugt
-hat, oder die Datei wurde bei der Übertragung beschädigt.
+**Ursache:** Die Datei ist keine Datenbank, die `bomscan db export` erzeugt hat,
+oder die Datei wurde bei der Übertragung beschädigt.
 
 **Abhilfe:**
 
-1. Prüfen, dass die Datei mit `shieldbom db export` erzeugt wurde.
+1. Prüfen, dass die Datei mit `bomscan db export` erzeugt wurde.
 
 2. Eine Prüfsumme der Datei auf dem Quell- und dem Zielhost vergleichen:
 
    ```bash
-   sha256sum shieldbom-vuln.db
+   sha256sum bomscan-vuln.db
    ```
 
 3. Stimmen die Prüfsummen nicht überein, die Datei erneut übertragen.
@@ -630,20 +629,20 @@ hat, oder die Datei wurde bei der Übertragung beschädigt.
 4. Die Datei importieren:
 
    ```bash
-   shieldbom db import shieldbom-vuln.db
+   bomscan db import bomscan-vuln.db
    ```
 
-> **HINWEIS:** Der Import ersetzt `~/.shieldbom/vuln.db`. Die aktuelle Datenbank
+> **HINWEIS:** Der Import ersetzt `~/.bomscan/vuln.db`. Die aktuelle Datenbank
 > vorher exportieren, wenn sie erhalten bleiben soll.
 
 ## Fehler beim Hochladen (`--sync`)
 
-`shieldbom scan --sync` sendet den Bericht an `POST /api/v1/scans` auf dem
-Server aus `--server` oder `SHIELDBOM_SERVER_URL`. Alle Fehler in diesem
-Abschnitt führen zu Exit-Code 1.
+`bomscan scan --sync` sendet den Bericht an `POST /api/v1/scans` auf dem Server
+aus `--server` oder `BOMSCAN_SERVER_URL`. Alle Fehler in diesem Abschnitt führen
+zu Exit-Code 1.
 
 > **HINWEIS:** Daten gehen an einen externen Host. Ohne `--server` oder
-> `SHIELDBOM_SERVER_URL` geht der Bericht an `https://api.shieldbom.com`. Dieser
+> `BOMSCAN_SERVER_URL` geht der Bericht an `https://api.shieldbom.com`. Dieser
 > Host ist nicht Teil dieses Repositorys. Bei jeder Verwendung von `--sync` die
 > Server-URL setzen.
 
@@ -652,12 +651,12 @@ Abschnitt führen zu Exit-Code 1.
 **Symptom:**
 
 ```text
-Error: --sync requires an API key. Set --api-key or SHIELDBOM_API_KEY environment variable.
-Register at your ShieldBOM server: POST /api/v1/auth/register
+Error: --sync requires an API key. Set --api-key or BOMSCAN_API_KEY environment variable.
+Register at your bomscan server: POST /api/v1/auth/register
 ```
 
-**Ursache:** `--sync` wurde ohne `--api-key` und ohne `SHIELDBOM_API_KEY`
-angegeben. ShieldBOM bricht ab, bevor es das SBOM liest.
+**Ursache:** `--sync` wurde ohne `--api-key` und ohne `BOMSCAN_API_KEY`
+angegeben. bomscan bricht ab, bevor es das SBOM liest.
 
 **Abhilfe:**
 
@@ -667,7 +666,7 @@ angegeben. ShieldBOM bricht ab, bevor es das SBOM liest.
 2. Den Schlüssel in der Umgebung setzen:
 
    ```bash
-   export SHIELDBOM_API_KEY='<your-key>'
+   export BOMSCAN_API_KEY='<your-key>'
    ```
 
 3. Den Scan erneut ausführen.
@@ -690,19 +689,19 @@ Server unbekannt, widerrufen oder enthält zusätzliche Zeichen.
 
 ### Der Server ist nicht erreichbar
 
-**Symptom:** `Error: Failed to connect to ShieldBOM server`, gefolgt von der
+**Symptom:** `Error: Failed to connect to bomscan server`, gefolgt von der
 Ursache.
 
 **Ursache:** Die URL ist falsch, der Server ist gestoppt, oder eine Firewall
 blockiert die Verbindung. Die URL muss das Schema enthalten, zum Beispiel
-`http://shieldbom.example.internal:3000`.
+`http://bomscan.example.internal:3000`.
 
 **Abhilfe:**
 
 1. Prüfen, dass der Server läuft:
 
    ```bash
-   curl -sS http://shieldbom.example.internal:3000/health
+   curl -sS http://bomscan.example.internal:3000/health
    ```
 
    Die korrekte Antwort ist `ok`.
@@ -710,7 +709,7 @@ blockiert die Verbindung. Die URL muss das Schema enthalten, zum Beispiel
 2. Prüfen, dass die URL in `--server` Schema, Host und Port korrekt enthält.
 
 3. Bei `https://` prüfen, dass das Zertifikat des Reverse Proxy von einer
-   öffentlichen Zertifizierungsstelle signiert ist. ShieldBOM vertraut nur den
+   öffentlichen Zertifizierungsstelle signiert ist. bomscan vertraut nur den
    mitgelieferten Mozilla-Stammzertifikaten.
 
 ### Der Server weist den Bericht zurück
@@ -734,24 +733,24 @@ sein. In diesem Fall das SBOM aufteilen und jeden Bericht einzeln hochladen.
 erwartete JSON. Die URL kann auf einen anderen Dienst zeigen, zum Beispiel auf
 eine Webseite eines Reverse Proxy.
 
-**Abhilfe:** Prüfen, dass `--server` auf `shieldbom-server` zeigt und nicht auf
+**Abhilfe:** Prüfen, dass `--server` auf `bomscan-server` zeigt und nicht auf
 einen anderen Dienst.
 
 ## Fehler des Servers
 
-`shieldbom-server` lauscht auf `0.0.0.0:3000` mit unverschlüsseltem HTTP. Er
-öffnet die SQLite-Datei `shieldbom-server.db` in seinem Arbeitsverzeichnis und
+`bomscan-server` lauscht auf `0.0.0.0:3000` mit unverschlüsseltem HTTP. Er
+öffnet die SQLite-Datei `bomscan-server.db` in seinem Arbeitsverzeichnis und
 legt sie an, wenn sie fehlt. Adresse, Port und Dateiname sind im Code fest
 vorgegeben. Mit `RUST_LOG=info` erscheint die Startmeldung
-`ShieldBOM server listening on 0.0.0.0:3000`.
+`bomscan server listening on 0.0.0.0:3000`.
 
 ### Port 3000 ist belegt
 
 **Symptom:** Der Server endet sofort mit `Error: Address already in use` und
 einer Fehlernummer des Betriebssystems.
 
-**Ursache:** Ein anderer Prozess (oder ein zweiter `shieldbom-server`) belegt
-den TCP-Port 3000.
+**Ursache:** Ein anderer Prozess (oder ein zweiter `bomscan-server`) belegt den
+TCP-Port 3000.
 
 **Abhilfe:**
 
@@ -763,7 +762,7 @@ den TCP-Port 3000.
 
 2. Diesen Prozess stoppen oder auf einen anderen Port verlegen.
 
-3. `shieldbom-server` erneut starten.
+3. `bomscan-server` erneut starten.
 
 Der Port ist fest vorgegeben. Um die API auf einem anderen Port anzubieten,
 einen Reverse Proxy oder eine Port-Zuordnung des Containers vorschalten.
@@ -775,7 +774,7 @@ Beispiel `unable to open database file` oder
 `attempt to write a readonly database`.
 
 **Ursache:** Der Dienstbenutzer darf nicht in das Arbeitsverzeichnis oder in
-`shieldbom-server.db` schreiben. SQLite legt außerdem Journal-Dateien neben der
+`bomscan-server.db` schreiben. SQLite legt außerdem Journal-Dateien neben der
 Datenbankdatei an, daher muss das Verzeichnis beschreibbar sein.
 
 **Abhilfe:**
@@ -784,13 +783,13 @@ Datenbankdatei an, daher muss das Verzeichnis beschreibbar sein.
    `WorkingDirectory=` lesen:
 
    ```bash
-   systemctl show -p WorkingDirectory shieldbom-server.service
+   systemctl show -p WorkingDirectory bomscan-server.service
    ```
 
 2. Eigentümer und Berechtigungen prüfen:
 
    ```bash
-   ls -ld /var/lib/shieldbom /var/lib/shieldbom/shieldbom-server.db
+   ls -ld /var/lib/bomscan /var/lib/bomscan/bomscan-server.db
    ```
 
 3. Verzeichnis und Datei dem Dienstbenutzer übergeben.
@@ -800,12 +799,12 @@ Datenbankdatei an, daher muss das Verzeichnis beschreibbar sein.
 
 5. Den Server erneut starten.
 
-In diesem Beispiel ist `/var/lib/shieldbom` das Arbeitsverzeichnis und
-`shieldbom-server.service` der Name der Unit. Die Werte der eigenen Installation
+In diesem Beispiel ist `/var/lib/bomscan` das Arbeitsverzeichnis und
+`bomscan-server.service` der Name der Unit. Die Werte der eigenen Installation
 verwenden.
 
 > **HINWEIS:** Den Server nicht versehentlich aus einem anderen Verzeichnis
-> starten. Der Server legt dann eine neue, leere `shieldbom-server.db` an, und
+> starten. Der Server legt dann eine neue, leere `bomscan-server.db` an, und
 > Konten und Scans scheinen verloren. Sie stehen weiterhin in der alten Datei.
 
 ### Eine Anfrage blockiert alle späteren Anfragen
@@ -848,13 +847,13 @@ Die vollständige API-Beschreibung steht in [REFERENCE.md](../REFERENCE.md).
 
 ## Fehler bei der Projekteinrichtung
 
-### `shieldbom init` verweigert das Schreiben einer Datei
+### `bomscan init` verweigert das Schreiben einer Datei
 
 **Symptom:** `Error: <path> already exists. Use --force to overwrite.` Der
 Exit-Code ist 1.
 
-**Ursache:** `shieldbom init` ersetzt keine vorhandene Datei, zum Beispiel
-`shieldbom.toml` oder die CI-Workflow-Datei.
+**Ursache:** `bomscan init` ersetzt keine vorhandene Datei, zum Beispiel
+`bomscan.toml` oder die CI-Workflow-Datei.
 
 **Abhilfe:**
 
@@ -863,7 +862,7 @@ Exit-Code ist 1.
 2. Die vorhandene Datei behalten oder den Befehl mit `--force` erneut ausführen:
 
    ```bash
-   shieldbom init --force
+   bomscan init --force
    ```
 
 > **HINWEIS:** `--force` ersetzt die vorhandenen Dateien. Eigene Änderungen in
@@ -930,7 +929,7 @@ Bibliotheken und Werkzeuge:
 
 Verwandte Dokumente in diesem Repository:
 
-- [ShieldBOM-Referenz: Befehle, Optionen und HTTP-API](../REFERENCE.md)
+- [bomscan-Referenz: Befehle, Optionen und HTTP-API](../REFERENCE.md)
 - [Benutzerhandbuch](User_Guide.md)
 - [Administratorhandbuch](Administrator_Guide.md)
 - [arc42 Abschnitt 11: Risiken und technische Schulden](arc42/en/11-risks-and-technical-debt.md)

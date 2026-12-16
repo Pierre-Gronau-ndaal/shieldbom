@@ -1,6 +1,6 @@
 /target
 *.cast
-shieldbom-server.db
+bomscan-server.db
 CLAUDE.md
 .vscode/
 skills/

@@ -11,31 +11,31 @@ flowchart LR
     CISAKEV["CISAKEV"]:::external
 
     subgraph OperatorHost["Operator host or CI runner"]
-        ShieldbomCLI(("ShieldbomCLI")):::process
+        BomscanCLI(("BomscanCLI")):::process
         SbomFile[("SbomFile")]:::datastore
         VulnDB[("VulnDB")]:::datastore
         ReportFiles[("ReportFiles")]:::datastore
     end
 
     subgraph ServerHost["Server host"]
-        ShieldbomServer(("ShieldbomServer")):::process
-        ShieldbomServerDB[("ShieldbomServerDB")]:::datastore
+        BomscanServer(("BomscanServer")):::process
+        BomscanServerDB[("BomscanServerDB")]:::datastore
     end
 
     subgraph GitHubActions["GitHub Actions"]
         ReleaseWorkflow(("ReleaseWorkflow")):::process
     end
 
-    Operator <-->|"DF01: arguments, env vars, console output"| ShieldbomCLI
-    SbomFile -->|"DF02: SBOM text"| ShieldbomCLI
-    ShieldbomCLI <-->|"DF03: SQLite lookups, import, export"| VulnDB
-    ShieldbomCLI -->|"DF04: reports, badge, CI files"| ReportFiles
-    ShieldbomCLI <-->|"DF05: HTTPS PURL queries"| OSVAPI
-    ShieldbomCLI <-->|"DF06: HTTPS CVE queries"| NVDAPI
-    ShieldbomCLI <-->|"DF07: HTTPS KEV download"| CISAKEV
-    ShieldbomCLI <-->|"DF08: scan upload with Bearer key"| ShieldbomServer
-    EndUser <-->|"DF09: HTTP register, list, read"| ShieldbomServer
-    ShieldbomServer <-->|"DF10: SQLite"| ShieldbomServerDB
+    Operator <-->|"DF01: arguments, env vars, console output"| BomscanCLI
+    SbomFile -->|"DF02: SBOM text"| BomscanCLI
+    BomscanCLI <-->|"DF03: SQLite lookups, import, export"| VulnDB
+    BomscanCLI -->|"DF04: reports, badge, CI files"| ReportFiles
+    BomscanCLI <-->|"DF05: HTTPS PURL queries"| OSVAPI
+    BomscanCLI <-->|"DF06: HTTPS CVE queries"| NVDAPI
+    BomscanCLI <-->|"DF07: HTTPS KEV download"| CISAKEV
+    BomscanCLI <-->|"DF08: scan upload with Bearer key"| BomscanServer
+    EndUser <-->|"DF09: HTTP register, list, read"| BomscanServer
+    BomscanServer <-->|"DF10: SQLite"| BomscanServerDB
     ReleaseWorkflow -->|"DF11: release archives"| Operator
 
     style OperatorHost fill:none,stroke:#e31a1c,stroke-width:3px,stroke-dasharray: 5 5

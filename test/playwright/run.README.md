@@ -1,16 +1,16 @@
 # run.sh
 
-Render the shieldbom reports from fixtures and run the Playwright suite on them.
+Render the bomscan reports from fixtures and run the Playwright suite on them.
 
 ## Overview
 
-shieldbom has no web UI; its browser-facing output is the HTML scan report and
-the EU CRA report. This runner (skills/playwright, posture B):
+bomscan has no web UI; its browser-facing output is the HTML scan report and the
+EU CRA report. This runner (skills/playwright, posture B):
 
 - builds the fixture vulnerability database from test/fixtures/vuln-db.sql and
   imports it into a throw-away HOME, so every report is rendered offline from
   fixed data;
-- renders four reports with SHIELDBOM_BIN: the example SBOM as HTML and as CRA
+- renders four reports with BOMSCAN_BIN: the example SBOM as HTML and as CRA
   report, and the XSS probe SBOM as HTML and as CRA report with script in the
   product metadata;
 - creates a stable self-signed development certificate (CN and SAN localhost,
@@ -39,12 +39,12 @@ Create the dev certificate, or reuse it while it is valid for another day.
 
 ### `render_report`
 
-Render one report with shieldbom; findings (exit 1) are expected.
+Render one report with bomscan; findings (exit 1) are expected.
 
 #### Arguments
 
 - **$1** (string): Output file.
-- **...** (string): The remaining arguments are passed to `shieldbom scan`.
+- **...** (string): The remaining arguments are passed to `bomscan scan`.
 
 ### `build_site`
 

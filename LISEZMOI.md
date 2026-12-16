@@ -1,18 +1,18 @@
-# ShieldBOM
+# bomscan
 
 [English](README.md) · [Deutsch](LIESMICH.md) · [Français](LISEZMOI.md) ·
 [Español](LEEME.md) · [Italiano](LEGGIMI.md)
 
-ShieldBOM est un analyseur de vulnérabilités de SBOM et un vérificateur de
+bomscan est un analyseur de vulnérabilités de SBOM et un vérificateur de
 licences en ligne de commande, destiné aux équipes qui livrent des logiciels
 embarqués et IoT.
 
 [![CI](https://github.com/Pierre-Gronau-ndaal/shieldbom/actions/workflows/ci.yml/badge.svg)](https://github.com/Pierre-Gronau-ndaal/shieldbom/actions/workflows/ci.yml)
 [![Licence](https://img.shields.io/github/license/Pierre-Gronau-ndaal/shieldbom)](https://github.com/Pierre-Gronau-ndaal/shieldbom/blob/master/LICENSE)
 
-![Démonstration de ShieldBOM : analyse d'un SBOM d'exemple dans un terminal](assets/demo.gif)
+![Démonstration de bomscan : analyse d'un SBOM d'exemple dans un terminal](assets/demo.gif)
 
-ShieldBOM lit les fichiers SBOM (SPDX, CycloneDX), compare les composants aux
+bomscan lit les fichiers SBOM (SPDX, CycloneDX), compare les composants aux
 vulnérabilités connues et détecte les conflits de licences. C'est un binaire
 unique. Il est conçu pour les équipes embarqué et IoT qui travaillent avec des
 chaînes d'approvisionnement C/C++, des dépendances compilées en croisé et des
@@ -20,7 +20,7 @@ environnements de compilation isolés du réseau.
 
 Ce dépôt est un fork de
 [kazu11max17/shieldbom](https://github.com/kazu11max17/shieldbom) de Kazuma
-Koga.
+Koga. Le projet amont s’appelle ShieldBOM ; ce fork est renommé en bomscan.
 
 ## Fonctionnalités
 
@@ -49,7 +49,7 @@ Koga.
 | SPDX      | 2.3                | `.spdx.json`, `.spdx` (tag-value) |
 | CycloneDX | 1.4, 1.5, 1.6, 1.7 | `.cdx.json`, `.cdx.xml`           |
 
-Pour chaque composant CycloneDX de premier niveau, ShieldBOM lit le nom, la
+Pour chaque composant CycloneDX de premier niveau, bomscan lit le nom, la
 version, le purl, le CPE, le fournisseur, les licences et (en JSON seulement)
 les empreintes. Les composants imbriqués et `metadata.component` ne sont pas
 encore lus. Les autres champs, y compris ceux ajoutés dans CycloneDX 1.6 et 1.7,
@@ -59,7 +59,7 @@ sont ignorés. En CycloneDX XML, les expressions de licence (`<expression>`, et
 fichier CycloneDX dont la version manque ou ne figure pas dans le tableau est lu
 de la même façon et affiché comme « CycloneDX 1.4 ».
 
-### Pourquoi ShieldBOM
+### Pourquoi bomscan
 
 La plupart des outils SCA sont conçus pour les applications web et les
 écosystèmes de conteneurs. Le logiciel embarqué présente d'autres lacunes :
@@ -72,7 +72,7 @@ La plupart des outils SCA sont conçus pour les applications web et les
   les systèmes de CI automobiles et les environnements classifiés ne peuvent pas
   interroger une API cloud à chaque build.
 - **Le coût est un obstacle.** Les outils commerciaux qui couvrent vraiment
-  l'embarqué sont tarifés pour les grandes entreprises. ShieldBOM est libre et
+  l'embarqué sont tarifés pour les grandes entreprises. bomscan est libre et
   open source.
 
 ## Installation
@@ -89,16 +89,16 @@ Prérequis :
 
 ```bash
 git clone https://github.com/Pierre-Gronau-ndaal/shieldbom.git
-cd shieldbom
-cargo build --release --locked -p shieldbom
-./target/release/shieldbom --version
+cd bomscan
+cargo build --release --locked -p bomscan
+./target/release/bomscan --version
 ```
 
-Le binaire se trouve dans `target/release/shieldbom`. Pour le copier dans
+Le binaire se trouve dans `target/release/bomscan`. Pour le copier dans
 `$HOME/.cargo/bin`, exécuter cette commande depuis le même répertoire :
 
 ```bash
-cargo install --locked --path crates/shieldbom-cli
+cargo install --locked --path crates/bomscan-cli
 ```
 
 ### Depuis crates.io
@@ -126,8 +126,8 @@ Valider et analyser le SBOM d'exemple fourni avec le dépôt. Exécuter ces
 commandes depuis la racine du dépôt, après la compilation :
 
 ```bash
-./target/release/shieldbom validate examples/smart-gateway-firmware.spdx.json
-./target/release/shieldbom scan examples/smart-gateway-firmware.spdx.json
+./target/release/bomscan validate examples/smart-gateway-firmware.spdx.json
+./target/release/bomscan scan examples/smart-gateway-firmware.spdx.json
 ```
 
 L'analyse interroge OSV.dev, NVD et le catalogue CISA KEV : elle a donc besoin
@@ -137,9 +137,9 @@ d'un accès réseau. Pour un premier essai pas à pas, voir
 Exemple de sortie, abrégé :
 
 ```text
-$ shieldbom scan examples/smart-gateway-firmware.spdx.json
+$ bomscan scan examples/smart-gateway-firmware.spdx.json
 
-ShieldBOM Scan Results
+bomscan Scan Results
 File: examples/smart-gateway-firmware.spdx.json
 Format: SPDX 2.3 (JSON)
 Components: 9
@@ -177,22 +177,22 @@ que 3 ne pouvaient pas être tranchés à partir de la description.
 
 ```bash
 # Basic scan (table output, severity >= medium)
-shieldbom scan product.spdx.json
+bomscan scan product.spdx.json
 
 # JSON output for CI pipelines
-shieldbom scan product.spdx.json --format json
+bomscan scan product.spdx.json --format json
 
 # SARIF output for GitHub Code Scanning / IDE integration
-shieldbom scan product.cdx.xml --format sarif > results.sarif
+bomscan scan product.cdx.xml --format sarif > results.sarif
 
 # Only fail on critical/high severity
-shieldbom scan product.cdx.json --severity high
+bomscan scan product.cdx.json --severity high
 
 # Also query NVD for every component
-shieldbom scan product.cdx.json --nvd
+bomscan scan product.cdx.json --nvd
 
 # Write an SVG badge after the scan
-shieldbom scan product.cdx.json --badge shieldbom-badge.svg
+bomscan scan product.cdx.json --badge bomscan-badge.svg
 ```
 
 `--severity` accepte `critical`, `high`, `medium` (par défaut), `low` et `none`.
@@ -200,33 +200,33 @@ shieldbom scan product.cdx.json --badge shieldbom-badge.svg
 ### `validate` : vérifier le format et la complétude d'un SBOM
 
 ```bash
-shieldbom validate vendor-sbom.cdx.json
+bomscan validate vendor-sbom.cdx.json
 ```
 
 ### `db` : gérer la base locale de vulnérabilités
 
 ```bash
 # Download or update the local database
-shieldbom db update
+bomscan db update
 
 # Show database status
-shieldbom db info
+bomscan db info
 
 # Copy the database to a file for an air-gapped host, and load it there
-shieldbom db export vuln-snapshot.db
-shieldbom db import vuln-snapshot.db
+bomscan db export vuln-snapshot.db
+bomscan db import vuln-snapshot.db
 ```
 
 ### `init` : générer une configuration de CI
 
 ```bash
-shieldbom init --ci github
+bomscan init --ci github
 ```
 
-`init` écrit `.github/workflows/shieldbom.yml` (`--ci github`, la valeur par
-défaut) ou `gitlab-shieldbom.yml` (`--ci gitlab`), et toujours `shieldbom.toml`.
-`--ci none` n'écrit que `shieldbom.toml`. Les fichiers existants sont conservés,
-sauf avec `--force`. La CLI actuelle ne lit pas `shieldbom.toml`.
+`init` écrit `.github/workflows/bomscan.yml` (`--ci github`, la valeur par
+défaut) ou `gitlab-bomscan.yml` (`--ci gitlab`), et toujours `bomscan.toml`.
+`--ci none` n'écrit que `bomscan.toml`. Les fichiers existants sont conservés,
+sauf avec `--force`. La CLI actuelle ne lit pas `bomscan.toml`.
 
 ### Codes de sortie
 
@@ -281,7 +281,7 @@ sauf avec `--force`. La CLI actuelle ne lit pas `shieldbom.toml`.
 - `--nvd` interroge NVD pour chaque composant, en plus d'OSV.dev.
 
 NVD limite le débit des requêtes : environ 6,5 secondes par composant sans clé
-d'API. Définir `SHIELDBOM_NVD_API_KEY`
+d'API. Définir `BOMSCAN_NVD_API_KEY`
 ([demander une clé](https://nvd.nist.gov/developers/request-an-api-key)) rend
 les requêtes NVD environ dix fois plus rapides.
 
@@ -305,14 +305,14 @@ rapports HTML et CRA hors ligne et le badge l'indiquent au lieu d'afficher un
 résultat propre. Un résultat hors ligne propre signifie « rien trouvé dans
 l'instantané », pas « analyse complète ».
 
-`shieldbom db update` remplit `~/.shieldbom/vuln.db` depuis OSV.dev avec une
-liste fixe de paquets de départ et de requêtes par écosystème. Ce n'est pas une
-copie complète d'OSV.dev ni de NVD. Une analyse hors ligne refuse une base âgée
-de 30 jours ou plus, sauf avec `--allow-stale`.
+`bomscan db update` remplit `~/.bomscan/vuln.db` depuis OSV.dev avec une liste
+fixe de paquets de départ et de requêtes par écosystème. Ce n'est pas une copie
+complète d'OSV.dev ni de NVD. Une analyse hors ligne refuse une base âgée de 30
+jours ou plus, sauf avec `--allow-stale`.
 
 ```bash
-shieldbom db update
-shieldbom scan --offline product.spdx.json
+bomscan db update
+bomscan scan --offline product.spdx.json
 ```
 
 ### Rapport sur le Cyber Resilience Act de l'UE
@@ -326,17 +326,17 @@ fabricants s'appliquent à partir du **11 décembre 2027**.
 
 Le règlement impose aux fabricants d'identifier et de documenter les
 vulnérabilités et les composants des produits comportant des éléments
-numériques, notamment en établissant un SBOM (annexe I, partie II). ShieldBOM
-aide pour une partie de ce travail : l'identification des vulnérabilités à
-partir du SBOM et la documentation des composants. La conformité complète au CRA
-comporte plus d'obligations qu'un seul outil ne peut en traiter.
+numériques, notamment en établissant un SBOM (annexe I, partie II). bomscan aide
+pour une partie de ce travail : l'identification des vulnérabilités à partir du
+SBOM et la documentation des composants. La conformité complète au CRA comporte
+plus d'obligations qu'un seul outil ne peut en traiter.
 
 `--format cra` produit un rapport HTML qui rapporte l'analyse du SBOM aux
 références de l'annexe I du CRA, avec une liste de contrôle et les éléments qui
 justifient chaque statut :
 
 ```bash
-shieldbom scan sbom.spdx.json --format cra \
+bomscan scan sbom.spdx.json --format cra \
   --product-name "Smart Gateway" \
   --product-version "2.4.1" \
   --manufacturer "Acme Industrial GmbH" \
@@ -379,7 +379,7 @@ ou un organisme notifié, pas par un outil. Le rapport l'indique lui-même.
 
 Une analyse qui annonce « 0 vulnérabilité » n'a peut-être rien pu rechercher.
 Les SBOM de
-[`crates/shieldbom-cli/tests/fixtures/known-answer/`](crates/shieldbom-cli/tests/fixtures/known-answer/)
+[`crates/bomscan-cli/tests/fixtures/known-answer/`](crates/bomscan-cli/tests/fixtures/known-answer/)
 contiennent des composants aux vulnérabilités connues, par exemple
 `pkg:generic/openssl@3.0.8`, concerné par CVE-2023-2650. Les passer dans chaque
 analyseur utilisé. Si une CVE connue n'apparaît pas et qu'aucun avertissement
@@ -396,25 +396,25 @@ n'est émis, l'analyseur ne voit pas ce type de composant.
 - Les métadonnées du rapport CRA sont passées à chaque appel ; il n'existe pas
   de profil de produit enregistré.
 - `scan --db <path>` est accepté mais pas encore utilisé : les analyses
-  utilisent toujours `~/.shieldbom/vuln.db`.
+  utilisent toujours `~/.bomscan/vuln.db`.
 - Une analyse hors ligne sans base locale s'arrête sur une erreur avec le code
-  de sortie 1, le même que pour des résultats. `shieldbom db info` indique si la
+  de sortie 1, le même que pour des résultats. `bomscan db info` indique si la
   base existe.
 
 ## Langues de l'interface graphique prises en charge
 
-ShieldBOM n'a pas d'interface graphique : c'est un outil en ligne de commande et
+bomscan n'a pas d'interface graphique : c'est un outil en ligne de commande et
 une API HTTP, tous deux en anglais, et les rapports HTML et CRA sont produits en
 anglais. Cette section est volontairement vide.
 
 ## Configuration
 
-| Paramètre               | Type                     | Valeur par défaut           | Rôle                                             |
-| ----------------------- | ------------------------ | --------------------------- | ------------------------------------------------ |
-| `SHIELDBOM_NVD_API_KEY` | variable d'environnement | non définie                 | Clé d'API NVD ; relève la limite de débit de NVD |
-| `SHIELDBOM_API_KEY`     | variable d'environnement | non définie                 | Clé d'API pour `scan --sync` (ou `--api-key`)    |
-| `SHIELDBOM_SERVER_URL`  | variable d'environnement | `https://api.shieldbom.com` | Serveur pour `scan --sync` (ou `--server`)       |
-| `~/.shieldbom/vuln.db`  | fichier                  | créé par `db update`        | Base locale de vulnérabilités pour `--offline`   |
+| Paramètre             | Type                     | Valeur par défaut           | Rôle                                             |
+| --------------------- | ------------------------ | --------------------------- | ------------------------------------------------ |
+| `BOMSCAN_NVD_API_KEY` | variable d'environnement | non définie                 | Clé d'API NVD ; relève la limite de débit de NVD |
+| `BOMSCAN_API_KEY`     | variable d'environnement | non définie                 | Clé d'API pour `scan --sync` (ou `--api-key`)    |
+| `BOMSCAN_SERVER_URL`  | variable d'environnement | `https://api.shieldbom.com` | Serveur pour `scan --sync` (ou `--server`)       |
+| `~/.bomscan/vuln.db`  | fichier                  | créé par `db update`        | Base locale de vulnérabilités pour `--offline`   |
 
 Pour tous les paramètres et toutes les options, voir
 [REFERENCE.md](REFERENCE.md) et le
@@ -479,9 +479,9 @@ cargo clippy -- -D warnings
 
 Ce sont les commandes exécutées par la CI.
 
-L'espace de travail contient trois crates : `crates/shieldbom-core` (analyseurs,
-recherche, rapports), `crates/shieldbom-cli` (le binaire `shieldbom`) et
-`crates/shieldbom-server` (une API HTTP). Outre les tests unitaires et
+L'espace de travail contient trois crates : `crates/bomscan-core` (analyseurs,
+recherche, rapports), `crates/bomscan-cli` (le binaire `bomscan`) et
+`crates/bomscan-server` (une API HTTP). Outre les tests unitaires et
 d'intégration, le dépôt contient des tests de propriétés, des cibles de fuzzing,
 des preuves Kani, des exécutions Miri, des tests de mutation, des bancs d'essai,
 une suite d'API Bruno (`test/bruno`) et une suite de rapports Playwright

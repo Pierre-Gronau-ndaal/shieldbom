@@ -7,11 +7,11 @@ The PlantUML rendering of the same view is
 
 ## Infrastructure level 1
 
-| Node                     | Deployed artifact         | Persistent state                                               |
-| ------------------------ | ------------------------- | -------------------------------------------------------------- |
-| Workstation or CI runner | `shieldbom` binary        | `~/.shieldbom/vuln.db` (only after `db update` or `db import`) |
-| Air-gapped host          | `shieldbom` binary        | `~/.shieldbom/vuln.db`, imported from a file                   |
-| Server host              | `shieldbom-server` binary | `shieldbom-server.db` in the working directory                 |
+| Node                     | Deployed artifact       | Persistent state                                             |
+| ------------------------ | ----------------------- | ------------------------------------------------------------ |
+| Workstation or CI runner | `bomscan` binary        | `~/.bomscan/vuln.db` (only after `db update` or `db import`) |
+| Air-gapped host          | `bomscan` binary        | `~/.bomscan/vuln.db`, imported from a file                   |
+| Server host              | `bomscan-server` binary | `bomscan-server.db` in the working directory                 |
 
 ## Build and release
 
@@ -26,13 +26,13 @@ attaches the archives to a GitHub release:
 | `x86_64-pc-windows-msvc`     | `windows-latest` | `cargo`    | `zip`    |
 
 For every Linux target, the release job runs `scripts/verify_elf_hardening.sh`
-on the built `shieldbom` binary. The job fails if PIE, Full RELRO or the
+on the built `bomscan` binary. The job fails if PIE, Full RELRO or the
 non-executable stack is missing. The CI workflow runs the same check on each
 push to `master` and on each pull request: for the CLI and the server on
 `x86_64-unknown-linux-gnu`, and for the CLI on `aarch64-unknown-linux-musl`.
 
 The release archives contain only the CLI. The server is built from source
-(`cargo build --release -p shieldbom-server`).
+(`cargo build --release -p bomscan-server`).
 
 ## Server operation
 
@@ -40,7 +40,7 @@ The release archives contain only the CLI. The server is built from source
   no flag or environment variable to change it.
 - The server speaks plain HTTP. TLS termination needs a reverse proxy in front
   of it.
-- The database file `shieldbom-server.db` is created in the current working
+- The database file `bomscan-server.db` is created in the current working
   directory at start. The schema is created with `CREATE TABLE IF NOT EXISTS`.
 - `GET /health` returns `ok` and needs no authentication.
 - `RUST_LOG` controls the log level.
@@ -50,10 +50,10 @@ The release archives contain only the CLI. The server is built from source
 - Online scans need outbound HTTPS to `api.osv.dev`, `services.nvd.nist.gov` and
   `www.cisa.gov`. Connect timeouts are 10 s; request timeouts are 30 s for
   OSV.dev and KEV and 60 s for NVD.
-- `SHIELDBOM_NVD_API_KEY` reduces the delay between NVD requests from 6.5 s to
+- `BOMSCAN_NVD_API_KEY` reduces the delay between NVD requests from 6.5 s to
   0.65 s.
-- Offline scans need a database in `~/.shieldbom/vuln.db`. The CLI warns at 7
-  days of age and refuses at 30 days without `--allow-stale`.
+- Offline scans need a database in `~/.bomscan/vuln.db`. The CLI warns at 7 days
+  of age and refuses at 30 days without `--allow-stale`.
 
 ## References
 
@@ -91,4 +91,4 @@ Related documents in this repository:
 - [CI workflow `ci.yml`](../../../.github/workflows/ci.yml)
 - [`scripts/verify_elf_hardening.sh`](../../../scripts/verify_elf_hardening.sh)
 - [ELF hardening check README](../../../scripts/verify_elf_hardening.README.md)
-- [`crates/shieldbom-server/src/main.rs`](../../../crates/shieldbom-server/src/main.rs)
+- [`crates/bomscan-server/src/main.rs`](../../../crates/bomscan-server/src/main.rs)

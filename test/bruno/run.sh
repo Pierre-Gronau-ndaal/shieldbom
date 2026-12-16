@@ -8,7 +8,7 @@
 # Designed for Bash >= 4.4 on Linux (Debian 12/13) and macOS (Homebrew Bash).
 #
 # @file run.sh
-# @brief Run the Bruno API collection against a running shieldbom-server.
+# @brief Run the Bruno API collection against a running bomscan-server.
 # @description
 #   Non-interactive runner for test/bruno (skills/bruno, section "Runner"):
 #
@@ -437,7 +437,7 @@ print_usage() {
 
 
 Run every folder of the Bruno collection in test/bruno/collections against a
-running shieldbom-server. ENVIRONMENT names a file in test/bruno/environments
+running bomscan-server. ENVIRONMENT names a file in test/bruno/environments
 (default: development). Needs npm and node.
 
 Environment variables:

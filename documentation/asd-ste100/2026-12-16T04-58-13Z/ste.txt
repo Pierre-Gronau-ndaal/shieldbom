@@ -1358,7 +1358,7 @@ documentation/Troubleshooting_Guide.md:165:23: error [approved-words] "file" is 
 documentation/Troubleshooting_Guide.md:165:28: warning [approved-words] "is" is not in the dictionary; approved words and technical names only
 documentation/Troubleshooting_Guide.md:165:40: warning [numbers] unit "or" is not in the approved list
 documentation/Troubleshooting_Guide.md:165:57: warning [numbers] unit "to" is not in the approved list
-documentation/Troubleshooting_Guide.md:165:65: warning [procedure-step] step starts with "ShieldBOM"
+documentation/Troubleshooting_Guide.md:165:65: warning [procedure-step] step starts with "bomscan"
 documentation/Troubleshooting_Guide.md:165:75: warning [approved-words] "does" is not in the dictionary; approved words and technical names only
 documentation/Troubleshooting_Guide.md:166:19: warning [approved-words] "formats" is not in the dictionary; approved words and technical names only
 documentation/Troubleshooting_Guide.md:168:9: warning [approved-words] "parser" is not in the dictionary; approved words and technical names only
@@ -2550,7 +2550,7 @@ documentation/Troubleshooting_Guide.md:905:7: warning [approved-words] "grep" is
 documentation/Troubleshooting_Guide.md:906:18: warning [approved-words] "page" is not in the dictionary; approved words and technical names only
 documentation/Troubleshooting_Guide.md:908:9: warning [approved-words] "documents" is not in the dictionary; approved words and technical names only
 documentation/Troubleshooting_Guide.md:908:27: warning [approved-words] "repository" is not in the dictionary; approved words and technical names only
-documentation/Troubleshooting_Guide.md:910:3: warning [procedure-step] step starts with "ShieldBOM"
+documentation/Troubleshooting_Guide.md:910:3: warning [procedure-step] step starts with "bomscan"
 documentation/Troubleshooting_Guide.md:910:3: error [sentence-length] instruction sentence has 21 words; the limit is 20
 documentation/Troubleshooting_Guide.md:910:13: error [approved-words] "reference" is not an approved word
 documentation/Troubleshooting_Guide.md:910:24: warning [approved-words] "commands" is not in the dictionary; approved words and technical names only
@@ -2614,7 +2614,7 @@ documentation/User_Guide.md:17:66: warning [approved-form] "checks" is an unappr
 documentation/User_Guide.md:17:66: warning [approved-words] "checks" is not in the dictionary; approved words and technical names only
 documentation/User_Guide.md:20:5: warning [approved-words] "Vulnerabilities" is not in the dictionary; approved words and technical names only
 documentation/User_Guide.md:20:5: warning [procedure-step] step starts with "Vulnerabilities"
-documentation/User_Guide.md:20:24: warning [procedure-step] step starts with "ShieldBOM"
+documentation/User_Guide.md:20:24: warning [procedure-step] step starts with "bomscan"
 documentation/User_Guide.md:20:57: warning [approved-words] "version" is not in the dictionary; approved words and technical names only
 documentation/User_Guide.md:20:70: warning [approved-words] "package" is not in the dictionary; approved words and technical names only
 documentation/User_Guide.md:20:78: warning [abbreviation] abbreviation "URL" is not in the dictionary; approved abbreviations only
@@ -2625,7 +2625,7 @@ documentation/User_Guide.md:21:44: warning [approved-words] "public" is not in t
 documentation/User_Guide.md:21:51: warning [approved-words] "vulnerability" is not in the dictionary; approved words and technical names only
 documentation/User_Guide.md:22:5: warning [approved-words] "Licenses" is not in the dictionary; approved words and technical names only
 documentation/User_Guide.md:22:5: warning [procedure-step] step starts with "Licenses"
-documentation/User_Guide.md:22:17: warning [procedure-step] step starts with "ShieldBOM"
+documentation/User_Guide.md:22:17: warning [procedure-step] step starts with "bomscan"
 documentation/User_Guide.md:22:33: warning [approved-words] "copyleft" is not in the dictionary; approved words and technical names only
 documentation/User_Guide.md:22:42: warning [approved-words] "licenses" is not in the dictionary; approved words and technical names only
 documentation/User_Guide.md:22:60: warning [approved-words] "licenses" is not in the dictionary; approved words and technical names only
@@ -3360,7 +3360,7 @@ documentation/User_Guide.md:567:3: warning [approved-words] "curl" is not in the
 documentation/User_Guide.md:567:3: warning [procedure-step] step starts with "curl"
 documentation/User_Guide.md:569:9: warning [approved-words] "documents" is not in the dictionary; approved words and technical names only
 documentation/User_Guide.md:569:27: warning [approved-words] "repository" is not in the dictionary; approved words and technical names only
-documentation/User_Guide.md:571:3: warning [procedure-step] step starts with "ShieldBOM"
+documentation/User_Guide.md:571:3: warning [procedure-step] step starts with "bomscan"
 documentation/User_Guide.md:571:13: error [approved-words] "reference" is not an approved word
 documentation/User_Guide.md:571:24: warning [approved-words] "commands" is not in the dictionary; approved words and technical names only
 documentation/User_Guide.md:571:34: warning [approved-form] "options" is an unapproved form of "option"

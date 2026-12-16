@@ -1,11 +1,11 @@
 # Architecture Communication Canvas
 
-The elevator pitch of the ShieldBOM architecture, on one page. Template:
+The elevator pitch of the bomscan architecture, on one page. Template:
 <https://canvas.arc42.org/architecture-communication-canvas> (CC BY-SA 4.0). The
 full detail is in the arc42 sections under [`../en/`](../en/). Keep this file in
 sync with the `.drawio`, `.svg` and `.png` siblings.
 
-> System: ShieldBOM · Version: 0.3.5 · Date: 2026-12-16
+> System: bomscan · Version: 0.3.5 · Date: 2026-12-16
 
 ## Requirements
 
@@ -45,14 +45,14 @@ sync with the `.drawio`, `.svg` and `.png` siblings.
 - Out: report on stdout, exit code 0/1/2
 - HTTPS: OSV.dev query API, NVD CVE API 2.0,
 - CISA KEV JSON feed
-- Optional: shieldbom-server HTTP API
+- Optional: bomscan-server HTTP API
 
 ### Components/Modules
 
-- shieldbom-core: parser, vuln, db, license,
+- bomscan-core: parser, vuln, db, license,
 - report, models, version, http
-- shieldbom (CLI): cli.rs, main.rs, init.rs
-- shieldbom-server: routes, db.rs, errors.rs
+- bomscan (CLI): cli.rs, main.rs, init.rs
+- bomscan-server: routes, db.rs, errors.rs
 
 ### Technologies
 

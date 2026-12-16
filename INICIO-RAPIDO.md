@@ -1,6 +1,6 @@
-# Inicio rápido de ShieldBOM
+# Inicio rápido de bomscan
 
-Esta guía compila ShieldBOM desde el código fuente y ejecuta una primera
+Esta guía compila bomscan desde el código fuente y ejecuta una primera
 comprobación y un primer análisis del SBOM de ejemplo incluido en el
 repositorio.
 
@@ -23,33 +23,33 @@ Estos pasos no requieren permisos de administrador.
 
    ```bash
    git clone https://github.com/Pierre-Gronau-ndaal/shieldbom.git
-   cd shieldbom
+   cd bomscan
    ```
 
-2. Compilar el binario `shieldbom`:
+2. Compilar el binario `bomscan`:
 
    ```bash
-   cargo build --release --locked -p shieldbom
+   cargo build --release --locked -p bomscan
    ```
 
-   La compilación deja el binario en `target/release/shieldbom`.
+   La compilación deja el binario en `target/release/bomscan`.
 
 ## Comprobar la instalación
 
 Mostrar la versión:
 
 ```bash
-./target/release/shieldbom --version
+./target/release/bomscan --version
 ```
 
-El comando muestra el nombre y la versión, por ejemplo `shieldbom 0.3.5`.
+El comando muestra el nombre y la versión, por ejemplo `bomscan 0.3.5`.
 
 ## Primeros pasos
 
 1. Comprobar el SBOM de ejemplo. Este paso no usa la red:
 
    ```bash
-   ./target/release/shieldbom validate examples/smart-gateway-firmware.spdx.json
+   ./target/release/bomscan validate examples/smart-gateway-firmware.spdx.json
    ```
 
    El comando muestra `Valid SPDX 2.3 (JSON) with 9 components`.
@@ -57,7 +57,7 @@ El comando muestra el nombre y la versión, por ejemplo `shieldbom 0.3.5`.
 2. Analizar el SBOM de ejemplo. Este paso usa la red:
 
    ```bash
-   ./target/release/shieldbom scan examples/smart-gateway-firmware.spdx.json
+   ./target/release/bomscan scan examples/smart-gateway-firmware.spdx.json
    ```
 
    El comando muestra las vulnerabilidades y los problemas de licencias en una
@@ -68,7 +68,7 @@ El comando muestra el nombre y la versión, por ejemplo `shieldbom 0.3.5`.
 3. Escribir el resultado en formato JSON en un archivo:
 
    ```bash
-   ./target/release/shieldbom scan examples/smart-gateway-firmware.spdx.json --format json > scan.json
+   ./target/release/bomscan scan examples/smart-gateway-firmware.spdx.json --format json > scan.json
    ```
 
 ## Configuración
@@ -77,7 +77,7 @@ Sin clave de API de NVD, cada consulta a NVD tarda unos 6,5 segundos por
 componente. Para acelerarlas, definir la clave antes del análisis:
 
 ```bash
-export SHIELDBOM_NVD_API_KEY="<your-nvd-api-key>"
+export BOMSCAN_NVD_API_KEY="<your-nvd-api-key>"
 ```
 
 Sustituir `<your-nvd-api-key>` por la clave enviada por NVD.
@@ -96,17 +96,17 @@ Sustituir `<your-nvd-api-key>` por la clave enviada por NVD.
 
 ## Desinstalación
 
-Para quitar el software, borrar el directorio clonado `shieldbom`.
+Para quitar el software, borrar el directorio clonado `bomscan`.
 
-`shieldbom db update` escribe la base de datos local de vulnerabilidades en
-`~/.shieldbom/vuln.db`. Borrar el clon no elimina este archivo.
+`bomscan db update` escribe la base de datos local de vulnerabilidades en
+`~/.bomscan/vuln.db`. Borrar el clon no elimina este archivo.
 
 > **AVISO:** El siguiente comando borra la base de datos local de
 > vulnerabilidades. Los análisis sin conexión no son posibles hasta volver a
-> ejecutar `shieldbom db update` o `shieldbom db import`.
+> ejecutar `bomscan db update` o `bomscan db import`.
 
 ```bash
-rm -r ~/.shieldbom
+rm -r ~/.bomscan
 ```
 
 ## Referencias
@@ -123,11 +123,11 @@ rm -r ~/.shieldbom
 - [NVD CVE API 2.0](https://nvd.nist.gov/developers/vulnerabilities): la API de
   NVD que consulta el análisis.
 - [Solicitud de clave de API de NVD](https://nvd.nist.gov/developers/request-an-api-key):
-  dónde obtener una clave para `SHIELDBOM_NVD_API_KEY`.
+  dónde obtener una clave para `BOMSCAN_NVD_API_KEY`.
 - [CISA Known Exploited Vulnerabilities catalog](https://www.cisa.gov/known-exploited-vulnerabilities-catalog):
   el catálogo que descarga el análisis.
 - [README.md](README.md), [REFERENCE.md](REFERENCE.md),
   [Guía de usuario](documentation/User_Guide.md),
   [Guía de administración](documentation/Administrator_Guide.md) y
   [Guía de solución de problemas](documentation/Troubleshooting_Guide.md): los
-  documentos de ShieldBOM relacionados.
+  documentos de bomscan relacionados.

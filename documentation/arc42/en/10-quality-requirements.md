@@ -25,10 +25,10 @@
 | Q5  | Random bytes are given to any of the four parsers.                 | No panic; parsed names satisfy the sanitization invariant.                                     | `fuzz_drive`, proptest, cargo-fuzz, honggfuzz, AFL++, test-fuzz |
 | Q6  | An account requests a scan ID that belongs to another account.     | HTTP 404 `scan <id> not found`.                                                                | Bruno collection in `test/bruno`                                |
 | Q7  | A Linux release binary is built.                                   | PIE, Full RELRO and NX are present, or the build fails.                                        | `scripts/verify_elf_hardening.sh` in CI and release             |
-| Q8  | A pipeline runs `shieldbom scan` with `--format sarif`.            | SARIF 2.1.0 on standard output; disclaimer on standard error; exit code 0, 1 or 2.             | SARIF tests in `report/sarif.rs`                                |
+| Q8  | A pipeline runs `bomscan scan` with `--format sarif`.              | SARIF 2.1.0 on standard output; disclaimer on standard error; exit code 0, 1 or 2.             | SARIF tests in `report/sarif.rs`                                |
 | Q9  | An air-gapped host gets an exported database.                      | `db import` validates the tables, installs the file, `scan --offline` works.                   | Tests in `db/mod.rs`                                            |
 | Q10 | The network silently drops packets to OSV.dev.                     | After 3 unreachable-host failures the remaining components are gaps without further requests.  | `test_unreachable_streak`                                       |
-| Q11 | A developer changes a condition in `shieldbom-core`.               | cargo-mutants detects the change; the mutation score floor is 90 %.                            | `mutants` job in `deep-testing.yml`                             |
+| Q11 | A developer changes a condition in `bomscan-core`.                 | cargo-mutants detects the change; the mutation score floor is 90 %.                            | `mutants` job in `deep-testing.yml`                             |
 | Q12 | A client sends `GET /api/v1/scans?limit=-1`.                       | The limit is clamped to 1 to 100, so the page cap holds.                                       | `page_bounds_*` tests in `routes/scans.rs`                      |
 | Q13 | An HTML or CRA report shows an SBOM field with `<script>`.         | The text is HTML-escaped by Tera; the Playwright and axe suite checks the rendered reports.    | Tests in `report/html.rs`, `test/playwright`                    |
 
@@ -64,12 +64,12 @@ Related documents in this repository:
 - [Section 1: introduction and goals](01-introduction-and-goals.md)
 - [Section 8: cross-cutting concepts](08-cross-cutting-concepts.md)
 - [Test sequences](../../Test_Sequences.md)
-- [`crates/shieldbom-core/src/vuln/mod.rs`](../../../crates/shieldbom-core/src/vuln/mod.rs)
-- [`crates/shieldbom-core/src/parser/cyclonedx.rs`](../../../crates/shieldbom-core/src/parser/cyclonedx.rs)
-- [`crates/shieldbom-core/src/report/sarif.rs`](../../../crates/shieldbom-core/src/report/sarif.rs)
-- [`crates/shieldbom-core/src/report/html.rs`](../../../crates/shieldbom-core/src/report/html.rs)
-- [`crates/shieldbom-core/src/db/mod.rs`](../../../crates/shieldbom-core/src/db/mod.rs)
-- [`crates/shieldbom-server/src/routes/scans.rs`](../../../crates/shieldbom-server/src/routes/scans.rs)
+- [`crates/bomscan-core/src/vuln/mod.rs`](../../../crates/bomscan-core/src/vuln/mod.rs)
+- [`crates/bomscan-core/src/parser/cyclonedx.rs`](../../../crates/bomscan-core/src/parser/cyclonedx.rs)
+- [`crates/bomscan-core/src/report/sarif.rs`](../../../crates/bomscan-core/src/report/sarif.rs)
+- [`crates/bomscan-core/src/report/html.rs`](../../../crates/bomscan-core/src/report/html.rs)
+- [`crates/bomscan-core/src/db/mod.rs`](../../../crates/bomscan-core/src/db/mod.rs)
+- [`crates/bomscan-server/src/routes/scans.rs`](../../../crates/bomscan-server/src/routes/scans.rs)
 - [`scripts/verify_elf_hardening.sh`](../../../scripts/verify_elf_hardening.sh)
 - [Deep-testing workflow `deep-testing.yml`](../../../.github/workflows/deep-testing.yml)
 - [Bruno API suite README](../../../test/bruno/run.README.md)

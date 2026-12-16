@@ -21,24 +21,24 @@ It is checked by hand, see [Verification](#verification).
 │       └── release.yml      # Release builds and GitHub release
 ├── assets/                  # Images used by README.md (demo.gif)
 ├── crates/                  # Rust workspace members
-│   ├── shieldbom-cli/       # Package and binary `shieldbom` (CLI)
+│   ├── bomscan-cli/       # Package and binary `bomscan` (CLI)
 │   │   ├── src/             # cli.rs (arguments), init.rs, main.rs
 │   │   └── tests/           # Known-answer tests against live APIs
-│   ├── shieldbom-core/      # Library: parsers, matching, licences, reports
+│   ├── bomscan-core/      # Library: parsers, matching, licences, reports
 │   │   ├── src/             # db, license, parser, report, vuln modules
 │   │   ├── tests/           # proptest suites
 │   │   ├── benches/         # criterion benchmarks
 │   │   ├── fuzz/            # cargo-fuzz targets and corpus
 │   │   ├── afl/             # AFL++ targets
 │   │   └── hfuzz/           # honggfuzz targets
-│   └── shieldbom-server/    # HTTP API server (axum, SQLite)
+│   └── bomscan-server/    # HTTP API server (axum, SQLite)
 │       └── src/             # main.rs, db.rs, errors.rs, routes/
 ├── csaf/                    # CSAF security advisories
 │   └── 2026/                # One directory per advisory, with checksums
 ├── examples/                # Example SPDX and CycloneDX SBOMs
 ├── scripts/                 # Bash scripts with sibling README and bats test
 ├── test/
-│   ├── bruno/               # Bruno API suite for shieldbom-server
+│   ├── bruno/               # Bruno API suite for bomscan-server
 │   ├── fixtures/            # Test data (vulnerability database, SBOM)
 │   └── playwright/          # Playwright and axe suite for HTML/CRA reports
 ├── .gitignore
@@ -73,9 +73,8 @@ It is checked by hand, see [Verification](#verification).
 
 ## Rationale
 
-- The library (`shieldbom-core`) is a crate of its own, so the CLI, the server
-  and other programs can use it. The server is not published
-  (`publish = false`).
+- The library (`bomscan-core`) is a crate of its own, so the CLI, the server and
+  other programs can use it. The server is not published (`publish = false`).
 - The cargo-fuzz, AFL++ and honggfuzz harnesses are separate Cargo projects with
   their own `Cargo.lock`. They are not workspace members, so their tools are not
   needed for a normal build.

@@ -1,10 +1,10 @@
 flowchart TB
-  subgraph clic["crate shieldbom (binary shieldbom)"]
+  subgraph clic["crate bomscan (binary bomscan)"]
     clirs["cli.rs<br/>clap arguments"]
     mainrs["main.rs<br/>command dispatch, --sync client"]
-    initrs["init.rs<br/>CI workflow + shieldbom.toml"]
+    initrs["init.rs<br/>CI workflow + bomscan.toml"]
   end
-  subgraph core["crate shieldbom-core (library)"]
+  subgraph core["crate bomscan-core (library)"]
     parser["parser<br/>SPDX, CycloneDX"]
     vuln["vuln<br/>osv, nvd, kev, routing, dedup"]
     db["db<br/>local SQLite vuln.db"]
@@ -14,7 +14,7 @@ flowchart TB
     version["version<br/>version comparison"]
     http["http<br/>rustls + ring, bundled roots"]
   end
-  subgraph srv["crate shieldbom-server (binary)"]
+  subgraph srv["crate bomscan-server (binary)"]
     routes["routes<br/>auth, scans, health"]
     sdb["db.rs<br/>schema, API keys"]
     errs["errors.rs<br/>ApiError to JSON"]

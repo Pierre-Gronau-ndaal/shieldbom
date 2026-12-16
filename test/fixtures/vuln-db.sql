@@ -1,8 +1,8 @@
 -- Fixture vulnerability database for the Playwright and Bruno suites.
 -- Build:  sqlite3 vuln.db < test/fixtures/vuln-db.sql
--- Then:   HOME=<tmp> shieldbom db import vuln.db
---         HOME=<tmp> shieldbom scan <sbom> --offline --allow-stale ...
--- Same schema as init_schema in crates/shieldbom-core/src/db/mod.rs. The
+-- Then:   HOME=<tmp> bomscan db import vuln.db
+--         HOME=<tmp> bomscan scan <sbom> --offline --allow-stale ...
+-- Same schema as init_schema in crates/bomscan-core/src/db/mod.rs. The
 -- data is fixed so the rendered reports are deterministic; the IDs are
 -- fixture IDs, not real advisories.
 
@@ -33,9 +33,9 @@ CREATE TABLE metadata (
 INSERT INTO vulnerabilities (id, summary, severity, score, affected_package, affected_versions, purl) VALUES
   ('FIXTURE-0001', 'Fixture: critical heap overflow in zlib', 'CRITICAL', 9.8, 'zlib', '1.2.13', 'pkg:generic/zlib@1.2.13'),
   ('FIXTURE-0002', 'Fixture: high-severity flaw in OpenSSL', 'HIGH', 7.5, 'openssl', '3.0.8', 'pkg:generic/openssl@3.0.8'),
-  ('FIXTURE-XSS', '<script>window.__shieldbomXss = 1</script><img src=x onerror="window.__shieldbomXss = 2">', 'MEDIUM', 5.0, 'xss-probe', '1.0.0', 'pkg:generic/xss-probe@1.0.0');
+  ('FIXTURE-XSS', '<script>window.__bomscanXss = 1</script><img src=x onerror="window.__bomscanXss = 2">', 'MEDIUM', 5.0, 'xss-probe', '1.0.0', 'pkg:generic/xss-probe@1.0.0');
 
 INSERT INTO metadata (key, value) VALUES
   ('last_updated', '2026-01-01T00:00:00Z'),
   ('record_count', '3'),
-  ('source', 'shieldbom test fixture');
+  ('source', 'bomscan test fixture');

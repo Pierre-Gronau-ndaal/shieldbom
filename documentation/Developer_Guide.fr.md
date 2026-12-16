@@ -1,43 +1,43 @@
-# Guide du développeur ShieldBOM
+# Guide du développeur bomscan
 
-Ce guide s'adresse aux personnes qui modifient le code source de ShieldBOM. Il
+Ce guide s'adresse aux personnes qui modifient le code source de bomscan. Il
 décrit l'organisation du workspace, les conventions de code, les principes de
 conception et chaque niveau de test de ce dépôt, avec les commandes exactes pour
 les exécuter.
 
 ## Vue d'ensemble de l'architecture
 
-ShieldBOM est un workspace Rust composé de trois crates membres. Le fichier
+bomscan est un workspace Rust composé de trois crates membres. Le fichier
 `Cargo.toml` à la racine fixe la version commune (0.3.5), l'édition (2021), la
 licence et toutes les versions de dépendances dans `[workspace.dependencies]`.
 Les crates membres en héritent avec `workspace = true`.
 
-| Crate              | Chemin                    | Type         | Responsabilité                                                                                                                                                                 |
-| ------------------ | ------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `shieldbom-core`   | `crates/shieldbom-core`   | bibliothèque | Analyseurs SBOM (SPDX JSON et tag-value, CycloneDX JSON et XML), recherche de vulnérabilités (OSV.dev, NVD, CISA KEV), contrôle des licences, rapports, base de données locale |
-| `shieldbom`        | `crates/shieldbom-cli`    | binaire      | La ligne de commande `shieldbom` : `scan`, `validate`, `db`, `init` et `version`                                                                                               |
-| `shieldbom-server` | `crates/shieldbom-server` | binaire      | L'API HTTP axum qui enregistre les rapports d'analyse par compte dans SQLite ; non publiée sur crates.io                                                                       |
+| Crate            | Chemin                  | Type         | Responsabilité                                                                                                                                                                 |
+| ---------------- | ----------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `bomscan-core`   | `crates/bomscan-core`   | bibliothèque | Analyseurs SBOM (SPDX JSON et tag-value, CycloneDX JSON et XML), recherche de vulnérabilités (OSV.dev, NVD, CISA KEV), contrôle des licences, rapports, base de données locale |
+| `bomscan`        | `crates/bomscan-cli`    | binaire      | La ligne de commande `bomscan` : `scan`, `validate`, `db`, `init` et `version`                                                                                                 |
+| `bomscan-server` | `crates/bomscan-server` | binaire      | L'API HTTP axum qui enregistre les rapports d'analyse par compte dans SQLite ; non publiée sur crates.io                                                                       |
 
 ### Frontières entre les crates
 
-- `shieldbom-core` contient toute la logique métier. Ses modules sont `parser`,
+- `bomscan-core` contient toute la logique métier. Ses modules sont `parser`,
   `vuln` (`osv`, `nvd`, `kev`), `license`, `version`, `report` (tableau, JSON,
   SARIF, HTML, rapport EU CRA et badge), `db`, `models`, `errors` et `http`.
-- `shieldbom-core` a une seule fonctionnalité optionnelle, `cli` (active par
+- `bomscan-core` a une seule fonctionnalité optionnelle, `cli` (active par
   défaut). Elle dérive seulement `clap::ValueEnum` pour le format de sortie des
   rapports. Les crates de fuzzing utilisent la bibliothèque avec
   `default-features = false`.
-- `shieldbom` (la CLI) analyse les arguments dans `src/cli.rs`, génère la
-  structure du projet dans `src/init.rs` et appelle `shieldbom-core` depuis
+- `bomscan` (la CLI) analyse les arguments dans `src/cli.rs`, génère la
+  structure du projet dans `src/init.rs` et appelle `bomscan-core` depuis
   `src/main.rs`. Elle ne contient aucune logique d'analyse ni de recherche.
-- `shieldbom-server` n'utilise de `shieldbom-core` que le type
+- `bomscan-server` n'utilise de `bomscan-core` que le type
   `models::AnalysisReport`. Les routes sont dans `src/routes/` (`auth.rs`,
   `scans.rs`, `mod.rs`), le stockage dans `src/db.rs` et la traduction des
   erreurs dans `src/errors.rs`.
-- Chaque requête HTTPS sortante passe par `shieldbom-core/src/http.rs`.
+- Chaque requête HTTPS sortante passe par `bomscan-core/src/http.rs`.
 
 Les cibles de fuzzing se trouvent dans trois workspaces Cargo distincts sous
-`crates/shieldbom-core/` : `fuzz/` (cargo-fuzz), `hfuzz/` (honggfuzz) et `afl/`
+`crates/bomscan-core/` : `fuzz/` (cargo-fuzz), `hfuzz/` (honggfuzz) et `afl/`
 (AFL++). Chacun a son propre `Cargo.lock`, de sorte que les dépendances de
 fuzzing n'entrent jamais dans le workspace principal.
 
@@ -58,7 +58,7 @@ modification.
 - **Sortie assainie.** Chaque analyseur fait passer les noms de composants par
   `sanitize_component_name`, qui supprime les séquences de traversée de
   répertoires. Les corps de fuzzing vérifient cet invariant.
-- **Un corps de fuzzing par analyseur.** `shieldbom_core::parser::fuzz_drive`
+- **Un corps de fuzzing par analyseur.** `bomscan_core::parser::fuzz_drive`
   contient une fonction par analyseur. Les quatre moteurs de fuzzing et la suite
   proptest appellent la même fonction.
 - **Confiance figée.** Les clients HTTP utilisent rustls avec le fournisseur
@@ -98,7 +98,7 @@ cargo clippy -- -D warnings
 ### Configuration des lints
 
 Le `Cargo.toml` racine n'a pas de table `[workspace.lints]`. Le seul réglage de
-lint se trouve dans `crates/shieldbom-core/Cargo.toml` : il déclare `cfg(kani)`
+lint se trouve dans `crates/bomscan-core/Cargo.toml` : il déclare `cfg(kani)`
 comme configuration attendue, afin que les harnais de preuve Kani ne déclenchent
 pas l'avertissement `unexpected_cfgs`.
 
@@ -152,16 +152,16 @@ Le dépôt ne configure ni `cargo audit` ni `cargo deny` : il n'existe ni
 | Niveau                           | Outil                     | Emplacement                                   | Exécuté en CI                         |
 | -------------------------------- | ------------------------- | --------------------------------------------- | ------------------------------------- |
 | Tests unitaires et d'intégration | `cargo test`              | toutes les crates                             | `ci.yml`, chaque push et PR           |
-| Tests fondés sur les propriétés  | proptest                  | `crates/shieldbom-core/tests/`                | `ci.yml` ; passe longue chaque nuit   |
-| Tests à réponse connue en ligne  | `cargo test -- --ignored` | `crates/shieldbom-cli/tests/`                 | non                                   |
-| Fuzzing (libFuzzer)              | cargo-fuzz                | `crates/shieldbom-core/fuzz/`                 | `deep-testing.yml`, chaque nuit       |
-| Fuzzing (honggfuzz)              | cargo-hongg               | `crates/shieldbom-core/hfuzz/`                | `deep-testing.yml`, compilation seule |
-| Fuzzing (AFL++)                  | cargo-afl                 | `crates/shieldbom-core/afl/`                  | `deep-testing.yml`, compilation seule |
+| Tests fondés sur les propriétés  | proptest                  | `crates/bomscan-core/tests/`                  | `ci.yml` ; passe longue chaque nuit   |
+| Tests à réponse connue en ligne  | `cargo test -- --ignored` | `crates/bomscan-cli/tests/`                   | non                                   |
+| Fuzzing (libFuzzer)              | cargo-fuzz                | `crates/bomscan-core/fuzz/`                   | `deep-testing.yml`, chaque nuit       |
+| Fuzzing (honggfuzz)              | cargo-hongg               | `crates/bomscan-core/hfuzz/`                  | `deep-testing.yml`, compilation seule |
+| Fuzzing (AFL++)                  | cargo-afl                 | `crates/bomscan-core/afl/`                    | `deep-testing.yml`, compilation seule |
 | Fuzzing (test-fuzz)              | cargo-test-fuzz 8.1.1     | `parser::fuzz_drive::tf_*`                    | `deep-testing.yml`, 60 s par cible    |
 | Vérification de modèles          | Kani 0.68.0               | `version.rs`, module `proofs`                 | `deep-testing.yml`, chaque nuit       |
-| Comportement indéfini            | Miri                      | modules purs de `shieldbom-core`              | `deep-testing.yml`, chaque nuit       |
-| Tests de mutation                | cargo-mutants             | `shieldbom-core`                              | `deep-testing.yml`, seuil de 90 %     |
-| Bancs d'essai                    | criterion                 | `crates/shieldbom-core/benches/sbom.rs`       | non                                   |
+| Comportement indéfini            | Miri                      | modules purs de `bomscan-core`                | `deep-testing.yml`, chaque nuit       |
+| Tests de mutation                | cargo-mutants             | `bomscan-core`                                | `deep-testing.yml`, seuil de 90 %     |
+| Bancs d'essai                    | criterion                 | `crates/bomscan-core/benches/sbom.rs`         | non                                   |
 | Contrat de l'API HTTP            | Bruno                     | `test/bruno/`                                 | `ci.yml`                              |
 | Rendu des rapports et a11y       | Playwright avec axe-core  | `test/playwright/`                            | `ci.yml`                              |
 | Scripts shell                    | bash -n, ShellCheck, bats | `scripts/`, `test/bruno/`, `test/playwright/` | `ci.yml`                              |
@@ -191,12 +191,12 @@ Les suites proptest exécutent 512 ou 1 024 cas lors d'une exécution normale.
 Pour la passe longue de la tâche nocturne, définir `PROPTEST_CASES` :
 
 ```bash
-PROPTEST_CASES=4096 cargo test -p shieldbom-core --test proptest_version --test proptest_license --test proptest_parser
+PROPTEST_CASES=4096 cargo test -p bomscan-core --test proptest_version --test proptest_license --test proptest_parser
 ```
 
 ### Tests à réponse connue en ligne
 
-Les tests à réponse connue de `crates/shieldbom-cli/tests/known_answer_live.rs`
+Les tests à réponse connue de `crates/bomscan-cli/tests/known_answer_live.rs`
 analysent de petits SBOM auprès des services en ligne OSV.dev, NVD et CISA KEV.
 Ils vérifient que des CVE précises sont signalées ou non.
 
@@ -205,14 +205,14 @@ test à des services externes. Ne les exécuter que sur un hôte autorisé à jo
 ces services.
 
 ```bash
-cargo test -p shieldbom --test known_answer_live -- --ignored --test-threads=1
+cargo test -p bomscan --test known_answer_live -- --ignored --test-threads=1
 ```
 
 ## Exécuter les moteurs de fuzzing
 
 Les quatre moteurs testent les mêmes quatre cibles d'analyseur :
 `cyclonedx_json`, `cyclonedx_xml`, `spdx_json` et `spdx_tag_value`. Le corpus
-initial se trouve dans `crates/shieldbom-core/fuzz/corpus/fuzz_<target>/`. Les
+initial se trouve dans `crates/bomscan-core/fuzz/corpus/fuzz_<target>/`. Les
 tâches de CI des moteurs de fuzzing utilisent la chaîne d'outils nightly.
 
 ### cargo-fuzz (libFuzzer)
@@ -226,7 +226,7 @@ tâches de CI des moteurs de fuzzing utilisent la chaîne d'outils nightly.
 2. Aller dans la crate principale.
 
    ```bash
-   cd crates/shieldbom-core
+   cd crates/bomscan-core
    ```
 
 3. Tester une cible pendant une durée fixe. Cet exemple dure 60 secondes.
@@ -235,7 +235,7 @@ tâches de CI des moteurs de fuzzing utilisent la chaîne d'outils nightly.
    cargo +nightly fuzz run fuzz_cyclonedx_json -- -max_total_time=60
    ```
 
-Un plantage est écrit dans `crates/shieldbom-core/fuzz/artifacts/`. La tâche
+Un plantage est écrit dans `crates/bomscan-core/fuzz/artifacts/`. La tâche
 nocturne teste chaque cible pendant 15 minutes.
 
 ### honggfuzz
@@ -255,7 +255,7 @@ nocturne teste chaque cible pendant 15 minutes.
 3. Aller dans le workspace honggfuzz.
 
    ```bash
-   cd crates/shieldbom-core/hfuzz
+   cd crates/bomscan-core/hfuzz
    ```
 
 4. Tester une cible.
@@ -275,7 +275,7 @@ nocturne teste chaque cible pendant 15 minutes.
 2. Aller dans le workspace AFL++.
 
    ```bash
-   cd crates/shieldbom-core/afl
+   cd crates/bomscan-core/afl
    ```
 
 3. Compiler AFL++ et les cibles.
@@ -306,13 +306,13 @@ développement `test-fuzz` (8.1.1).
 2. Capturer le corpus à partir des fichiers initiaux.
 
    ```bash
-   cargo test -p shieldbom-core --lib parser::tests::test_fuzz_wrappers
+   cargo test -p bomscan-core --lib parser::tests::test_fuzz_wrappers
    ```
 
 3. Tester une enveloppe pendant 60 secondes.
 
    ```bash
-   cargo test-fuzz -p shieldbom-core --exact --target tf_spdx_json --max-total-time 60
+   cargo test-fuzz -p bomscan-core --exact --target tf_spdx_json --max-total-time 60
    ```
 
 ## Exécuter les vérifications formelles et dynamiques
@@ -320,8 +320,7 @@ développement `test-fuzz` (8.1.1).
 ### Preuves Kani
 
 Les harnais de preuve se trouvent dans le module `proofs` de
-`crates/shieldbom-core/src/version.rs`. Ils ne sont compilés que sous
-`cfg(kani)`.
+`crates/bomscan-core/src/version.rs`. Ils ne sont compilés que sous `cfg(kani)`.
 
 1. Installer Kani dans la version figée.
 
@@ -338,7 +337,7 @@ Les harnais de preuve se trouvent dans le module `proofs` de
 3. Aller dans la crate principale.
 
    ```bash
-   cd crates/shieldbom-core
+   cd crates/bomscan-core
    ```
 
 4. Exécuter toutes les preuves.
@@ -362,7 +361,7 @@ entrées sont marqués `#[cfg_attr(miri, ignore)]`.
 2. Exécuter les tests sous Miri.
 
    ```bash
-   MIRIFLAGS=-Zmiri-disable-isolation PROPTEST_CASES=16 cargo +nightly miri test -p shieldbom-core --lib -- version:: license:: parser:: --skip auto_generate --skip test_fuzz_wrappers
+   MIRIFLAGS=-Zmiri-disable-isolation PROPTEST_CASES=16 cargo +nightly miri test -p bomscan-core --lib -- version:: license:: parser:: --skip auto_generate --skip test_fuzz_wrappers
    ```
 
 ### cargo-mutants
@@ -370,7 +369,7 @@ entrées sont marqués `#[cfg_attr(miri, ignore)]`.
 La configuration se trouve dans `.cargo/mutants.toml`. Elle utilise le profil
 Cargo `mutants` du `Cargo.toml` racine et exécute les tests avec cargo-nextest.
 Les tests, les bancs d'essai, les enveloppes de fuzzing et les preuves Kani sont
-exclus. La tâche nocturne échoue si le score de mutation de `shieldbom-core` est
+exclus. La tâche nocturne échoue si le score de mutation de `bomscan-core` est
 inférieur à 90 %.
 
 1. Installer cargo-mutants et cargo-nextest.
@@ -382,7 +381,7 @@ inférieur à 90 %.
 2. Exécuter les mutants de la crate principale.
 
    ```bash
-   cargo mutants -p shieldbom-core -j 4 --no-shuffle
+   cargo mutants -p bomscan-core -j 4 --no-shuffle
    ```
 
 Les résultats se trouvent dans `mutants.out/`. Le fichier
@@ -391,7 +390,7 @@ expirés et non viables.
 
 ## Exécuter les bancs d'essai
 
-Les bancs d'essai criterion de `crates/shieldbom-core/benches/sbom.rs` mesurent
+Les bancs d'essai criterion de `crates/bomscan-core/benches/sbom.rs` mesurent
 les chemins critiques d'une analyse avec 10, 100, 1 000 et 10 000 composants.
 Ils servent à comparer une modification à une référence enregistrée, sur une
 machine au repos. Ils ne doivent pas servir de condition de fusion.
@@ -399,7 +398,7 @@ machine au repos. Ils ne doivent pas servir de condition de fusion.
 1. Enregistrer une référence avant la modification.
 
    ```bash
-   cargo bench -p shieldbom-core --bench sbom -- --save-baseline before
+   cargo bench -p bomscan-core --bench sbom -- --save-baseline before
    ```
 
 2. Effectuer la modification.
@@ -407,7 +406,7 @@ machine au repos. Ils ne doivent pas servir de condition de fusion.
 3. Comparer avec la référence.
 
    ```bash
-   cargo bench -p shieldbom-core --bench sbom -- --baseline before
+   cargo bench -p bomscan-core --bench sbom -- --baseline before
    ```
 
 ## Exécuter les suites de bout en bout
@@ -415,19 +414,19 @@ machine au repos. Ils ne doivent pas servir de condition de fusion.
 ### Tests de l'API avec Bruno
 
 La collection Bruno de `test/bruno/collections/` vérifie le contrat HTTP de
-`shieldbom-server` dans trois dossiers : `auth`, `health` et `scans`. Le script
+`bomscan-server` dans trois dossiers : `auth`, `health` et `scans`. Le script
 `test/bruno/run.sh` ne démarre pas le serveur. Il nécessite `node` et `npm` et
 exécute la CLI Bruno figée (`@usebruno/cli@3.2.2`) via `npm`. Toutes les options
 figurent dans la [référence du script](../test/bruno/run.README.md).
 
-Le serveur crée `shieldbom-server.db` dans son répertoire de travail et écoute
-sur le port 3000. Le démarrer dans un répertoire temporaire, afin que la base de
+Le serveur crée `bomscan-server.db` dans son répertoire de travail et écoute sur
+le port 3000. Le démarrer dans un répertoire temporaire, afin que la base de
 test ne pollue pas le clone.
 
 1. Compiler le serveur.
 
    ```bash
-   cargo build --locked -p shieldbom-server
+   cargo build --locked -p bomscan-server
    ```
 
 2. Mémoriser le chemin du dépôt.
@@ -445,7 +444,7 @@ test ne pollue pas le clone.
 4. Démarrer le serveur en arrière-plan.
 
    ```bash
-   "${repo}/target/debug/shieldbom-server" &
+   "${repo}/target/debug/bomscan-server" &
    ```
 
 5. Revenir dans le dépôt.
@@ -490,7 +489,7 @@ développement local et exécute la suite. Il nécessite `node`, `sqlite3`,
 1. Compiler la CLI.
 
    ```bash
-   cargo build --locked -p shieldbom
+   cargo build --locked -p bomscan
    ```
 
 2. Aller dans le répertoire de la suite.
@@ -568,13 +567,13 @@ figurent dans la
 1. Compiler les binaires de release pour la cible Linux.
 
    ```bash
-   cargo build --release --locked --target x86_64-unknown-linux-gnu -p shieldbom -p shieldbom-server
+   cargo build --release --locked --target x86_64-unknown-linux-gnu -p bomscan -p bomscan-server
    ```
 
 2. Vérifier les deux binaires.
 
    ```bash
-   bash scripts/verify_elf_hardening.sh target/x86_64-unknown-linux-gnu/release/shieldbom target/x86_64-unknown-linux-gnu/release/shieldbom-server
+   bash scripts/verify_elf_hardening.sh target/x86_64-unknown-linux-gnu/release/bomscan target/x86_64-unknown-linux-gnu/release/bomscan-server
    ```
 
 Le code de sortie 0 signifie que chaque binaire a réussi les quatre contrôles.
@@ -663,7 +662,7 @@ Outils et bibliothèques :
 Documents associés dans ce dépôt :
 
 - [Séquences de test](Test_Sequences.fr.md)
-- [Référence de ShieldBOM : commandes, options et API HTTP](../REFERENCE.md)
+- [Référence de bomscan : commandes, options et API HTTP](../REFERENCE.md)
 - [Guide de l'utilisateur](User_Guide.fr.md)
 - [Guide de l'administrateur](Administrator_Guide.fr.md)
 - [Guide de contribution](../CONTRIBUTING.md)

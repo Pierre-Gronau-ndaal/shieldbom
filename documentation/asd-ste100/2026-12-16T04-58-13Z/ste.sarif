@@ -27234,7 +27234,7 @@
           "ruleId": "procedure-step",
           "level": "warning",
           "message": {
-            "text": "step starts with \"ShieldBOM\""
+            "text": "step starts with \"bomscan\""
           },
           "locations": [
             {
@@ -51134,7 +51134,7 @@
           "ruleId": "procedure-step",
           "level": "warning",
           "message": {
-            "text": "step starts with \"ShieldBOM\""
+            "text": "step starts with \"bomscan\""
           },
           "locations": [
             {
@@ -52414,7 +52414,7 @@
           "ruleId": "procedure-step",
           "level": "warning",
           "message": {
-            "text": "step starts with \"ShieldBOM\""
+            "text": "step starts with \"bomscan\""
           },
           "locations": [
             {
@@ -52634,7 +52634,7 @@
           "ruleId": "procedure-step",
           "level": "warning",
           "message": {
-            "text": "step starts with \"ShieldBOM\""
+            "text": "step starts with \"bomscan\""
           },
           "locations": [
             {
@@ -67334,7 +67334,7 @@
           "ruleId": "procedure-step",
           "level": "warning",
           "message": {
-            "text": "step starts with \"ShieldBOM\""
+            "text": "step starts with \"bomscan\""
           },
           "locations": [
             {

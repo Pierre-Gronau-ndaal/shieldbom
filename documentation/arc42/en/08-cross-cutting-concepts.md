@@ -62,8 +62,8 @@ The PlantUML rendering of the same view is
 
 ## Error handling
 
-- The library returns `anyhow::Result` and uses `ShieldBomError` for typed
-  causes such as `InputTooLarge`, `TooManyComponents` and `MaliciousXml`.
+- The library returns `anyhow::Result` and uses `BomscanError` for typed causes
+  such as `InputTooLarge`, `TooManyComponents` and `MaliciousXml`.
 - The server maps `ApiError` to HTTP 400, 401, 404 or 500. The body is
   `{"error": "<message>"}`. SQLite errors become 500; JSON errors become 400.
 - The CLI writes errors and warnings to standard error.
@@ -87,17 +87,17 @@ with `tracing::warn!`.
 The CI workflow `ci.yml` runs on each push to `master` and on each pull request.
 The workflow `deep-testing.yml` runs nightly and on demand.
 
-| Level                   | Tool and location                                                                                  |
-| ----------------------- | -------------------------------------------------------------------------------------------------- |
-| Unit and integration    | `cargo test --workspace --all-targets` and doc tests (CI job `Test`)                               |
-| Property tests          | `proptest` in `crates/shieldbom-core/tests/`, plus a long sweep in `deep-testing.yml`              |
-| Fuzzing                 | cargo-fuzz, honggfuzz, AFL++ and test-fuzz targets for the four parsers                            |
-| Formal and UB checks    | Kani proofs and Miri on pure modules (`deep-testing.yml`)                                          |
-| Mutation testing        | cargo-mutants on `shieldbom-core`, score floor 90 % (`deep-testing.yml`)                           |
-| Benchmarks              | criterion bench `sbom` in `crates/shieldbom-core/benches/`                                         |
-| API tests               | Bruno collection in `test/bruno` against a running server (CI job)                                 |
-| Report tests            | Playwright and axe in `test/playwright` on rendered HTML reports (CI job)                          |
-| Live known-answer tests | `crates/shieldbom-cli/tests/known_answer_live.rs` against OSV.dev, NVD and KEV; ignored by default |
+| Level                   | Tool and location                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------------ |
+| Unit and integration    | `cargo test --workspace --all-targets` and doc tests (CI job `Test`)                             |
+| Property tests          | `proptest` in `crates/bomscan-core/tests/`, plus a long sweep in `deep-testing.yml`              |
+| Fuzzing                 | cargo-fuzz, honggfuzz, AFL++ and test-fuzz targets for the four parsers                          |
+| Formal and UB checks    | Kani proofs and Miri on pure modules (`deep-testing.yml`)                                        |
+| Mutation testing        | cargo-mutants on `bomscan-core`, score floor 90 % (`deep-testing.yml`)                           |
+| Benchmarks              | criterion bench `sbom` in `crates/bomscan-core/benches/`                                         |
+| API tests               | Bruno collection in `test/bruno` against a running server (CI job)                               |
+| Report tests            | Playwright and axe in `test/playwright` on rendered HTML reports (CI job)                        |
+| Live known-answer tests | `crates/bomscan-cli/tests/known_answer_live.rs` against OSV.dev, NVD and KEV; ignored by default |
 
 ## References
 
@@ -150,14 +150,14 @@ Related documents in this repository:
 - [Test sequences](../../Test_Sequences.md)
 - [Troubleshooting guide](../../Troubleshooting_Guide.md)
 - [Server data model diagram (Mermaid source)](../diagrams/server-data-model-mermaid.mmd)
-- [`crates/shieldbom-core/src/models.rs`](../../../crates/shieldbom-core/src/models.rs)
-- [`crates/shieldbom-core/src/parser/`](../../../crates/shieldbom-core/src/parser/)
-- [`crates/shieldbom-core/src/report/`](../../../crates/shieldbom-core/src/report/)
-- [`crates/shieldbom-core/src/http.rs`](../../../crates/shieldbom-core/src/http.rs)
-- [`crates/shieldbom-core/src/db/mod.rs`](../../../crates/shieldbom-core/src/db/mod.rs)
-- [`crates/shieldbom-server/src/routes/mod.rs`](../../../crates/shieldbom-server/src/routes/mod.rs)
-- [`crates/shieldbom-server/src/errors.rs`](../../../crates/shieldbom-server/src/errors.rs)
-- [`crates/shieldbom-cli/tests/known_answer_live.rs`](../../../crates/shieldbom-cli/tests/known_answer_live.rs)
+- [`crates/bomscan-core/src/models.rs`](../../../crates/bomscan-core/src/models.rs)
+- [`crates/bomscan-core/src/parser/`](../../../crates/bomscan-core/src/parser/)
+- [`crates/bomscan-core/src/report/`](../../../crates/bomscan-core/src/report/)
+- [`crates/bomscan-core/src/http.rs`](../../../crates/bomscan-core/src/http.rs)
+- [`crates/bomscan-core/src/db/mod.rs`](../../../crates/bomscan-core/src/db/mod.rs)
+- [`crates/bomscan-server/src/routes/mod.rs`](../../../crates/bomscan-server/src/routes/mod.rs)
+- [`crates/bomscan-server/src/errors.rs`](../../../crates/bomscan-server/src/errors.rs)
+- [`crates/bomscan-cli/tests/known_answer_live.rs`](../../../crates/bomscan-cli/tests/known_answer_live.rs)
 - [CI workflow `ci.yml`](../../../.github/workflows/ci.yml)
 - [Deep-testing workflow `deep-testing.yml`](../../../.github/workflows/deep-testing.yml)
 - [Bruno API suite README](../../../test/bruno/run.README.md)

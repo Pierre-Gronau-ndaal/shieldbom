@@ -1,10 +1,10 @@
 @startuml
 title Registration and scan upload (--sync)
 actor "API client" as A
-participant "shieldbom CLI" as C
-participant "shieldbom-server" as S
+participant "bomscan CLI" as C
+participant "bomscan-server" as S
 participant "require_api_key" as M
-database "SQLite\nshieldbom-server.db" as D
+database "SQLite\nbomscan-server.db" as D
 A -> S : POST /api/v1/auth/register {email}
 S -> D : INSERT accounts, api_keys (SHA-256 of key)
 S --> A : account_id, api_key sk_live_...

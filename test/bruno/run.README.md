@@ -1,6 +1,6 @@
 # run.sh
 
-Run the Bruno API collection against a running shieldbom-server.
+Run the Bruno API collection against a running bomscan-server.
 
 ## Overview
 

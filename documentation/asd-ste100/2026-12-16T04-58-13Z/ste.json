@@ -12254,7 +12254,7 @@
         {
           "rule": "procedure-step",
           "severity": "warning",
-          "message": "step starts with \"ShieldBOM\"",
+          "message": "step starts with \"bomscan\"",
           "suggestion": "start the step with an approved verb in the imperative form",
           "line": 165,
           "column": 65,
@@ -22971,7 +22971,7 @@
         {
           "rule": "procedure-step",
           "severity": "warning",
-          "message": "step starts with \"ShieldBOM\"",
+          "message": "step starts with \"bomscan\"",
           "suggestion": "start the step with an approved verb in the imperative form",
           "line": 910,
           "column": 3,
@@ -23551,7 +23551,7 @@
         {
           "rule": "procedure-step",
           "severity": "warning",
-          "message": "step starts with \"ShieldBOM\"",
+          "message": "step starts with \"bomscan\"",
           "suggestion": "start the step with an approved verb in the imperative form",
           "line": 20,
           "column": 24,
@@ -23650,7 +23650,7 @@
         {
           "rule": "procedure-step",
           "severity": "warning",
-          "message": "step starts with \"ShieldBOM\"",
+          "message": "step starts with \"bomscan\"",
           "suggestion": "start the step with an approved verb in the imperative form",
           "line": 22,
           "column": 17,
@@ -30263,7 +30263,7 @@
         {
           "rule": "procedure-step",
           "severity": "warning",
-          "message": "step starts with \"ShieldBOM\"",
+          "message": "step starts with \"bomscan\"",
           "suggestion": "start the step with an approved verb in the imperative form",
           "line": 571,
           "column": 3,

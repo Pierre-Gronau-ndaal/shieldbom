@@ -2,15 +2,15 @@
 
 | Term                 | Definition                                                                                                      |
 | -------------------- | --------------------------------------------------------------------------------------------------------------- |
-| AnalysisReport       | The result type of a scan in `shieldbom-core`: components, findings, license issues, gaps, statistics.          |
+| AnalysisReport       | The result type of a scan in `bomscan-core`: components, findings, license issues, gaps, statistics.            |
 | API key              | Server credential of the form `sk_live_` plus 40 hex characters, sent as `Authorization: Bearer`.               |
 | CISA KEV             | Known Exploited Vulnerabilities catalogue of the US Cybersecurity and Infrastructure Security Agency.           |
 | CPE                  | Common Platform Enumeration, the product naming scheme that NVD uses.                                           |
 | CRA                  | EU Cyber Resilience Act. `--format cra` renders an HTML report that supports CRA technical documentation.       |
 | CSAF                 | Common Security Advisory Framework. The repository keeps its advisories under `csaf/`.                          |
 | CVE                  | Common Vulnerabilities and Exposures identifier.                                                                |
-| CVSS                 | Common Vulnerability Scoring System. ShieldBOM computes CVSS v3 base scores from OSV.dev vectors.               |
-| CycloneDX            | OWASP SBOM standard. ShieldBOM reads versions 1.4 to 1.7 in JSON and XML.                                       |
+| CVSS                 | Common Vulnerability Scoring System. bomscan computes CVSS v3 base scores from OSV.dev vectors.                 |
+| CycloneDX            | OWASP SBOM standard. bomscan reads versions 1.4 to 1.7 in JSON and XML.                                         |
 | Gap (scan gap)       | A lookup that failed or was not possible. Any gap makes the scan incomplete and the exit code 2.                |
 | KEV due date         | Remediation date from the KEV catalogue, attached to a matching finding.                                        |
 | NVD                  | National Vulnerability Database of NIST, queried through the CVE API 2.0.                                       |
@@ -19,7 +19,7 @@
 | PURL                 | Package URL, for example `pkg:cargo/serde@1.0.0`. Used to route a component to OSV.dev.                         |
 | SARIF                | Static Analysis Results Interchange Format, version 2.1.0, used by code-scanning tools.                         |
 | SBOM                 | Software Bill of Materials: the list of components in a software product.                                       |
-| SPDX                 | Linux Foundation SBOM standard. ShieldBOM reads SPDX 2.3 in JSON and tag-value.                                 |
+| SPDX                 | Linux Foundation SBOM standard. bomscan reads SPDX 2.3 in JSON and tag-value.                                   |
 | Unverified component | A Debian or Ubuntu binary package without source package information. An empty result for it cannot be trusted. |
 | XXE                  | XML External Entity attack. Prevented by rejecting `DOCTYPE` and `ENTITY` declarations.                         |
 
@@ -49,7 +49,7 @@ Specifications and services:
 
 Related documents in this repository:
 
-- [ShieldBOM reference: commands, options and HTTP API](../../../REFERENCE.md)
+- [bomscan reference: commands, options and HTTP API](../../../REFERENCE.md)
 - [User guide](../../User_Guide.md)
 - [CSAF advisories](../../../csaf/2026/)
-- [`crates/shieldbom-core/src/models.rs`](../../../crates/shieldbom-core/src/models.rs)
+- [`crates/bomscan-core/src/models.rs`](../../../crates/bomscan-core/src/models.rs)

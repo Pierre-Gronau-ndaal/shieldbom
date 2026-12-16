@@ -1,7 +1,7 @@
 @startuml
-title Online scan (shieldbom scan)
+title Online scan (bomscan scan)
 actor "User / CI" as U
-participant "shieldbom CLI" as C
+participant "bomscan CLI" as C
 participant "parser" as P
 participant "vuln" as V
 participant "OSV.dev" as O
@@ -9,7 +9,7 @@ participant "NVD API 2.0" as N
 participant "CISA KEV" as K
 participant "license" as L
 participant "report" as R
-U -> C : shieldbom scan FILE
+U -> C : bomscan scan FILE
 C -> P : parse_sbom(FILE)
 P --> C : ParsedSbom (max 50 MB, 100000 components)
 C -> V : match_vulnerabilities(components, --nvd)

@@ -16,7 +16,7 @@ and its clients only.
 
 ## Executive Summary
 
-ShieldBOM 0.3.5 consists of a command-line SBOM scanner and an optional HTTP
+bomscan 0.3.5 consists of a command-line SBOM scanner and an optional HTTP
 server that stores scan results per account. The CLI is a short-lived local
 process without a network listener. Its main protections against hostile SBOM
 input are in place and tested: size and component limits, rejection of XML
@@ -89,28 +89,28 @@ on the network path. Deployments that use only the CLI are at Moderate risk.
 
 | Constraint  | Description                                                                                                                                                                                           |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Scope       | Workspace crates `shieldbom-core`, `shieldbom-cli` and `shieldbom-server`, and the release workflow `.github/workflows/release.yml`, at commit `d22ef42`                                              |
+| Scope       | Workspace crates `bomscan-core`, `bomscan-cli` and `bomscan-server`, and the release workflow `.github/workflows/release.yml`, at commit `d22ef42`                                                    |
 | Excluded    | Test suites, fuzz and benchmark harnesses, the `ci.yml` and `deep-testing.yml` workflows, CSAF advisories, third-party crate internals, and any deployment infrastructure (none is in the repository) |
 | Focus Areas | Server authentication and data isolation, transport security, input handling of SBOM files, integrity of vulnerability data, release supply chain                                                     |
 
 ### Infrastructure Context
 
-| Category         | Discovered from Codebase                                                                                                             | Findings Affected                  |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------- |
-| Server listener  | Plain TCP on `0.0.0.0:3000`, no TLS, no configuration ([main.rs](../../../crates/shieldbom-server/src/main.rs))                      | FIND-01 to FIND-11                 |
-| Server storage   | SQLite `shieldbom-server.db` in the working directory, one `Mutex<Connection>` ([db.rs](../../../crates/shieldbom-server/src/db.rs)) | FIND-02, FIND-08, FIND-14, FIND-26 |
-| Outbound TLS     | rustls with *ring*, bundled Mozilla roots ([http.rs](../../../crates/shieldbom-core/src/http.rs))                                    | FIND-22                            |
-| Upload target    | `--server` default `https://api.shieldbom.com` ([cli.rs](../../../crates/shieldbom-cli/src/cli.rs))                                  | FIND-15, FIND-16                   |
-| Offline database | `$HOME/.shieldbom/vuln.db`, import and export by file copy ([db/mod.rs](../../../crates/shieldbom-core/src/db/mod.rs))               | FIND-17, FIND-19, FIND-24          |
-| Release pipeline | Tag-triggered GitHub Actions workflow ([release.yml](../../../.github/workflows/release.yml))                                        | FIND-12, FIND-13                   |
+| Category         | Discovered from Codebase                                                                                                         | Findings Affected                  |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| Server listener  | Plain TCP on `0.0.0.0:3000`, no TLS, no configuration ([main.rs](../../../crates/bomscan-server/src/main.rs))                    | FIND-01 to FIND-11                 |
+| Server storage   | SQLite `bomscan-server.db` in the working directory, one `Mutex<Connection>` ([db.rs](../../../crates/bomscan-server/src/db.rs)) | FIND-02, FIND-08, FIND-14, FIND-26 |
+| Outbound TLS     | rustls with *ring*, bundled Mozilla roots ([http.rs](../../../crates/bomscan-core/src/http.rs))                                  | FIND-22                            |
+| Upload target    | `--server` default `https://api.shieldbom.com` ([cli.rs](../../../crates/bomscan-cli/src/cli.rs))                                | FIND-15, FIND-16                   |
+| Offline database | `$HOME/.bomscan/vuln.db`, import and export by file copy ([db/mod.rs](../../../crates/bomscan-core/src/db/mod.rs))               | FIND-17, FIND-19, FIND-24          |
+| Release pipeline | Tag-triggered GitHub Actions workflow ([release.yml](../../../.github/workflows/release.yml))                                    | FIND-12, FIND-13                   |
 
 ### Needs Verification
 
 | Item                 | Question                                                                                                           | What to Check                                           | Why Uncertain                                                                                             |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Server deployment    | Is `shieldbom-server` deployed behind a TLS reverse proxy with port 3000 closed to the network?                    | Production host firewall and proxy configuration        | The repository contains no deployment configuration; FIND-07 and the Tier 1 rating assume direct exposure |
+| Server deployment    | Is `bomscan-server` deployed behind a TLS reverse proxy with port 3000 closed to the network?                      | Production host firewall and proxy configuration        | The repository contains no deployment configuration; FIND-07 and the Tier 1 rating assume direct exposure |
 | Default upload host  | Who operates `https://api.shieldbom.com` and does it run this code?                                                | Ownership of the domain and service                     | The default comes from the upstream project; this fork may not operate it (FIND-15)                       |
-| Database file mode   | Which file mode does `shieldbom-server.db` get on the target host?                                                 | `ls -l` on the deployed file and the service umask      | The code sets no mode; the result depends on SQLite and the process umask (FIND-14)                       |
+| Database file mode   | Which file mode does `bomscan-server.db` get on the target host?                                                   | `ls -l` on the deployed file and the service umask      | The code sets no mode; the result depends on SQLite and the process umask (FIND-14)                       |
 | Lookup cost at scale | How much does the unindexed key lookup slow the server with many accounts?                                         | Load test with a large `api_keys` table                 | Not measured in this analysis; FIND-02 is rated with low availability impact for that reason              |
 | Redirect handling    | Does the upload client forward the `Authorization` header when the server answers with a redirect to another host? | reqwest redirect policy for the version in `Cargo.lock` | Not verified against the dependency source                                                                |
 
@@ -123,7 +123,7 @@ on the network path. Deployments that use only the CLI are at Moderate risk.
 ### Additional Notes
 
 The Microsoft Threat Modeling Tool model of the same system is
-[shieldbom.tm7](../shieldbom.tm7), and the prose STRIDE summary is
+[bomscan.tm7](../bomscan.tm7), and the prose STRIDE summary is
 [stride.md](../stride.md). Machine-readable data for later incremental runs is
 in `threat-inventory.json` in this folder. Horizontal rules between sections are
 left out because the repository's Markdown formatter and linter enforce
@@ -161,7 +161,7 @@ conflicting rule styles.
 
 | Field              | Value                                                                                                                                           |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Source Location    | `/Users/cloud/repos/shieldbom/.claude/worktrees/cranky-payne-067707`                                                                            |
+| Source Location    | `/Users/cloud/repos/bomscan/.claude/worktrees/cranky-payne-067707`                                                                              |
 | Git Repository     | `https://github.com/Pierre-Gronau-ndaal/shieldbom`                                                                                              |
 | Git Branch         | `claude/remove-spdx-headers`                                                                                                                    |
 | Git Commit         | `d22ef42` (`2026-12-16 03:14:33 +0100`)                                                                                                         |

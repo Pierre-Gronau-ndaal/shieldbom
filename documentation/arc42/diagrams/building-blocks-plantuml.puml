@@ -1,12 +1,12 @@
 @startuml
-title ShieldBOM building blocks (level 1 and 2)
+title bomscan building blocks (level 1 and 2)
 skinparam componentStyle rectangle
-package "crate shieldbom (binary shieldbom)" {
+package "crate bomscan (binary bomscan)" {
   [cli.rs\nclap arguments] as clirs
   [main.rs\ncommand dispatch, --sync client] as mainrs
-  [init.rs\nCI workflow + shieldbom.toml] as initrs
+  [init.rs\nCI workflow + bomscan.toml] as initrs
 }
-package "crate shieldbom-core (library)" {
+package "crate bomscan-core (library)" {
   [parser\nSPDX, CycloneDX] as parser
   [vuln\nosv, nvd, kev, routing, dedup] as vuln
   [db\nlocal SQLite vuln.db] as db
@@ -16,7 +16,7 @@ package "crate shieldbom-core (library)" {
   [version\nversion comparison] as version
   [http\nrustls + ring, bundled roots] as http
 }
-package "crate shieldbom-server (binary)" {
+package "crate bomscan-server (binary)" {
   [routes\nauth, scans, health] as routes
   [db.rs\nschema, API keys] as sdb
   [errors.rs\nApiError to JSON] as errs

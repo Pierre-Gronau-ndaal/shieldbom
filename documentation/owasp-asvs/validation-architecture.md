@@ -4,11 +4,11 @@
 and its clients only.
 
 > OWASP ASVS 5.0.0 V1.1 + V2.1. Last updated: 2026-12-16T05:00:00Z · Owner:
-> ShieldBOM maintainers · Source state: commit `d22ef42`.
+> bomscan maintainers · Source state: commit `d22ef42`.
 
-This document records how ShieldBOM 0.3.5 decodes, validates, limits and encodes
-untrusted data. It covers the `shieldbom` CLI with `shieldbom-core` and the
-`shieldbom-server` HTTP API. Every rule below is taken from the code; gaps are
+This document records how bomscan 0.3.5 decodes, validates, limits and encodes
+untrusted data. It covers the `bomscan` CLI with `bomscan-core` and the
+`bomscan-server` HTTP API. Every rule below is taken from the code; gaps are
 marked as such and point to the threat model findings.
 
 Untrusted inputs:
@@ -21,7 +21,7 @@ Untrusted inputs:
 
 - SBOM file: read once with `std::fs::read_to_string`, which rejects text that
   is not valid UTF-8. The size is checked with `std::fs::metadata` before the
-  read (`crates/shieldbom-core/src/parser/mod.rs`, `parse_sbom`).
+  read (`crates/bomscan-core/src/parser/mod.rs`, `parse_sbom`).
 - JSON SBOMs: decoded by `serde_json` into typed structs, which also resolves
   JSON string escapes. When the file name does not identify the format,
   `detect_format` parses the content once into a `serde_json::Value` to find
@@ -35,7 +35,7 @@ Untrusted inputs:
   decoding.
 - PURL qualifiers: only the `upstream` qualifier of a `deb` PURL is
   percent-decoded, once, by `percent_decode` in
-  `crates/shieldbom-core/src/vuln/osv.rs`; invalid escapes are kept as written.
+  `crates/bomscan-core/src/vuln/osv.rs`; invalid escapes are kept as written.
 - Component names: after decoding, `sanitize_component_name` removes `../`,
   `..\` and leading `/` or `\` in a loop until none remain, in both the SPDX and
   the CycloneDX parsers.
@@ -58,9 +58,9 @@ Untrusted inputs:
 | CycloneDX spec version | `specVersion`                        | `1.4` to `1.7`                                    | Unknown values are shown as 1.4                                                                                              | No, normalized                         |
 | Output format          | `--format`                           | Enum                                              | clap `ValueEnum` allowlist                                                                                                   | Yes, usage error                       |
 | Severity filter        | `--severity`                         | Enum `critical`, `high`, `medium`, `low`, `none`  | clap `ValueEnum`                                                                                                             | Yes, usage error                       |
-| NVD API key            | `SHIELDBOM_NVD_API_KEY`              | Header-safe token                                 | Trimmed; must be a valid header value and not empty                                                                          | No, warned and ignored                 |
-| Server URL             | `--server`, `SHIELDBOM_SERVER_URL`   | URL                                               | No validation; any scheme accepted (gap, FIND-15)                                                                            | Only if the request fails              |
-| Imported database      | `db import` FILE                     | ShieldBOM SQLite file                             | Opens as SQLite and has `vulnerabilities` and `metadata` tables; no integrity check (gap, FIND-17)                           | Yes, on structure                      |
+| NVD API key            | `BOMSCAN_NVD_API_KEY`                | Header-safe token                                 | Trimmed; must be a valid header value and not empty                                                                          | No, warned and ignored                 |
+| Server URL             | `--server`, `BOMSCAN_SERVER_URL`     | URL                                               | No validation; any scheme accepted (gap, FIND-15)                                                                            | Only if the request fails              |
+| Imported database      | `db import` FILE                     | bomscan SQLite file                               | Opens as SQLite and has `vulnerabilities` and `metadata` tables; no integrity check (gap, FIND-17)                           | Yes, on structure                      |
 | Offline database age   | `metadata.last_updated`              | RFC 3339 or `YYYY-MM-DD`                          | Younger than 30 days unless `--allow-stale`                                                                                  | Yes, scan refused                      |
 | Request body           | `POST` routes                        | JSON, `Content-Type: application/json`            | axum `Json` extractor, at most 2 MiB                                                                                         | Yes, 4xx                               |
 | Email                  | `POST /api/v1/auth/register` `email` | Email address                                     | Not empty and contains `@`; no length or format check (gap)                                                                  | Yes, 400 `invalid email`               |
@@ -83,39 +83,39 @@ Untrusted inputs:
 
 ## 4. Business-logic limits (V2.1.3)
 
-| Limit                             | Per-user value               | Global value                                                                                                  | Enforced where                          |
-| --------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| SBOM file size                    | —                            | 50 MiB per file                                                                                               | `parse_sbom`                            |
-| Components per SBOM               | —                            | 100,000                                                                                                       | `parse_sbom`                            |
-| OSV result pages per query        | —                            | 10, then a scan gap                                                                                           | `crates/shieldbom-core/src/vuln/osv.rs` |
-| NVD result pages per query        | —                            | 5                                                                                                             | `crates/shieldbom-core/src/vuln/nvd.rs` |
-| NVD attempts per request          | —                            | 3 for retryable errors                                                                                        | `nvd.rs`                                |
-| Outbound timeouts                 | —                            | OSV and KEV 10 s connect / 30 s total; NVD 10 s / 60 s; `db update` 30 s; `--sync` upload none (gap, FIND-15) | Client builders                         |
-| Offline database age              | —                            | 30 days unless `--allow-stale`                                                                                | `crates/shieldbom-cli/src/main.rs`      |
-| Request body size                 | —                            | 2 MiB (axum default, not overridden)                                                                          | axum `Json` extractor                   |
-| Page size for `GET /api/v1/scans` | 1 to 100, default 20         | —                                                                                                             | `page_bounds`                           |
-| Registrations                     | None (gap, FIND-01)          | None                                                                                                          | —                                       |
-| Stored scans per account          | None (gap, FIND-08)          | None                                                                                                          | —                                       |
-| Request rate                      | None (gap, FIND-01, FIND-02) | None                                                                                                          | —                                       |
-| Accounts per email                | 1                            | —                                                                                                             | `UNIQUE` on `accounts.email`            |
+| Limit                             | Per-user value               | Global value                                                                                                  | Enforced where                        |
+| --------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| SBOM file size                    | —                            | 50 MiB per file                                                                                               | `parse_sbom`                          |
+| Components per SBOM               | —                            | 100,000                                                                                                       | `parse_sbom`                          |
+| OSV result pages per query        | —                            | 10, then a scan gap                                                                                           | `crates/bomscan-core/src/vuln/osv.rs` |
+| NVD result pages per query        | —                            | 5                                                                                                             | `crates/bomscan-core/src/vuln/nvd.rs` |
+| NVD attempts per request          | —                            | 3 for retryable errors                                                                                        | `nvd.rs`                              |
+| Outbound timeouts                 | —                            | OSV and KEV 10 s connect / 30 s total; NVD 10 s / 60 s; `db update` 30 s; `--sync` upload none (gap, FIND-15) | Client builders                       |
+| Offline database age              | —                            | 30 days unless `--allow-stale`                                                                                | `crates/bomscan-cli/src/main.rs`      |
+| Request body size                 | —                            | 2 MiB (axum default, not overridden)                                                                          | axum `Json` extractor                 |
+| Page size for `GET /api/v1/scans` | 1 to 100, default 20         | —                                                                                                             | `page_bounds`                         |
+| Registrations                     | None (gap, FIND-01)          | None                                                                                                          | —                                     |
+| Stored scans per account          | None (gap, FIND-08)          | None                                                                                                          | —                                     |
+| Request rate                      | None (gap, FIND-01, FIND-02) | None                                                                                                          | —                                     |
+| Accounts per email                | 1                            | —                                                                                                             | `UNIQUE` on `accounts.email`          |
 
 ## 5. Output encoding (V1.1.2)
 
-| Output sink / context             | Encoding applied                                                                                      | Applied as final step by                                                    |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| HTML and CRA reports              | HTML entity escaping (Tera autoescape for templates named `.html`; no `safe` filter in the templates) | Tera at render time                                                         |
-| Terminal table output             | ANSI escape sequences removed, other control characters replaced by spaces                            | `strip_ansi` and `single_line` in `crates/shieldbom-core/src/report/mod.rs` |
-| JSON and SARIF reports            | JSON string escaping                                                                                  | `serde_json` serializer                                                     |
-| SVG badge                         | Only numbers and fixed labels are inserted                                                            | `crates/shieldbom-core/src/report/badge.rs`                                 |
-| SQL (server and offline database) | Bound parameters (`rusqlite::params!`); LIKE wildcards not escaped (FIND-24)                          | rusqlite driver                                                             |
-| OSV request body                  | JSON serialization                                                                                    | reqwest `json`                                                              |
-| NVD request query                 | URL query encoding                                                                                    | reqwest `query`                                                             |
-| Server JSON responses             | JSON string escaping; internal error text passed through unfiltered (gap, FIND-05)                    | axum `Json`                                                                 |
-| Shell                             | Not applicable: ShieldBOM starts no external processes                                                | —                                                                           |
+| Output sink / context             | Encoding applied                                                                                      | Applied as final step by                                                  |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| HTML and CRA reports              | HTML entity escaping (Tera autoescape for templates named `.html`; no `safe` filter in the templates) | Tera at render time                                                       |
+| Terminal table output             | ANSI escape sequences removed, other control characters replaced by spaces                            | `strip_ansi` and `single_line` in `crates/bomscan-core/src/report/mod.rs` |
+| JSON and SARIF reports            | JSON string escaping                                                                                  | `serde_json` serializer                                                   |
+| SVG badge                         | Only numbers and fixed labels are inserted                                                            | `crates/bomscan-core/src/report/badge.rs`                                 |
+| SQL (server and offline database) | Bound parameters (`rusqlite::params!`); LIKE wildcards not escaped (FIND-24)                          | rusqlite driver                                                           |
+| OSV request body                  | JSON serialization                                                                                    | reqwest `json`                                                            |
+| NVD request query                 | URL query encoding                                                                                    | reqwest `query`                                                           |
+| Server JSON responses             | JSON string escaping; internal error text passed through unfiltered (gap, FIND-05)                    | axum `Json`                                                               |
+| Shell                             | Not applicable: bomscan starts no external processes                                                  | —                                                                         |
 
 ## Deviations from the ndaal baseline
 
-| Baseline                                              | ShieldBOM state                                                                                                                   |
+| Baseline                                              | bomscan state                                                                                                                     |
 | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | Positive validation of type, length, format and range | Met for SBOM size, count, formats and enums; not met for email (no length or format rule), server URL and uploaded report content |
 | Parameterized SQL                                     | Met everywhere; LIKE patterns are built from unescaped input (FIND-24)                                                            |

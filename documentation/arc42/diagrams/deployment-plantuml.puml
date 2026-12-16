@@ -1,18 +1,18 @@
 @startuml
-title ShieldBOM deployment view
+title bomscan deployment view
 node "Workstation or CI runner" as ws {
-  artifact "shieldbom binary\nx86_64-linux-gnu, aarch64-linux-musl,\naarch64-darwin, x86_64-windows-msvc" as bin
-  database "~~/.shieldbom/vuln.db\noffline database" as home
+  artifact "bomscan binary\nx86_64-linux-gnu, aarch64-linux-musl,\naarch64-darwin, x86_64-windows-msvc" as bin
+  database "~~/.bomscan/vuln.db\noffline database" as home
   bin -- home
 }
 node "Server host" as host {
-  artifact "shieldbom-server\n0.0.0.0:3000, plain HTTP" as srv
-  database "shieldbom-server.db\nin working directory" as sdb
+  artifact "bomscan-server\n0.0.0.0:3000, plain HTTP" as srv
+  database "bomscan-server.db\nin working directory" as sdb
   srv -- sdb
 }
 node "Air-gapped host" as gap {
-  artifact "shieldbom binary" as bin2
-  database "~~/.shieldbom/vuln.db" as home2
+  artifact "bomscan binary" as bin2
+  database "~~/.bomscan/vuln.db" as home2
   bin2 -- home2
 }
 cloud "Internet: OSV.dev, NVD, CISA KEV" as inet

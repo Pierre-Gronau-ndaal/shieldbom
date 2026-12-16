@@ -1,9 +1,9 @@
 flowchart LR
   user["Developer / CI pipeline"]
   srvuser["API client"]
-  subgraph sb["ShieldBOM"]
-    cli["shieldbom CLI"]
-    server["shieldbom-server"]
+  subgraph sb["bomscan"]
+    cli["bomscan CLI"]
+    server["bomscan-server"]
   end
   sbom[("SBOM file<br/>SPDX / CycloneDX")]
   osv["OSV.dev<br/>api.osv.dev"]

@@ -1,11 +1,11 @@
 # Architecture Inception Canvas
 
-The framing of ShieldBOM on one page. Template:
+The framing of bomscan on one page. Template:
 <https://canvas.arc42.org/architecture-inception-canvas> (CC BY-SA 4.0). The
 content is reconstructed from the existing code, not from an inception workshop.
 Keep this file in sync with the `.drawio`, `.svg` and `.png` siblings.
 
-> System: ShieldBOM · Version: 0.3.5 · Date: 2026-12-16
+> System: bomscan · Version: 0.3.5 · Date: 2026-12-16
 
 ## Goals
 
@@ -14,7 +14,7 @@ Keep this file in sync with the `.drawio`, `.svg` and `.png` siblings.
 - Manufacturers of embedded and IoT products
 - must know the vulnerable and copyleft
 - components in their software (EU CRA).
-- ShieldBOM checks the SBOM they already have.
+- bomscan checks the SBOM they already have.
 
 ### Functional Overview
 
@@ -35,7 +35,7 @@ Keep this file in sync with the `.drawio`, `.svg` and `.png` siblings.
 - Users: developers, CI pipelines, API clients
 - Data sources: OSV.dev, NVD API 2.0, CISA KEV
 - Input: SPDX and CycloneDX SBOM files
-- Optional backend: shieldbom-server
+- Optional backend: bomscan-server
 
 ### Organisational Constraints
 

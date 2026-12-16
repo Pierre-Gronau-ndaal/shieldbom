@@ -17,8 +17,8 @@ and its clients only.
 | Exploitability Tier        | Tier 1 — Direct Exposure                                                                              |
 | Remediation Effort         | Medium                                                                                                |
 | Mitigation Type            | Standard Mitigation                                                                                   |
-| Component                  | ShieldbomServer                                                                                       |
-| Related Threats            | [T05.S](2-stride-analysis.md#shieldbomserver)                                                         |
+| Component                  | BomscanServer                                                                                         |
+| Related Threats            | [T05.S](2-stride-analysis.md#bomscanserver)                                                           |
 
 #### Description
 
@@ -32,13 +32,13 @@ victim's email address first so that the real owner receives
 #### Evidence
 
 **Prerequisite basis:** the route is in the `public` router without the
-`require_api_key` layer (`crates/shieldbom-server/src/routes/mod.rs`), and the
-listener binds `0.0.0.0:3000` (`crates/shieldbom-server/src/main.rs`).
+`require_api_key` layer (`crates/bomscan-server/src/routes/mod.rs`), and the
+listener binds `0.0.0.0:3000` (`crates/bomscan-server/src/main.rs`).
 
-`crates/shieldbom-server/src/routes/auth.rs`: the only input check is
+`crates/bomscan-server/src/routes/auth.rs`: the only input check is
 `req.email.is_empty() || !req.email.contains('@')`. The repository contains no
 rate-limiting middleware; the server crate has no `tower-http` or
-`tower_governor` dependency (`crates/shieldbom-server/Cargo.toml`).
+`tower_governor` dependency (`crates/bomscan-server/Cargo.toml`).
 
 #### Remediation
 
@@ -65,8 +65,8 @@ HTTP 429. Confirm that a key from an unconfirmed registration gets HTTP 401 on
 | Exploitability Tier        | Tier 1 — Direct Exposure                                                                      |
 | Remediation Effort         | Low                                                                                           |
 | Mitigation Type            | Custom Mitigation                                                                             |
-| Component                  | ShieldbomServer                                                                               |
-| Related Threats            | [T05.D](2-stride-analysis.md#shieldbomserver)                                                 |
+| Component                  | BomscanServer                                                                                 |
+| Related Threats            | [T05.D](2-stride-analysis.md#bomscanserver)                                                   |
 
 #### Description
 
@@ -83,14 +83,14 @@ every client.
 
 **Prerequisite basis:** registration is public and the authentication lookup
 runs before any key is known to be valid
-(`crates/shieldbom-server/src/routes/mod.rs`, `require_api_key`).
+(`crates/bomscan-server/src/routes/mod.rs`, `require_api_key`).
 
-- `crates/shieldbom-server/src/db.rs`, `init`:
+- `crates/bomscan-server/src/db.rs`, `init`:
   `CREATE TABLE IF NOT EXISTS api_keys` with no `CREATE INDEX` and no `UNIQUE`
   on `key_hash`.
-- `crates/shieldbom-server/src/main.rs`:
+- `crates/bomscan-server/src/main.rs`:
   `AppState { db: Arc<Mutex<Connection>> }`.
-- `crates/shieldbom-server/src/routes/mod.rs`: `state.db.lock().unwrap()` around
+- `crates/bomscan-server/src/routes/mod.rs`: `state.db.lock().unwrap()` around
   `verify_api_key`.
 
 #### Remediation
@@ -118,8 +118,8 @@ for valid clients stays flat.
 | Exploitability Tier        | Tier 1 — Direct Exposure                                                         |
 | Remediation Effort         | Low                                                                              |
 | Mitigation Type            | Standard Mitigation                                                              |
-| Component                  | ShieldbomServer                                                                  |
-| Related Threats            | [T05.R](2-stride-analysis.md#shieldbomserver)                                    |
+| Component                  | BomscanServer                                                                    |
+| Related Threats            | [T05.R](2-stride-analysis.md#bomscanserver)                                      |
 
 #### Description
 
@@ -131,12 +131,12 @@ requests (FIND-02) cannot be detected or traced to a source address or account.
 #### Evidence
 
 **Prerequisite basis:** all routes are reachable on `0.0.0.0:3000`
-(`crates/shieldbom-server/src/main.rs`).
+(`crates/bomscan-server/src/main.rs`).
 
-`crates/shieldbom-server/src/main.rs` contains the only `tracing::info!` call
-(`ShieldBOM server listening on {addr}`). The router in
-`crates/shieldbom-server/src/routes/mod.rs` adds no tracing or logging layer,
-and no handler logs.
+`crates/bomscan-server/src/main.rs` contains the only `tracing::info!` call
+(`bomscan server listening on {addr}`). The router in
+`crates/bomscan-server/src/routes/mod.rs` adds no tracing or logging layer, and
+no handler logs.
 
 #### Remediation
 
@@ -161,8 +161,8 @@ with timestamp, source address, route, status and key prefix, and no raw key.
 | Exploitability Tier        | Tier 1 — Direct Exposure                                                                    |
 | Remediation Effort         | Low                                                                                         |
 | Mitigation Type            | Custom Mitigation                                                                           |
-| Component                  | ShieldbomServer                                                                             |
-| Related Threats            | [T05.I](2-stride-analysis.md#shieldbomserver)                                               |
+| Component                  | BomscanServer                                                                               |
+| Related Threats            | [T05.I](2-stride-analysis.md#bomscanserver)                                                 |
 
 #### Description
 
@@ -173,9 +173,9 @@ Anyone can therefore test which email addresses use the service.
 #### Evidence
 
 **Prerequisite basis:** the registration route is public
-(`crates/shieldbom-server/src/routes/mod.rs`).
+(`crates/bomscan-server/src/routes/mod.rs`).
 
-`crates/shieldbom-server/src/routes/auth.rs`:
+`crates/bomscan-server/src/routes/auth.rs`:
 `ApiError::BadRequest("email already registered".to_string())` after
 `SELECT COUNT(*) > 0 FROM accounts WHERE email = ?1`.
 
@@ -201,8 +201,8 @@ bodies.
 | Exploitability Tier        | Tier 1 — Direct Exposure                                                                                                 |
 | Remediation Effort         | Low                                                                                                                      |
 | Mitigation Type            | Custom Mitigation                                                                                                        |
-| Component                  | ShieldbomServer                                                                                                          |
-| Related Threats            | [T05.I2](2-stride-analysis.md#shieldbomserver)                                                                           |
+| Component                  | BomscanServer                                                                                                            |
+| Related Threats            | [T05.I2](2-stride-analysis.md#bomscanserver)                                                                             |
 
 #### Description
 
@@ -215,12 +215,11 @@ fragments or file system state.
 
 **Prerequisite basis:** the authentication middleware and the registration
 handler can return `ApiError::Internal` before any key check
-(`crates/shieldbom-server/src/routes/mod.rs`, `routes/auth.rs`).
+(`crates/bomscan-server/src/routes/mod.rs`, `routes/auth.rs`).
 
-`crates/shieldbom-server/src/errors.rs`:
-`impl From<rusqlite::Error> for ApiError` maps to
-`ApiError::Internal(e.to_string())`, and `into_response` returns `msg.clone()`
-in the body.
+`crates/bomscan-server/src/errors.rs`: `impl From<rusqlite::Error> for ApiError`
+maps to `ApiError::Internal(e.to_string())`, and `into_response` returns
+`msg.clone()` in the body.
 
 #### Remediation
 
@@ -244,8 +243,8 @@ body contains no SQLite text while the server log does.
 | Exploitability Tier        | Tier 1 — Direct Exposure                                                                                                     |
 | Remediation Effort         | Low                                                                                                                          |
 | Mitigation Type            | Existing Control                                                                                                             |
-| Component                  | ShieldbomServer                                                                                                              |
-| Related Threats            | [T05.T](2-stride-analysis.md#shieldbomserver), [T05.D2](2-stride-analysis.md#shieldbomserver)                                |
+| Component                  | BomscanServer                                                                                                                |
+| Related Threats            | [T05.T](2-stride-analysis.md#bomscanserver), [T05.D2](2-stride-analysis.md#bomscanserver)                                    |
 
 #### Description
 
@@ -261,12 +260,12 @@ score reflects the remaining load that requests within these limits can cause.
 **Prerequisite basis:** the endpoints are reachable without authentication
 (`/api/v1/auth/register`) or with a free key (`/api/v1/scans*`).
 
-- `crates/shieldbom-server/src/routes/auth.rs` and `routes/scans.rs`: all
-  queries use `?1`-style placeholders.
-- `crates/shieldbom-server/src/routes/scans.rs`, `page_bounds`, with tests
+- `crates/bomscan-server/src/routes/auth.rs` and `routes/scans.rs`: all queries
+  use `?1`-style placeholders.
+- `crates/bomscan-server/src/routes/scans.rs`, `page_bounds`, with tests
   `page_bounds_clamps_limit_to_one_through_max` and
   `page_bounds_never_returns_a_negative_offset`.
-- No `DefaultBodyLimit` override exists in `crates/shieldbom-server/src/`.
+- No `DefaultBodyLimit` override exists in `crates/bomscan-server/src/`.
 
 #### Remediation
 
@@ -293,8 +292,8 @@ email containing `'` and `--` and confirm that it is stored verbatim.
 | Exploitability Tier        | Tier 2 — Conditional Risk                                                                                   |
 | Remediation Effort         | Medium                                                                                                      |
 | Mitigation Type            | Standard Mitigation                                                                                         |
-| Component                  | ShieldbomServer                                                                                             |
-| Related Threats            | [T05.S2](2-stride-analysis.md#shieldbomserver), [T05.I3](2-stride-analysis.md#shieldbomserver)              |
+| Component                  | BomscanServer                                                                                               |
+| Related Threats            | [T05.S2](2-stride-analysis.md#bomscanserver), [T05.I3](2-stride-analysis.md#bomscanserver)                  |
 
 #### Description
 
@@ -310,11 +309,11 @@ configured.
 **Prerequisite basis:** the attacker needs a position on the network path
 between client and server; the listener is `tokio::net::TcpListener::bind` on
 `0.0.0.0:3000` with `axum::serve`, without TLS
-(`crates/shieldbom-server/src/main.rs`).
+(`crates/bomscan-server/src/main.rs`).
 
-The server crate has no TLS dependency (`crates/shieldbom-server/Cargo.toml`).
-The CLI sends the key as `Authorization: Bearer` to whatever `--server` URL is
-set (`crates/shieldbom-cli/src/main.rs`, `sync_to_server`).
+The server crate has no TLS dependency (`crates/bomscan-server/Cargo.toml`). The
+CLI sends the key as `Authorization: Bearer` to whatever `--server` URL is set
+(`crates/bomscan-cli/src/main.rs`, `sync_to_server`).
 
 #### Remediation
 
@@ -327,7 +326,7 @@ addresses.
 
 Confirm that the service answers only over HTTPS from outside the host, that
 port 3000 is not reachable externally, and that
-`shieldbom scan --sync --server http://example.invalid` is refused.
+`bomscan scan --sync --server http://example.invalid` is refused.
 
 ### FIND-08: No per-account limit on stored scans
 
@@ -341,24 +340,24 @@ port 3000 is not reachable externally, and that
 | Exploitability Tier        | Tier 2 — Conditional Risk                                                                                        |
 | Remediation Effort         | Medium                                                                                                           |
 | Mitigation Type            | Custom Mitigation                                                                                                |
-| Component                  | ShieldbomServer                                                                                                  |
-| Related Threats            | [T05.D3](2-stride-analysis.md#shieldbomserver)                                                                   |
+| Component                  | BomscanServer                                                                                                    |
+| Related Threats            | [T05.D3](2-stride-analysis.md#bomscanserver)                                                                     |
 
 #### Description
 
 `POST /api/v1/scans` stores each report of up to 2 MiB as a new row, with no
 count, size or rate limit per account. Because registration is free (FIND-01),
 the authentication prerequisite costs an attacker nothing. Repeated uploads fill
-the disk that holds `shieldbom-server.db`, after which all writes fail.
+the disk that holds `bomscan-server.db`, after which all writes fail.
 
 #### Evidence
 
 **Prerequisite basis:** the route is behind `require_api_key`
-(`crates/shieldbom-server/src/routes/mod.rs`); any registered key passes.
+(`crates/bomscan-server/src/routes/mod.rs`); any registered key passes.
 
-`crates/shieldbom-server/src/routes/scans.rs`, `create`: unconditional
+`crates/bomscan-server/src/routes/scans.rs`, `create`: unconditional
 `INSERT INTO scans (...)` with `report_json`; the schema has no plan-based limit
-even though `accounts.plan` exists (`crates/shieldbom-server/src/db.rs`).
+even though `accounts.plan` exists (`crates/bomscan-server/src/db.rs`).
 
 #### Remediation
 
@@ -381,8 +380,8 @@ Upload scans beyond the quota and confirm a 4xx response and no new row.
 | Exploitability Tier        | Tier 2 — Conditional Risk                                                                   |
 | Remediation Effort         | Medium                                                                                      |
 | Mitigation Type            | Custom Mitigation                                                                           |
-| Component                  | ShieldbomServer                                                                             |
-| Related Threats            | [T05.S3](2-stride-analysis.md#shieldbomserver)                                              |
+| Component                  | BomscanServer                                                                               |
+| Related Threats            | [T05.S3](2-stride-analysis.md#bomscanserver)                                                |
 
 #### Description
 
@@ -396,11 +395,11 @@ permanent read and write access to that account's scans.
 
 **Prerequisite basis:** the attacker holds a valid key, which makes them an
 authenticated user of that account (`require_api_key`,
-`crates/shieldbom-server/src/routes/mod.rs`).
+`crates/bomscan-server/src/routes/mod.rs`).
 
 `revoked_at` appears only in the schema and in the `SELECT` of `verify_api_key`
-(`crates/shieldbom-server/src/db.rs`); the router defines no revocation or
-rotation route (`crates/shieldbom-server/src/routes/mod.rs`).
+(`crates/bomscan-server/src/db.rs`); the router defines no revocation or
+rotation route (`crates/bomscan-server/src/routes/mod.rs`).
 
 #### Remediation
 
@@ -423,8 +422,8 @@ Revoke a key and confirm that the next request with it gets HTTP 401.
 | Exploitability Tier        | Tier 2 — Conditional Risk                                                                                  |
 | Remediation Effort         | Medium                                                                                                     |
 | Mitigation Type            | Custom Mitigation                                                                                          |
-| Component                  | ShieldbomServer                                                                                            |
-| Related Threats            | [T05.A](2-stride-analysis.md#shieldbomserver)                                                              |
+| Component                  | BomscanServer                                                                                              |
+| Related Threats            | [T05.A](2-stride-analysis.md#bomscanserver)                                                                |
 
 #### Description
 
@@ -437,9 +436,9 @@ team account can store a report that shows a clean result.
 #### Evidence
 
 **Prerequisite basis:** the route is behind `require_api_key`
-(`crates/shieldbom-server/src/routes/mod.rs`).
+(`crates/bomscan-server/src/routes/mod.rs`).
 
-`crates/shieldbom-server/src/routes/scans.rs`, `create`:
+`crates/bomscan-server/src/routes/scans.rs`, `create`:
 `report.stats.critical as i64` and the other counters are bound directly into
 the `INSERT`.
 
@@ -465,8 +464,8 @@ vulnerability and confirm that the stored counter is 1.
 | Exploitability Tier        | Tier 2 — Conditional Risk                                                                                    |
 | Remediation Effort         | Low                                                                                                          |
 | Mitigation Type            | Existing Control                                                                                             |
-| Component                  | ShieldbomServer                                                                                              |
-| Related Threats            | [T05.E](2-stride-analysis.md#shieldbomserver)                                                                |
+| Component                  | BomscanServer                                                                                                |
+| Related Threats            | [T05.E](2-stride-analysis.md#bomscanserver)                                                                  |
 
 #### Description
 
@@ -481,9 +480,9 @@ existence check: an unknown id and a foreign id both return HTTP 404.
 
 **Prerequisite basis:** both routes are behind `require_api_key`, which inserts
 `AccountId` into the request extensions
-(`crates/shieldbom-server/src/routes/mod.rs`).
+(`crates/bomscan-server/src/routes/mod.rs`).
 
-`crates/shieldbom-server/src/routes/scans.rs`: `get_by_id` and `list` queries;
+`crates/bomscan-server/src/routes/scans.rs`: `get_by_id` and `list` queries;
 `create` uses `Uuid::new_v4()`.
 
 #### Remediation
@@ -601,12 +600,12 @@ signature or attestation.
 | Exploitability Tier        | Tier 3 — Defense-in-Depth                                                                                         |
 | Remediation Effort         | Low                                                                                                               |
 | Mitigation Type            | Standard Mitigation                                                                                               |
-| Component                  | ShieldbomServerDB                                                                                                 |
-| Related Threats            | [T06.T](2-stride-analysis.md#shieldbomserverdb), [T06.I](2-stride-analysis.md#shieldbomserverdb)                  |
+| Component                  | BomscanServerDB                                                                                                   |
+| Related Threats            | [T06.T](2-stride-analysis.md#bomscanserverdb), [T06.I](2-stride-analysis.md#bomscanserverdb)                      |
 
 #### Description
 
-The server opens `shieldbom-server.db` in its current working directory and does
+The server opens `bomscan-server.db` in its current working directory and does
 not set file permissions, so the mode depends on SQLite's default and the
 process umask. The file holds all email addresses and full reports in plaintext.
 A local user who can read it learns every customer's component inventory; a user
@@ -616,10 +615,9 @@ working key for any account.
 #### Evidence
 
 **Prerequisite basis:** the attacker needs local access to the server host
-(`crates/shieldbom-server/src/main.rs`,
-`Connection::open("shieldbom-server.db")`).
+(`crates/bomscan-server/src/main.rs`, `Connection::open("bomscan-server.db")`).
 
-`crates/shieldbom-server/src/db.rs`, `init`: `accounts.email` and
+`crates/bomscan-server/src/db.rs`, `init`: `accounts.email` and
 `scans.report_json` are `TEXT` columns with no encryption.
 
 #### Remediation
@@ -635,23 +633,23 @@ writable only by the service user.
 
 ### FIND-15: Scan upload trusts any configured server URL
 
-| Attribute                  | Value                                                                                                                                |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| SDL Bugbar Severity        | Moderate                                                                                                                             |
-| CVSS 4.0                   | 6.9 (CVSS:4.0/AV:L/AC:L/AT:N/PR:L/UI:N/VC:H/VI:N/VA:L/SC:N/SI:N/SA:N)                                                                |
-| CWE                        | [CWE-200](https://cwe.mitre.org/data/definitions/200.html): Exposure of Sensitive Information to an Unauthorized Actor               |
-| OWASP                      | A06:2025 – Insecure Design                                                                                                           |
-| Exploitation Prerequisites | Host/OS Access                                                                                                                       |
-| Exploitability Tier        | Tier 3 — Defense-in-Depth                                                                                                            |
-| Remediation Effort         | Low                                                                                                                                  |
-| Mitigation Type            | Custom Mitigation                                                                                                                    |
-| Component                  | ShieldbomCLI                                                                                                                         |
-| Related Threats            | [T01.S](2-stride-analysis.md#shieldbomcli), [T01.I2](2-stride-analysis.md#shieldbomcli), [T01.D2](2-stride-analysis.md#shieldbomcli) |
+| Attribute                  | Value                                                                                                                          |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| SDL Bugbar Severity        | Moderate                                                                                                                       |
+| CVSS 4.0                   | 6.9 (CVSS:4.0/AV:L/AC:L/AT:N/PR:L/UI:N/VC:H/VI:N/VA:L/SC:N/SI:N/SA:N)                                                          |
+| CWE                        | [CWE-200](https://cwe.mitre.org/data/definitions/200.html): Exposure of Sensitive Information to an Unauthorized Actor         |
+| OWASP                      | A06:2025 – Insecure Design                                                                                                     |
+| Exploitation Prerequisites | Host/OS Access                                                                                                                 |
+| Exploitability Tier        | Tier 3 — Defense-in-Depth                                                                                                      |
+| Remediation Effort         | Low                                                                                                                            |
+| Mitigation Type            | Custom Mitigation                                                                                                              |
+| Component                  | BomscanCLI                                                                                                                     |
+| Related Threats            | [T01.S](2-stride-analysis.md#bomscancli), [T01.I2](2-stride-analysis.md#bomscancli), [T01.D2](2-stride-analysis.md#bomscancli) |
 
 #### Description
 
 With `--sync`, the CLI posts the full `AnalysisReport` and the Bearer key to
-`--server` or `SHIELDBOM_SERVER_URL`. Any URL is accepted, including `http://`,
+`--server` or `BOMSCAN_SERVER_URL`. Any URL is accepted, including `http://`,
 and the default is `https://api.shieldbom.com`, a host that an organization
 running its own server may not control. Whoever can change the environment of a
 CI job can redirect the key and report. The upload client also has no request
@@ -660,11 +658,11 @@ timeout, so a stalled server blocks the job.
 #### Evidence
 
 **Prerequisite basis:** the URL comes from the command line or the environment
-of the host that runs the CLI (`crates/shieldbom-cli/src/cli.rs`,
-`env = "SHIELDBOM_SERVER_URL"`, `default_value = "https://api.shieldbom.com"`).
+of the host that runs the CLI (`crates/bomscan-cli/src/cli.rs`,
+`env = "BOMSCAN_SERVER_URL"`, `default_value = "https://api.shieldbom.com"`).
 
-`crates/shieldbom-cli/src/main.rs`, `sync_to_server`:
-`client_builder()?.build()?` without `.timeout(...)`, then
+`crates/bomscan-cli/src/main.rs`, `sync_to_server`: `client_builder()?.build()?`
+without `.timeout(...)`, then
 `.post(&url).header("Authorization", format!("Bearer {}", api_key))`.
 
 #### Remediation
@@ -675,7 +673,7 @@ request timeouts on the upload client.
 
 #### Verification
 
-Run `shieldbom scan FILE --sync` without `--server` and confirm an error; run it
+Run `bomscan scan FILE --sync` without `--server` and confirm an error; run it
 against a server that never answers and confirm that it fails after the timeout.
 
 ### FIND-16: API key accepted as a command-line argument
@@ -690,8 +688,8 @@ against a server that never answers and confirm that it fails after the timeout.
 | Exploitability Tier        | Tier 3 — Defense-in-Depth                                                                                             |
 | Remediation Effort         | Low                                                                                                                   |
 | Mitigation Type            | Custom Mitigation                                                                                                     |
-| Component                  | ShieldbomCLI                                                                                                          |
-| Related Threats            | [T01.I](2-stride-analysis.md#shieldbomcli)                                                                            |
+| Component                  | BomscanCLI                                                                                                            |
+| Related Threats            | [T01.I](2-stride-analysis.md#bomscancli)                                                                              |
 
 #### Description
 
@@ -705,17 +703,17 @@ there stays usable.
 **Prerequisite basis:** reading another process's arguments needs local access
 to the host that runs the CLI.
 
-`crates/shieldbom-cli/src/cli.rs`:
-`#[arg(long, env = "SHIELDBOM_API_KEY")] pub api_key: Option<String>`.
+`crates/bomscan-cli/src/cli.rs`:
+`#[arg(long, env = "BOMSCAN_API_KEY")] pub api_key: Option<String>`.
 
 #### Remediation
 
-Document `SHIELDBOM_API_KEY` as the only supported way to pass the key, and
+Document `BOMSCAN_API_KEY` as the only supported way to pass the key, and
 deprecate or remove the `--api-key` flag, or accept a key file path instead.
 
 #### Verification
 
-Confirm that `shieldbom scan --help` no longer offers `--api-key VALUE` and that
+Confirm that `bomscan scan --help` no longer offers `--api-key VALUE` and that
 `--sync` works with the environment variable alone.
 
 ### FIND-17: db import installs unauthenticated database files
@@ -735,10 +733,10 @@ Confirm that `shieldbom scan --help` no longer offers `--api-key VALUE` and that
 
 #### Description
 
-`shieldbom db import FILE` checks only that the file opens as SQLite and has
+`bomscan db import FILE` checks only that the file opens as SQLite and has
 `vulnerabilities` and `metadata` tables, then copies it over
-`$HOME/.shieldbom/vuln.db`. The air-gapped transfer this command exists for has
-no checksum or signature step. A file altered on the way, or supplied by an
+`$HOME/.bomscan/vuln.db`. The air-gapped transfer this command exists for has no
+checksum or signature step. A file altered on the way, or supplied by an
 attacker, can remove advisories so that `scan --offline` reports a clean result.
 
 #### Evidence
@@ -746,9 +744,9 @@ attacker, can remove advisories so that `scan --offline` reports a clean result.
 **Prerequisite basis:** the attacker must supply or modify the file that the
 operator imports on the offline host.
 
-`crates/shieldbom-core/src/db/mod.rs`: `import` calls `validate_shieldbom_db`
-(table checks in `sqlite_master`) and `fs::copy`; `export` is a plain `fs::copy`
-with no checksum output.
+`crates/bomscan-core/src/db/mod.rs`: `import` calls `validate_bomscan_db` (table
+checks in `sqlite_master`) and `fs::copy`; `export` is a plain `fs::copy` with
+no checksum output.
 
 #### Remediation
 
@@ -777,7 +775,7 @@ Modify one row of an exported database and confirm that `db import` rejects it.
 
 #### Description
 
-ShieldBOM evaluates the components that the SBOM lists and nothing else. It does
+bomscan evaluates the components that the SBOM lists and nothing else. It does
 not check a signature or attestation on the SBOM and cannot detect components
 that the author left out or renamed. A supplier or attacker who controls the
 SBOM controls which vulnerabilities the report can show.
@@ -787,9 +785,9 @@ SBOM controls which vulnerabilities the report can show.
 **Prerequisite basis:** the attacker must author or modify the SBOM file before
 the operator scans it.
 
-`crates/shieldbom-core/src/parser/mod.rs`, `parse_sbom`: reads and parses the
-file with no authenticity check; SBOM `checksums` and `hashes` are parsed as
-data (`crates/shieldbom-core/src/parser/spdx.rs`) but not verified.
+`crates/bomscan-core/src/parser/mod.rs`, `parse_sbom`: reads and parses the file
+with no authenticity check; SBOM `checksums` and `hashes` are parsed as data
+(`crates/bomscan-core/src/parser/spdx.rs`) but not verified.
 
 #### Remediation
 
@@ -800,7 +798,7 @@ in the same trusted pipeline.
 #### Verification
 
 Confirm that the pipeline documentation and configuration verify the SBOM
-signature before `shieldbom scan` runs.
+signature before `bomscan scan` runs.
 
 ### FIND-19: db update records freshness after failed fetches
 
@@ -829,7 +827,7 @@ staleness check treats it as current.
 
 **Prerequisite basis:** OSV must fail or be blocked for the update run.
 
-`crates/shieldbom-core/src/db/mod.rs`, `update`: the `Err(_)`, non-success and
+`crates/bomscan-core/src/db/mod.rs`, `update`: the `Err(_)`, non-success and
 network-error arms only call `eprintln!`; then
 `INSERT OR REPLACE INTO metadata (key, value) VALUES ('last_updated', ?1)` runs
 unconditionally.
@@ -841,7 +839,7 @@ return a non-zero exit code otherwise.
 
 #### Verification
 
-Run `shieldbom db update` with the network disabled and confirm that `db info`
+Run `bomscan db update` with the network disabled and confirm that `db info`
 still shows the previous `last_updated` and that the command exits non-zero.
 
 ### FIND-20: Vulnerability data from third parties is trusted without cross-check
@@ -863,7 +861,7 @@ still shows the previous `last_updated` and that the command exits non-zero.
 
 Scan results depend entirely on the answers of OSV.dev, NVD and the CISA KEV
 feed. TLS protects the transport (FIND-22), but a compromised or faulty service
-can omit advisories, change severities or KEV flags, and ShieldBOM has no second
+can omit advisories, change severities or KEV flags, and bomscan has no second
 source to detect it. This is inherent to the design and is documented here so
 that the risk is transferred knowingly.
 
@@ -871,7 +869,7 @@ that the risk is transferred knowingly.
 
 **Prerequisite basis:** the upstream service itself must return wrong data.
 
-`crates/shieldbom-core/src/vuln/osv.rs`, `nvd.rs` and `kev.rs` deserialize the
+`crates/bomscan-core/src/vuln/osv.rs`, `nvd.rs` and `kev.rs` deserialize the
 answers and use them directly; no signature or consistency check exists.
 
 #### Remediation
@@ -912,8 +910,8 @@ and to anyone who obtains their request logs. `scan --offline` avoids this.
 **Prerequisite basis:** the information reaches only the operator of the
 external service or someone who compromises it.
 
-`crates/shieldbom-core/src/vuln/osv.rs` (`POST` to the OSV query URL with the
-PURL) and `crates/shieldbom-core/src/vuln/nvd.rs` (`GET` with CPE or keyword
+`crates/bomscan-core/src/vuln/osv.rs` (`POST` to the OSV query URL with the
+PURL) and `crates/bomscan-core/src/vuln/nvd.rs` (`GET` with CPE or keyword
 parameters).
 
 #### Remediation
@@ -958,10 +956,10 @@ the timeout.
 **Prerequisite basis:** defeating these controls needs a compromised upstream
 service or certificate authority.
 
-- `crates/shieldbom-core/src/http.rs`: `install_ring_provider`, `bundled_roots`,
+- `crates/bomscan-core/src/http.rs`: `install_ring_provider`, `bundled_roots`,
   `tls_certs_only`, with tests `every_bundled_root_is_used` and
   `ring_is_the_process_crypto_provider`.
-- `crates/shieldbom-core/src/vuln/osv.rs` (`MAX_PAGES = 10`, 10 s and 30 s
+- `crates/bomscan-core/src/vuln/osv.rs` (`MAX_PAGES = 10`, 10 s and 30 s
   timeouts), `nvd.rs` (`MAX_PAGES = 5`, `MAX_ATTEMPTS = 3`, 10 s and 60 s),
   `kev.rs` (10 s and 30 s), `vuln/mod.rs` (`kev_gap`).
 
@@ -1003,9 +1001,9 @@ cannot control where the operator stores them.
 **Prerequisite basis:** reading the reports needs access to the host or to the
 artifact store where they are kept.
 
-`crates/shieldbom-core/src/report/` renders the full `AnalysisReport`; the
-`init` templates in `crates/shieldbom-cli/src/init.rs` write CI workflows that
-run the scan.
+`crates/bomscan-core/src/report/` renders the full `AnalysisReport`; the `init`
+templates in `crates/bomscan-cli/src/init.rs` write CI workflows that run the
+scan.
 
 #### Remediation
 
@@ -1046,7 +1044,7 @@ stays parameterized, so this is not SQL injection.
 
 **Prerequisite basis:** the PURL comes from the SBOM that the operator scans.
 
-`crates/shieldbom-core/src/db/mod.rs`: `WHERE purl LIKE ?1` with
+`crates/bomscan-core/src/db/mod.rs`: `WHERE purl LIKE ?1` with
 `format!("{}%", purl_prefix)`, and
 `WHERE affected_package = ?1 OR affected_package LIKE ?2` with
 `format!("%/{}", component.name)`.
@@ -1063,18 +1061,18 @@ confirm that a `pkg:npm/lodash` component matches only the first.
 
 ### FIND-25: Existing control: SBOM input limits and output encoding
 
-| Attribute                  | Value                                                                                                                                                                                                                                                         |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| SDL Bugbar Severity        | Low                                                                                                                                                                                                                                                           |
-| CVSS 4.0                   | 4.6 (CVSS:4.0/AV:L/AC:L/AT:N/PR:N/UI:A/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N)                                                                                                                                                                                         |
-| CWE                        | [CWE-611](https://cwe.mitre.org/data/definitions/611.html): Improper Restriction of XML External Entity Reference                                                                                                                                             |
-| OWASP                      | A05:2025 – Injection                                                                                                                                                                                                                                          |
-| Exploitation Prerequisites | SbomFile Compromise                                                                                                                                                                                                                                           |
-| Exploitability Tier        | Tier 3 — Defense-in-Depth                                                                                                                                                                                                                                     |
-| Remediation Effort         | Low                                                                                                                                                                                                                                                           |
-| Mitigation Type            | Existing Control                                                                                                                                                                                                                                              |
-| Component                  | ShieldbomCLI                                                                                                                                                                                                                                                  |
-| Related Threats            | [T01.T](2-stride-analysis.md#shieldbomcli), [T01.D](2-stride-analysis.md#shieldbomcli), [T02.T](2-stride-analysis.md#sbomfile), [T02.D](2-stride-analysis.md#sbomfile), [T04.T](2-stride-analysis.md#reportfiles), [T04.T2](2-stride-analysis.md#reportfiles) |
+| Attribute                  | Value                                                                                                                                                                                                                                                     |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SDL Bugbar Severity        | Low                                                                                                                                                                                                                                                       |
+| CVSS 4.0                   | 4.6 (CVSS:4.0/AV:L/AC:L/AT:N/PR:N/UI:A/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N)                                                                                                                                                                                     |
+| CWE                        | [CWE-611](https://cwe.mitre.org/data/definitions/611.html): Improper Restriction of XML External Entity Reference                                                                                                                                         |
+| OWASP                      | A05:2025 – Injection                                                                                                                                                                                                                                      |
+| Exploitation Prerequisites | SbomFile Compromise                                                                                                                                                                                                                                       |
+| Exploitability Tier        | Tier 3 — Defense-in-Depth                                                                                                                                                                                                                                 |
+| Remediation Effort         | Low                                                                                                                                                                                                                                                       |
+| Mitigation Type            | Existing Control                                                                                                                                                                                                                                          |
+| Component                  | BomscanCLI                                                                                                                                                                                                                                                |
+| Related Threats            | [T01.T](2-stride-analysis.md#bomscancli), [T01.D](2-stride-analysis.md#bomscancli), [T02.T](2-stride-analysis.md#sbomfile), [T02.D](2-stride-analysis.md#sbomfile), [T04.T](2-stride-analysis.md#reportfiles), [T04.T2](2-stride-analysis.md#reportfiles) |
 
 #### Description
 
@@ -1083,7 +1081,7 @@ size before reading it (50 MiB) and rejects more than 100,000 components. The
 CycloneDX XML parser rejects any `<!DOCTYPE` or `<!ENTITY` declaration. Strings
 from the SBOM are cleaned of ANSI escape sequences and control characters for
 terminal output, and the HTML and CRA reports are rendered with Tera
-autoescaping. `shieldbom init` does not overwrite existing files without
+autoescaping. `bomscan init` does not overwrite existing files without
 `--force`. The parsers are covered by property tests and by cargo-fuzz,
 honggfuzz and AFL++ targets. The residual score covers the work that a file
 within the limits can still cause.
@@ -1093,14 +1091,14 @@ within the limits can still cause.
 **Prerequisite basis:** the SBOM must be crafted by its author or an attacker
 before the operator scans it.
 
-- `crates/shieldbom-core/src/parser/mod.rs`: `MAX_FILE_SIZE`,
+- `crates/bomscan-core/src/parser/mod.rs`: `MAX_FILE_SIZE`,
   `MAX_COMPONENT_COUNT`, `sanitize_component_name`.
-- `crates/shieldbom-core/src/parser/cyclonedx.rs`: DOCTYPE and ENTITY check with
+- `crates/bomscan-core/src/parser/cyclonedx.rs`: DOCTYPE and ENTITY check with
   tests.
-- `crates/shieldbom-core/src/report/mod.rs`: `strip_ansi`.
-- `crates/shieldbom-core/src/report/html.rs` and `cra.rs`: Tera templates named
+- `crates/bomscan-core/src/report/mod.rs`: `strip_ansi`.
+- `crates/bomscan-core/src/report/html.rs` and `cra.rs`: Tera templates named
   `.html`.
-- `crates/shieldbom-cli/src/init.rs`, `write_file`: `--force` check.
+- `crates/bomscan-cli/src/init.rs`, `write_file`: `--force` check.
 
 #### Remediation
 
@@ -1109,7 +1107,7 @@ testing workflow.
 
 #### Verification
 
-Run `cargo test -p shieldbom-core` and confirm the limit, DOCTYPE and escaping
+Run `cargo test -p bomscan-core` and confirm the limit, DOCTYPE and escaping
 tests pass.
 
 ### FIND-26: Existing control: API keys stored as SHA-256 hashes
@@ -1124,8 +1122,8 @@ tests pass.
 | Exploitability Tier        | Tier 3 — Defense-in-Depth                                                                   |
 | Remediation Effort         | Low                                                                                         |
 | Mitigation Type            | Existing Control                                                                            |
-| Component                  | ShieldbomServerDB                                                                           |
-| Related Threats            | [T06.I2](2-stride-analysis.md#shieldbomserverdb)                                            |
+| Component                  | BomscanServerDB                                                                             |
+| Related Threats            | [T06.I2](2-stride-analysis.md#bomscanserverdb)                                              |
 
 #### Description
 
@@ -1141,8 +1139,8 @@ that the prefix is stored in clear.
 **Prerequisite basis:** reading the hashes requires access to the database file
 on the server host.
 
-`crates/shieldbom-server/src/db.rs`: `generate_api_key`, `hash_key`, and the
-tests `hash_key_matches_sha256_known_answers` and
+`crates/bomscan-server/src/db.rs`: `generate_api_key`, `hash_key`, and the tests
+`hash_key_matches_sha256_known_answers` and
 `generated_api_keys_have_the_documented_shape`.
 
 #### Remediation
@@ -1152,7 +1150,7 @@ keyed hash (HMAC with a server secret) or a password hash.
 
 #### Verification
 
-Run `cargo test -p shieldbom-server` and confirm that the known-answer and
+Run `cargo test -p bomscan-server` and confirm that the known-answer and
 key-shape tests pass.
 
 ## Threat Coverage Verification
@@ -1205,6 +1203,83 @@ key-shape tests pass.
 | T10.S     | FIND-22    | ✅ Mitigated (FIND-22)   |
 | T10.T     | FIND-20    | ✅ Covered (FIND-20)     |
 | T10.D     | FIND-22    | ✅ Mitigated (FIND-22)   |
+
+## References
+
+### Methodology, Scoring and Taxonomy
+
+- [STRIDE threat categories](https://learn.microsoft.com/en-us/azure/security/develop/threat-modeling-tool-threats)
+- [Microsoft SDL Bug Bar](https://www.microsoft.com/en-us/msrc/sdlbugbar)
+- [CVSS v4.0 specification (FIRST)](https://www.first.org/cvss/v4.0/specification-document)
+- [Common Weakness Enumeration (MITRE)](https://cwe.mitre.org/)
+- [OWASP Top 10:2025](https://owasp.org/Top10/2025/)
+- [Traffic Light Protocol 2.0 (FIRST)](https://www.first.org/tlp/)
+
+### Specifications and External Services
+
+- [SPDX 2.3 specification](https://spdx.github.io/spdx-spec/v2.3/)
+- [CycloneDX specification overview](https://cyclonedx.org/specification/overview/)
+- [Package URL (PURL) specification](https://github.com/package-url/purl-spec)
+- [OSV API](https://google.github.io/osv.dev/api/)
+- [NVD CVE API 2.0](https://nvd.nist.gov/developers/vulnerabilities)
+- [CISA Known Exploited Vulnerabilities catalog](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)
+
+### Supply Chain
+
+- [GitHub Actions security hardening](https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions)
+- [Sigstore documentation](https://docs.sigstore.dev/)
+- [attest-build-provenance action](https://github.com/actions/attest-build-provenance)
+
+### Libraries and Tools
+
+- [axum 0.8 default body limit](https://docs.rs/axum/0.8/axum/extract/struct.DefaultBodyLimit.html)
+- [tower-http](https://docs.rs/tower-http/)
+- [tower_governor](https://docs.rs/tower_governor/)
+- [tokio](https://docs.rs/tokio/)
+- [serde_json](https://docs.rs/serde_json/)
+- [Tera template engine](https://keats.github.io/tera/)
+- [rusqlite](https://docs.rs/rusqlite/)
+- [SQLite documentation](https://www.sqlite.org/docs.html)
+- [rustls](https://docs.rs/rustls/)
+- [ring](https://docs.rs/ring/)
+- [webpki-root-certs](https://docs.rs/webpki-root-certs/)
+- [rand](https://docs.rs/rand/)
+- [uuid](https://docs.rs/uuid/)
+- [cargo test](https://doc.rust-lang.org/cargo/commands/cargo-test.html)
+- [cargo-fuzz](https://rust-fuzz.github.io/book/cargo-fuzz.html)
+
+### Internal Documents
+
+- [Assessment summary](0-assessment.md)
+- [Architecture overview](0.1-architecture.md)
+- [Threat model](1-threatmodel.md)
+- [STRIDE and abuse case analysis](2-stride-analysis.md)
+- [Threat inventory](threat-inventory.json)
+- [STRIDE overview of bomscan](../stride.md)
+- [Microsoft Threat Modeling Tool model](../bomscan.tm7)
+
+### Source Files
+
+- [CLI arguments](../../../crates/bomscan-cli/src/cli.rs)
+- [CLI init templates](../../../crates/bomscan-cli/src/init.rs)
+- [CLI entry point](../../../crates/bomscan-cli/src/main.rs)
+- [Local vulnerability database](../../../crates/bomscan-core/src/db/mod.rs)
+- [Outbound HTTP client](../../../crates/bomscan-core/src/http.rs)
+- [Parser entry point](../../../crates/bomscan-core/src/parser/mod.rs)
+- [CycloneDX parser](../../../crates/bomscan-core/src/parser/cyclonedx.rs)
+- [SPDX parser](../../../crates/bomscan-core/src/parser/spdx.rs)
+- [Report generators](../../../crates/bomscan-core/src/report/mod.rs)
+- [HTML report](../../../crates/bomscan-core/src/report/html.rs)
+- [NVD client](../../../crates/bomscan-core/src/vuln/nvd.rs)
+- [OSV client](../../../crates/bomscan-core/src/vuln/osv.rs)
+- [Server manifest](../../../crates/bomscan-server/Cargo.toml)
+- [Server entry point](../../../crates/bomscan-server/src/main.rs)
+- [Server database and API keys](../../../crates/bomscan-server/src/db.rs)
+- [Server error mapping](../../../crates/bomscan-server/src/errors.rs)
+- [Route table and authentication middleware](../../../crates/bomscan-server/src/routes/mod.rs)
+- [Registration route](../../../crates/bomscan-server/src/routes/auth.rs)
+- [Scan routes](../../../crates/bomscan-server/src/routes/scans.rs)
+- [Release workflow](../../../.github/workflows/release.yml)
 
 **TLP:AMBER**: share with need-to-know members of the recipient's organization
 and its clients only.

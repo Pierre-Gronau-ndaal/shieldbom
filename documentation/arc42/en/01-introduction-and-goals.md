@@ -1,13 +1,13 @@
 # 1. Introduction and goals
 
-This document describes the architecture of ShieldBOM 0.3.5. The structure
-follows the [arc42](https://arc42.org/overview) template. Every statement is
-derived from the source code in `crates/`, the workspace `Cargo.toml` and the
-GitHub Actions workflows in `.github/workflows/`.
+This document describes the architecture of bomscan 0.3.5. The structure follows
+the [arc42](https://arc42.org/overview) template. Every statement is derived
+from the source code in `crates/`, the workspace `Cargo.toml` and the GitHub
+Actions workflows in `.github/workflows/`.
 
 ## Requirements overview
 
-ShieldBOM is a command-line tool that reads a Software Bill of Materials (SBOM)
+bomscan is a command-line tool that reads a Software Bill of Materials (SBOM)
 and reports known vulnerabilities and license issues for the listed components.
 The target audience is software for embedded and IoT devices.
 
@@ -23,14 +23,14 @@ The main functions are:
   Resilience Act (CRA) report in HTML. Optionally write an SVG badge.
 - Scan offline against a local SQLite vulnerability database. Export and import
   that database for air-gapped hosts.
-- Generate a CI configuration (`shieldbom init`) for GitHub Actions or GitLab
-  CI, plus a `shieldbom.toml` file.
-- Upload scan results to a ShieldBOM server (`--sync`). The server
-  (`shieldbom-server`) stores the results per account behind an API key.
+- Generate a CI configuration (`bomscan init`) for GitHub Actions or GitLab CI,
+  plus a `bomscan.toml` file.
+- Upload scan results to a bomscan server (`--sync`). The server
+  (`bomscan-server`) stores the results per account behind an API key.
 
 The CLI exit code expresses the result: `0` for no findings above the threshold,
 `1` for findings, `2` for an incomplete scan (`AnalysisReport::exit_code` in
-`crates/shieldbom-core/src/models.rs`). The CLI also exits with `2` on an
+`crates/bomscan-core/src/models.rs`). The CLI also exits with `2` on an
 unreadable SBOM and on a stale offline database. Other errors end with `1`;
 section 11 lists this as risk R1.
 
@@ -90,12 +90,12 @@ Libraries and tools:
 
 Related documents in this repository:
 
-- [ShieldBOM reference: commands, options and HTTP API](../../../REFERENCE.md)
+- [bomscan reference: commands, options and HTTP API](../../../REFERENCE.md)
 - [User guide](../../User_Guide.md)
 - [Architecture Communication Canvas](../canvases/architecture-communication-canvas.md)
 - [Architecture Inception Canvas](../canvases/architecture-inception-canvas.md)
 - [Section 11: risks and technical debt](11-risks-and-technical-debt.md)
-- [`crates/shieldbom-core/src/models.rs`](../../../crates/shieldbom-core/src/models.rs)
-- [`crates/shieldbom-cli/src/init.rs`](../../../crates/shieldbom-cli/src/init.rs)
+- [`crates/bomscan-core/src/models.rs`](../../../crates/bomscan-core/src/models.rs)
+- [`crates/bomscan-cli/src/init.rs`](../../../crates/bomscan-cli/src/init.rs)
 - [Workspace manifest `Cargo.toml`](../../../Cargo.toml)
 - [GitHub Actions workflows](../../../.github/workflows/)

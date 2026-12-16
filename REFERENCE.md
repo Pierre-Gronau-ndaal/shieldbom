@@ -1,36 +1,36 @@
 # Reference
 
-Authoritative, descriptive reference for ShieldBOM 0.3.5: the `shieldbom`
-command-line interface and the `shieldbom-server` HTTP API. For installation and
+Authoritative, descriptive reference for bomscan 0.3.5: the `bomscan`
+command-line interface and the `bomscan-server` HTTP API. For installation and
 examples see [README.md](README.md); for the repository layout see
 [structure.md](structure.md).
 
 The source of truth is the code. The CLI arguments are defined in
-`crates/shieldbom-cli/src/cli.rs`; the HTTP routes in
-`crates/shieldbom-server/src/routes/`.
+`crates/bomscan-cli/src/cli.rs`; the HTTP routes in
+`crates/bomscan-server/src/routes/`.
 
 ## Synopsis
 
 ```text
-shieldbom <COMMAND> [OPTIONS]
-shieldbom --help | -h
-shieldbom --version | -V
-shieldbom-server
+bomscan <COMMAND> [OPTIONS]
+bomscan --help | -h
+bomscan --version | -V
+bomscan-server
 ```
 
-## `shieldbom` commands
+## `bomscan` commands
 
-| Command              | Description                                                               |
-| -------------------- | ------------------------------------------------------------------------- |
-| `scan <FILE>`        | Scan an SBOM file for vulnerabilities and licence issues.                 |
-| `validate <FILE>`    | Parse an SBOM file and report its format and component count.             |
-| `db update`          | Download or update the local vulnerability database.                      |
-| `db info`            | Show the local database location, size, source, age and record counts.    |
-| `db export <OUTPUT>` | Copy the local database to a file, for transfer to air-gapped systems.    |
-| `db import <FILE>`   | Validate a database file and install it as the local database.            |
-| `init`               | Write a CI configuration and `shieldbom.toml` into the current directory. |
-| `version`            | Print `shieldbom <version>` to stdout.                                    |
-| `help [COMMAND]`     | Print help for the program or a command.                                  |
+| Command              | Description                                                             |
+| -------------------- | ----------------------------------------------------------------------- |
+| `scan <FILE>`        | Scan an SBOM file for vulnerabilities and licence issues.               |
+| `validate <FILE>`    | Parse an SBOM file and report its format and component count.           |
+| `db update`          | Download or update the local vulnerability database.                    |
+| `db info`            | Show the local database location, size, source, age and record counts.  |
+| `db export <OUTPUT>` | Copy the local database to a file, for transfer to air-gapped systems.  |
+| `db import <FILE>`   | Validate a database file and install it as the local database.          |
+| `init`               | Write a CI configuration and `bomscan.toml` into the current directory. |
+| `version`            | Print `bomscan <version>` to stdout.                                    |
+| `help [COMMAND]`     | Print help for the program or a command.                                |
 
 Every command accepts `-h`/`--help`. The top-level command also accepts
 `-V`/`--version`.
@@ -39,7 +39,7 @@ Every command accepts `-h`/`--help`. The top-level command also accepts
 
 - **Description:** parses the SBOM, looks up vulnerabilities, checks licences,
   writes a report to stdout and sets the exit code.
-- **Usage:** `shieldbom scan <FILE> [OPTIONS]`
+- **Usage:** `bomscan scan <FILE> [OPTIONS]`
 - **Arguments:** `FILE`: path: the SBOM file (SPDX or CycloneDX, see
   [Input formats](#input-formats)).
 
@@ -51,11 +51,11 @@ Options:
 | `--severity`         | `critical`, `high`, `medium`, `low`, `none` | `medium`                    | Lowest severity that sets exit code 1.                                                                                                     |
 | `--offline`          | flag                                        | off                         | Use the local database only. No OSV.dev, NVD or CISA KEV request is made.                                                                  |
 | `--nvd`              | flag                                        | off                         | Also query NVD API 2.0 for components that are sent to OSV.dev. Components that OSV.dev does not cover are sent to NVD with or without it. |
-| `--db`               | path                                        | none                        | Accepted, but not read in this version. The local database is always `$HOME/.shieldbom/vuln.db`.                                           |
+| `--db`               | path                                        | none                        | Accepted, but not read in this version. The local database is always `$HOME/.bomscan/vuln.db`.                                             |
 | `--allow-stale`      | flag                                        | off                         | With `--offline`: scan with a database that is 30 days old or older.                                                                       |
-| `--sync`             | flag                                        | off                         | After the scan, upload the report to a ShieldBOM server with `POST /api/v1/scans`. Requires an API key.                                    |
-| `--api-key`          | string                                      | `SHIELDBOM_API_KEY`         | API key for `--sync`, sent as `Authorization: Bearer <key>`.                                                                               |
-| `--server`           | URL                                         | `https://api.shieldbom.com` | Server for `--sync`. Environment: `SHIELDBOM_SERVER_URL`. A trailing `/` is removed.                                                       |
+| `--sync`             | flag                                        | off                         | After the scan, upload the report to a bomscan server with `POST /api/v1/scans`. Requires an API key.                                      |
+| `--api-key`          | string                                      | `BOMSCAN_API_KEY`           | API key for `--sync`, sent as `Authorization: Bearer <key>`.                                                                               |
+| `--server`           | URL                                         | `https://api.shieldbom.com` | Server for `--sync`. Environment: `BOMSCAN_SERVER_URL`. A trailing `/` is removed.                                                         |
 | `--badge`            | path                                        | none                        | Write an SVG badge to this path after the scan and print a README snippet to stderr.                                                       |
 | `--product-name`     | string                                      | none                        | CRA report: product name.                                                                                                                  |
 | `--product-version`  | string                                      | none                        | CRA report: product version.                                                                                                               |
@@ -84,7 +84,7 @@ Behaviour that depends on the options:
 
 - **Description:** parses the SBOM file and prints
   `Valid <format> with <n> components` to stdout.
-- **Usage:** `shieldbom validate <FILE>`
+- **Usage:** `bomscan validate <FILE>`
 - **Arguments:** `FILE`: path: the SBOM file.
 - **Exit codes:** 0 the file was parsed; 2 the file could not be read, detected
   or parsed (`Validation failed: <reason>` on stderr).
@@ -94,9 +94,9 @@ Behaviour that depends on the options:
 - **Description:** queries OSV.dev (`https://api.osv.dev/v1/query`) for a
   built-in list of seed packages and for the ecosystems `crates.io`, `npm`,
   `PyPI`, `Linux`, `OSS-Fuzz`, `Go`, `Packagist`, `Maven` and `NuGet`, and
-  stores the results in `$HOME/.shieldbom/vuln.db`. The HTTP timeout per request
+  stores the results in `$HOME/.bomscan/vuln.db`. The HTTP timeout per request
   is 30 seconds. A failed query is reported on stderr and skipped.
-- **Usage:** `shieldbom db update`
+- **Usage:** `bomscan db update`
 - **Exit codes:** 0 done; 1 the database could not be opened or written.
 
 ### `db info`
@@ -104,15 +104,15 @@ Behaviour that depends on the options:
 - **Description:** prints to stdout the location, file size, source, last
   update, total records, unique vulnerabilities and unique packages of the local
   database. If the database does not exist, it prints the expected location and
-  the hint to run `shieldbom db update`.
-- **Usage:** `shieldbom db info`
+  the hint to run `bomscan db update`.
+- **Usage:** `bomscan db info`
 - **Exit codes:** 0 done; 1 the database could not be opened.
 
 ### `db export`
 
-- **Description:** copies `$HOME/.shieldbom/vuln.db` to `OUTPUT` and prints the
+- **Description:** copies `$HOME/.bomscan/vuln.db` to `OUTPUT` and prints the
   output path, CVE records, unique CVEs, last update and file size to stderr.
-- **Usage:** `shieldbom db export <OUTPUT>`
+- **Usage:** `bomscan db export <OUTPUT>`
 - **Arguments:** `OUTPUT`: path: the file to write.
 - **Exit codes:** 0 done; 1 no local database exists, or the copy failed.
 
@@ -120,18 +120,18 @@ Behaviour that depends on the options:
 
 - **Description:** checks that `FILE` is an SQLite database with the
   `vulnerabilities` and `metadata` tables, then copies it to
-  `$HOME/.shieldbom/vuln.db`, replacing the existing database. Prints the same
+  `$HOME/.bomscan/vuln.db`, replacing the existing database. Prints the same
   statistics as `db export` to stderr.
-- **Usage:** `shieldbom db import <FILE>`
+- **Usage:** `bomscan db import <FILE>`
 - **Arguments:** `FILE`: path: the database file to import.
-- **Exit codes:** 0 done; 1 the file does not exist, is not a ShieldBOM
-  database, or the copy failed.
+- **Exit codes:** 0 done; 1 the file does not exist, is not a bomscan database,
+  or the copy failed.
 
 ### `init`
 
 - **Description:** writes, relative to the current directory, a CI configuration
-  and `shieldbom.toml`. Existing files are not overwritten without `--force`.
-- **Usage:** `shieldbom init [OPTIONS]`
+  and `bomscan.toml`. Existing files are not overwritten without `--force`.
+- **Usage:** `bomscan init [OPTIONS]`
 
 | Option        | Value                      | Default  | Description                               |
 | ------------- | -------------------------- | -------- | ----------------------------------------- |
@@ -141,11 +141,11 @@ Behaviour that depends on the options:
 
 Files written:
 
-| `--ci`   | Files                                               |
-| -------- | --------------------------------------------------- |
-| `github` | `.github/workflows/shieldbom.yml`, `shieldbom.toml` |
-| `gitlab` | `gitlab-shieldbom.yml`, `shieldbom.toml`            |
-| `none`   | `shieldbom.toml`                                    |
+| `--ci`   | Files                                           |
+| -------- | ----------------------------------------------- |
+| `github` | `.github/workflows/bomscan.yml`, `bomscan.toml` |
+| `gitlab` | `gitlab-bomscan.yml`, `bomscan.toml`            |
+| `none`   | `bomscan.toml`                                  |
 
 - **Exit codes:** 0 done; 1 a file exists and `--force` was not given
   (`<path> already exists. Use --force to overwrite.`), or a file could not be
@@ -153,8 +153,8 @@ Files written:
 
 ### `version`
 
-- **Description:** prints `shieldbom <version>` to stdout.
-- **Usage:** `shieldbom version`
+- **Description:** prints `bomscan <version>` to stdout.
+- **Usage:** `bomscan version`
 - **Exit codes:** 0.
 
 ## Exit codes
@@ -165,9 +165,9 @@ Files written:
 | 1    | For `scan`: a finding with the `--severity` level or higher, or at least one licence issue. For every command: an error that ends the command (`Error: <message>` on stderr), for example a failed network connection to the OSV.dev or NVD API, a failed `--sync` upload, or a file that cannot be written.  |
 | 2    | For `scan`: the scan is incomplete (at least one lookup failed or was not possible; this takes precedence over 1), the SBOM cannot be read or parsed, the SBOM has no components, or the offline database is too old. For `validate`: the SBOM cannot be read or parsed. Also invalid command-line arguments. |
 
-The `--help` text of `shieldbom` lists 2 for network errors. In the code, a
-failed lookup that is recorded as a scan gap gives 2; a network error that ends
-the command gives 1.
+The `--help` text of `bomscan` lists 2 for network errors. In the code, a failed
+lookup that is recorded as a scan gap gives 2; a network error that ends the
+command gives 1.
 
 Severity order for `--severity`, from lowest to highest: `none`, `low`,
 `medium`, `high`, `critical`. A finding with unknown severity counts as higher
@@ -176,18 +176,18 @@ at every `--severity` level.
 
 ## Environment variables
 
-| Variable                | Used by                         | Description                                                                                                                                                           |
-| ----------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SHIELDBOM_API_KEY`     | `scan --sync`                   | Default for `--api-key`.                                                                                                                                              |
-| `SHIELDBOM_SERVER_URL`  | `scan --sync`                   | Default for `--server`.                                                                                                                                               |
-| `SHIELDBOM_NVD_API_KEY` | `scan`                          | NVD API key, sent as the `apiKey` header. With a key, NVD requests are 650 ms apart; without one, 6500 ms. An empty or invalid value gives a warning and is not sent. |
-| `HOME`                  | `scan --offline`, `db`          | The local database is `$HOME/.shieldbom/vuln.db`. If `HOME` is not set, the `db` commands fail.                                                                       |
-| `RUST_LOG`              | `shieldbom`, `shieldbom-server` | Log filter for `tracing` (for example `info`, `debug`). Logs go to stdout.                                                                                            |
+| Variable              | Used by                     | Description                                                                                                                                                           |
+| --------------------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BOMSCAN_API_KEY`     | `scan --sync`               | Default for `--api-key`.                                                                                                                                              |
+| `BOMSCAN_SERVER_URL`  | `scan --sync`               | Default for `--server`.                                                                                                                                               |
+| `BOMSCAN_NVD_API_KEY` | `scan`                      | NVD API key, sent as the `apiKey` header. With a key, NVD requests are 650 ms apart; without one, 6500 ms. An empty or invalid value gives a warning and is not sent. |
+| `HOME`                | `scan --offline`, `db`      | The local database is `$HOME/.bomscan/vuln.db`. If `HOME` is not set, the `db` commands fail.                                                                         |
+| `RUST_LOG`            | `bomscan`, `bomscan-server` | Log filter for `tracing` (for example `info`, `debug`). Logs go to stdout.                                                                                            |
 
 ## Configuration files
 
-`shieldbom init` writes `shieldbom.toml` with the keys `scan.sbom_file`,
-`scan.severity` and `output.format`. `shieldbom` does not read this file in this
+`bomscan init` writes `bomscan.toml` with the keys `scan.sbom_file`,
+`scan.severity` and `output.format`. `bomscan` does not read this file in this
 version; all settings come from options and environment variables.
 
 ## Input formats
@@ -242,18 +242,18 @@ Fields of a finding in `vulnerabilities`: `component_name`, `component_version`,
 `ranges[].fixed`), `fixed_version`, `description`, `in_kev`, `kev_due_date`,
 `unconfirmed`.
 
-## `shieldbom-server`
+## `bomscan-server`
 
 ### Server configuration
 
-`shieldbom-server` takes no command-line options.
+`bomscan-server` takes no command-line options.
 
-| Setting        | Value                                                                          |
-| -------------- | ------------------------------------------------------------------------------ |
-| Listen address | `0.0.0.0:3000`, plain HTTP (no TLS)                                            |
-| Database       | SQLite file `shieldbom-server.db` in the working directory, created if missing |
-| Request body   | At most 2 MiB (axum default); a larger body gives 413                          |
-| Logging        | `RUST_LOG`                                                                     |
+| Setting        | Value                                                                        |
+| -------------- | ---------------------------------------------------------------------------- |
+| Listen address | `0.0.0.0:3000`, plain HTTP (no TLS)                                          |
+| Database       | SQLite file `bomscan-server.db` in the working directory, created if missing |
+| Request body   | At most 2 MiB (axum default); a larger body gives 413                        |
+| Logging        | `RUST_LOG`                                                                   |
 
 ### Routes
 
@@ -315,9 +315,8 @@ Errors:
 
 ### `POST /api/v1/scans`
 
-Request body: an analysis report as written by `shieldbom scan --format json`
-(see [Output formats](#output-formats)). `shieldbom scan --sync` sends this
-request.
+Request body: an analysis report as written by `bomscan scan --format json` (see
+[Output formats](#output-formats)). `bomscan scan --sync` sends this request.
 
 Response `200`, `application/json`, a scan summary:
 

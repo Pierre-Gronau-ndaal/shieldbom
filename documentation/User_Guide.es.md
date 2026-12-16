@@ -1,12 +1,12 @@
-# Guía del usuario de ShieldBOM
+# Guía del usuario de bomscan
 
 [English](User_Guide.md) | [Deutsch](User_Guide.de.md) |
 [Français](User_Guide.fr.md) | Español | [Italiano](User_Guide.it.md)
 
-Esta guía muestra cómo analizar una SBOM con el comando `shieldbom` y cómo leer
+Esta guía muestra cómo analizar una SBOM con el comando `bomscan` y cómo leer
 los resultados. También muestra cómo detener un pipeline de CI con el código de
-salida y cómo enviar análisis a un `shieldbom-server`. La guía se aplica a
-ShieldBOM 0.3.5.
+salida y cómo enviar análisis a un `bomscan-server`. La guía se aplica a bomscan
+0.3.5.
 
 Cada opción, valor predeterminado y campo de la API figura en la
 [referencia](../REFERENCE.md). Para instalar y operar el servidor, consultar la
@@ -14,17 +14,17 @@ Cada opción, valor predeterminado y campo de la API figura en la
 un fallo, consultar la
 [guía de solución de problemas](Troubleshooting_Guide.es.md).
 
-## Qué comprueba ShieldBOM
+## Qué comprueba bomscan
 
-ShieldBOM lee una lista de materiales de software (SBOM) y realiza dos
+bomscan lee una lista de materiales de software (SBOM) y realiza dos
 comprobaciones en cada componente:
 
-- **Vulnerabilidades.** ShieldBOM compara el nombre, la versión, la URL de
-  paquete (PURL) y el CPE del componente con datos públicos de vulnerabilidades.
-- **Licencias.** ShieldBOM detecta licencias copyleft, licencias ausentes e
+- **Vulnerabilidades.** bomscan compara el nombre, la versión, la URL de paquete
+  (PURL) y el CPE del componente con datos públicos de vulnerabilidades.
+- **Licencias.** bomscan detecta licencias copyleft, licencias ausentes e
   identificadores de licencia que no conoce.
 
-ShieldBOM no modifica el archivo SBOM. Los resultados van a la salida estándar.
+bomscan no modifica el archivo SBOM. Los resultados van a la salida estándar.
 Los mensajes de progreso, las advertencias y las notas van a la salida de error
 estándar.
 
@@ -37,17 +37,17 @@ estándar.
 | CycloneDX | 1.4 a 1.7 (JSON) | `.cdx.json`, `.bom.json`          |
 | CycloneDX | 1.4 a 1.7 (XML)  | `.cdx.xml`, `.bom.xml`            |
 
-Si el nombre del archivo tiene otra extensión, ShieldBOM examina el contenido.
-Un archivo JSON con `spdxVersion` es SPDX. Un archivo JSON con `bomFormat` es
+Si el nombre del archivo tiene otra extensión, bomscan examina el contenido. Un
+archivo JSON con `spdxVersion` es SPDX. Un archivo JSON con `bomFormat` es
 CycloneDX. Un archivo que empieza por `SPDXVersion:` es SPDX tag-value. Un
 archivo XML que contiene `cyclonedx` es CycloneDX XML.
 
-ShieldBOM acepta archivos de hasta 50 MiB y de hasta 100 000 componentes. Los
-campos de CycloneDX que lee ShieldBOM figuran en el [README](../README.md).
+bomscan acepta archivos de hasta 50 MiB y de hasta 100 000 componentes. Los
+campos de CycloneDX que lee bomscan figuran en el [README](../README.md).
 
 ### Fuentes de vulnerabilidades
 
-| Fuente   | Cuándo la usa ShieldBOM                                                        |
+| Fuente   | Cuándo la usa bomscan                                                          |
 | -------- | ------------------------------------------------------------------------------ |
 | OSV.dev  | Para cada componente con un tipo de PURL que OSV.dev cubre                     |
 | NVD      | Para los componentes sin tal PURL, y para todos con `--nvd`                    |
@@ -59,7 +59,7 @@ El análisis sin conexión no usa el catálogo CISA KEV.
 
 ## Requisitos previos
 
-- Un comando `shieldbom` instalado. El [README](../README.md) describe el
+- Un comando `bomscan` instalado. El [README](../README.md) describe el
   procedimiento de instalación.
 - Un archivo SBOM en uno de los formatos admitidos.
 - Para un análisis en línea: una conexión de red con OSV.dev, la NVD y el
@@ -70,13 +70,13 @@ El análisis sin conexión no usa el catálogo CISA KEV.
 1. Mostrar la versión:
 
    ```bash
-   shieldbom version
+   bomscan version
    ```
 
    La salida es similar a:
 
    ```text
-   shieldbom 0.3.5
+   bomscan 0.3.5
    ```
 
 ## Validar un archivo SBOM
@@ -87,7 +87,7 @@ los componentes. No busca vulnerabilidades.
 1. Validar el archivo de ejemplo SPDX:
 
    ```bash
-   shieldbom validate examples/smart-gateway-firmware.spdx.json
+   bomscan validate examples/smart-gateway-firmware.spdx.json
    ```
 
    La salida es:
@@ -110,13 +110,13 @@ El directorio `examples/` contiene un producto de firmware en dos formatos. El
 1. Analizar el ejemplo SPDX:
 
    ```bash
-   shieldbom scan examples/smart-gateway-firmware.spdx.json
+   bomscan scan examples/smart-gateway-firmware.spdx.json
    ```
 
 2. Analizar el ejemplo CycloneDX:
 
    ```bash
-   shieldbom scan examples/smart-gateway-firmware.cdx.json
+   bomscan scan examples/smart-gateway-firmware.cdx.json
    ```
 
 3. Leer la tabla de la salida. La sección «Leer los resultados del análisis» de
@@ -131,7 +131,7 @@ completo de los ejemplos da el código de salida 1.
 1. Analizar el archivo:
 
    ```bash
-   shieldbom scan your-product.spdx.json
+   bomscan scan your-product.spdx.json
    ```
 
 2. Leer las líneas de la salida de error estándar. La primera línea indica el
@@ -152,7 +152,7 @@ completo de los ejemplos da el código de salida 1.
 Para consultar la NVD para todos los componentes, añadir `--nvd`. La NVD limita
 la tasa de solicitudes. Por ello, un análisis con `--nvd` es más lento. Para
 obtener un límite más alto, definir una clave de API de la NVD en la variable de
-entorno `SHIELDBOM_NVD_API_KEY` antes del análisis.
+entorno `BOMSCAN_NVD_API_KEY` antes del análisis.
 
 ## Seleccionar un formato de salida
 
@@ -173,13 +173,13 @@ redirigir la salida estándar a un archivo.
 1. Escribir un informe JSON:
 
    ```bash
-   shieldbom scan examples/smart-gateway-firmware.cdx.json --format json > report.json
+   bomscan scan examples/smart-gateway-firmware.cdx.json --format json > report.json
    ```
 
 2. Escribir un informe HTML:
 
    ```bash
-   shieldbom scan examples/smart-gateway-firmware.cdx.json --format html > report.html
+   bomscan scan examples/smart-gateway-firmware.cdx.json --format html > report.html
    ```
 
 3. Abrir `report.html` en un navegador web.
@@ -191,10 +191,10 @@ El formato `cra` necesita la identificación del producto y del fabricante.
 1. Escribir el informe CRA con los datos del producto:
 
    ```bash
-   shieldbom scan sbom.spdx.json --format cra --product-name "Smart Gateway" --product-version "2.4.1" --manufacturer "Example Manufacturer" --support-period "5 years from 2026-01-01" --update-mechanism "Signed OTA over HTTPS" > cra-report.html
+   bomscan scan sbom.spdx.json --format cra --product-name "Smart Gateway" --product-version "2.4.1" --manufacturer "Example Manufacturer" --support-period "5 years from 2026-01-01" --update-mechanism "Signed OTA over HTTPS" > cra-report.html
    ```
 
-2. Leer la salida de error estándar. Si falta un valor, ShieldBOM muestra esta
+2. Leer la salida de error estándar. Si falta un valor, bomscan muestra esta
    advertencia:
 
    ```text
@@ -213,10 +213,10 @@ El formato `cra` necesita la identificación del producto y del fabricante.
 1. Añadir `--badge` y una ruta para el archivo SVG:
 
    ```bash
-   shieldbom scan sbom.cdx.json --badge shieldbom-badge.svg
+   bomscan scan sbom.cdx.json --badge bomscan-badge.svg
    ```
 
-2. Copiar el fragmento de README que ShieldBOM escribe en la salida de error
+2. Copiar el fragmento de README que bomscan escribe en la salida de error
    estándar.
 
 ## Leer los resultados del análisis
@@ -233,7 +233,7 @@ El formato `table` tiene estas partes:
   componente, la versión y una descripción.
 - La línea `No issues found.` si el análisis está completo y no tiene hallazgos.
 
-ShieldBOM escribe un descargo de responsabilidad en la salida de error estándar
+bomscan escribe un descargo de responsabilidad en la salida de error estándar
 después de la tabla.
 
 | Línea bajo un hallazgo | Significado                                                                            |
@@ -250,7 +250,7 @@ Ejemplo de problema de licencia de los archivos de ejemplo:
 
 ### Niveles de gravedad
 
-ShieldBOM usa estos niveles de gravedad: `CRITICAL`, `HIGH`, `MEDIUM`, `LOW`,
+bomscan usa estos niveles de gravedad: `CRITICAL`, `HIGH`, `MEDIUM`, `LOW`,
 `NONE` y `UNKNOWN`. Un hallazgo tiene el nivel `UNKNOWN` si la fuente no indica
 gravedad. La línea de resumen no cuenta los hallazgos `UNKNOWN`.
 
@@ -271,15 +271,15 @@ vulnerabilidades.
 
 ## Problemas de licencia
 
-ShieldBOM informa de tres tipos de problemas de licencia:
+bomscan informa de tres tipos de problemas de licencia:
 
 | Tipo en JSON       | Tipo en la tabla  | Causa                                             |
 | ------------------ | ----------------- | ------------------------------------------------- |
 | `CopyleftDetected` | `Copyleft`        | Una licencia copyleft, por ejemplo `GPL-2.0-only` |
 | `MissingLicense`   | `Missing License` | El componente no tiene licencia                   |
-| `UnknownLicense`   | `Unknown License` | ShieldBOM no conoce el identificador de licencia  |
+| `UnknownLicense`   | `Unknown License` | bomscan no conoce el identificador de licencia    |
 
-ShieldBOM ignora los identificadores `LicenseRef-`, `NOASSERTION` y `NONE`. Una
+bomscan ignora los identificadores `LicenseRef-`, `NOASSERTION` y `NONE`. Una
 licencia copyleft no es un error. Puede entrar en conflicto con la distribución
 de software propietario. Examinar cada hallazgo copyleft con el equipo jurídico.
 
@@ -289,7 +289,7 @@ no cambia este comportamiento.
 ## Analizar sin conexión de red
 
 Un análisis sin conexión usa una base de datos local de vulnerabilidades en
-`~/.shieldbom/vuln.db`. El comando `db update` llena esta base de datos desde
+`~/.bomscan/vuln.db`. El comando `db update` llena esta base de datos desde
 OSV.dev para una lista fija de paquetes. Por ello, un análisis sin conexión
 encuentra menos vulnerabilidades que un análisis en línea.
 
@@ -300,13 +300,13 @@ Realizar estos pasos en un ordenador con conexión de red.
 1. Descargar los datos de vulnerabilidades:
 
    ```bash
-   shieldbom db update
+   bomscan db update
    ```
 
 2. Mostrar el estado de la base de datos:
 
    ```bash
-   shieldbom db info
+   bomscan db info
    ```
 
 3. Comprobar que la línea `Last updated:` muestra la fecha actual.
@@ -316,7 +316,7 @@ Realizar estos pasos en un ordenador con conexión de red.
 1. En el ordenador conectado, exportar la base de datos:
 
    ```bash
-   shieldbom db export vuln-db.sqlite
+   bomscan db export vuln-db.sqlite
    ```
 
 2. Copiar `vuln-db.sqlite` al ordenador sin conexión de red.
@@ -324,11 +324,11 @@ Realizar estos pasos en un ordenador con conexión de red.
 3. En ese ordenador, importar el archivo:
 
    > **AVISO:** La importación sustituye la base de datos local en
-   > `~/.shieldbom/vuln.db`. Si es necesario conservar la base de datos actual,
+   > `~/.bomscan/vuln.db`. Si es necesario conservar la base de datos actual,
    > exportarla primero.
 
    ```bash
-   shieldbom db import vuln-db.sqlite
+   bomscan db import vuln-db.sqlite
    ```
 
 4. Comprobar que la salida muestra `Database imported successfully.`
@@ -338,7 +338,7 @@ Realizar estos pasos en un ordenador con conexión de red.
 1. Analizar el archivo en modo sin conexión:
 
    ```bash
-   shieldbom scan examples/smart-gateway-firmware.spdx.json --offline
+   bomscan scan examples/smart-gateway-firmware.spdx.json --offline
    ```
 
 2. Leer las advertencias sobre la antigüedad de la base de datos:
@@ -356,7 +356,7 @@ Si la base de datos local no existe, el análisis sin conexión se detiene con
 este mensaje:
 
 ```text
-Error: Database error: Local vulnerability database not found at /home/user/.shieldbom/vuln.db. Run 'shieldbom db update' first.
+Error: Database error: Local vulnerability database not found at /home/user/.bomscan/vuln.db. Run 'bomscan db update' first.
 ```
 
 ## Usar el código de salida en un pipeline de CI
@@ -388,26 +388,26 @@ Un hallazgo con el nivel `UNKNOWN` siempre alcanza o supera el umbral.
 1. Detener el pipeline solo con hallazgos altos y críticos:
 
    ```bash
-   shieldbom scan sbom.cdx.json --severity high
+   bomscan scan sbom.cdx.json --severity high
    ```
 
-### Añadir ShieldBOM a un pipeline de CI
+### Añadir bomscan a un pipeline de CI
 
-El comando `init` escribe una configuración de CI y un archivo `shieldbom.toml`
-en el directorio actual.
+El comando `init` escribe una configuración de CI y un archivo `bomscan.toml` en
+el directorio actual.
 
 1. Ir al directorio raíz del proyecto.
 
 2. Crear el workflow de GitHub Actions:
 
    ```bash
-   shieldbom init --ci github
+   bomscan init --ci github
    ```
 
-   El comando escribe `.github/workflows/shieldbom.yml` y `shieldbom.toml`.
+   El comando escribe `.github/workflows/bomscan.yml` y `bomscan.toml`.
 
 3. Para GitLab CI, usar `--ci gitlab` en su lugar. El comando escribe
-   `gitlab-shieldbom.yml`. Copiar el job de este archivo en `.gitlab-ci.yml`.
+   `gitlab-bomscan.yml`. Copiar el job de este archivo en `.gitlab-ci.yml`.
 
 4. Abrir el archivo del workflow. Cambiar `sbom.cdx.json` por la ruta de la SBOM
    del proyecto.
@@ -417,12 +417,12 @@ en el directorio actual.
 Si un archivo existe, `init` se detiene con un error. Para sustituir el archivo,
 añadir `--force`.
 
-> **AVISO:** En ShieldBOM 0.3.5, el comando `scan` no lee `shieldbom.toml`.
-> Indicar las opciones en la línea de comandos.
+> **AVISO:** En bomscan 0.3.5, el comando `scan` no lee `bomscan.toml`. Indicar
+> las opciones en la línea de comandos.
 
 ## Usar la API del servidor
 
-Un `shieldbom-server` guarda los resultados de los análisis de cada cuenta. El
+Un `bomscan-server` guarda los resultados de los análisis de cada cuenta. El
 servidor escucha en el puerto 3000 y usa HTTP sin cifrar. En los ejemplos, la
 URL del servidor es `http://localhost:3000`. Usar la URL que indique el
 administrador.
@@ -452,24 +452,24 @@ tiene un campo, `error`, por ejemplo `{"error":"invalid email"}`.
 4. Definir la clave en el entorno de la shell:
 
    ```bash
-   export SHIELDBOM_API_KEY='sk_live_...'
+   export BOMSCAN_API_KEY='sk_live_...'
    ```
 
 Cada dirección de correo electrónico se puede registrar una sola vez. Un segundo
 registro devuelve HTTP 400 con `email already registered`.
 
-### Enviar un análisis con el comando shieldbom
+### Enviar un análisis con el comando bomscan
 
 1. Definir la URL del servidor:
 
    ```bash
-   export SHIELDBOM_SERVER_URL=http://localhost:3000
+   export BOMSCAN_SERVER_URL=http://localhost:3000
    ```
 
 2. Analizar el archivo y enviar el resultado:
 
    ```bash
-   shieldbom scan examples/smart-gateway-firmware.spdx.json --sync
+   bomscan scan examples/smart-gateway-firmware.spdx.json --sync
    ```
 
 3. Comprobar que la salida de error estándar muestra una línea similar a:
@@ -478,21 +478,21 @@ registro devuelve HTTP 400 con `email already registered`.
    Scan uploaded successfully (id: a7df5326-a05e-4ef7-9e93-b4be9263497e, components: 9, vulns: 24)
    ```
 
-> **AVISO:** Sin `SHIELDBOM_SERVER_URL` ni `--server`, `--sync` envía el
-> resultado a `https://api.shieldbom.com`.
+> **AVISO:** Sin `BOMSCAN_SERVER_URL` ni `--server`, `--sync` envía el resultado
+> a `https://api.shieldbom.com`.
 
 ### Enviar un análisis con curl
 
 1. Escribir el resultado del análisis en JSON:
 
    ```bash
-   shieldbom scan examples/smart-gateway-firmware.cdx.json --format json > report.json
+   bomscan scan examples/smart-gateway-firmware.cdx.json --format json > report.json
    ```
 
 2. Enviar el archivo al servidor:
 
    ```bash
-   curl -s -X POST http://localhost:3000/api/v1/scans -H "Authorization: Bearer $SHIELDBOM_API_KEY" -H 'Content-Type: application/json' --data-binary @report.json
+   curl -s -X POST http://localhost:3000/api/v1/scans -H "Authorization: Bearer $BOMSCAN_API_KEY" -H 'Content-Type: application/json' --data-binary @report.json
    ```
 
 3. Leer la respuesta. El campo `id` identifica el análisis en el servidor.
@@ -505,14 +505,14 @@ aparece primero.
 1. Obtener la primera página de análisis:
 
    ```bash
-   curl -s -H "Authorization: Bearer $SHIELDBOM_API_KEY" 'http://localhost:3000/api/v1/scans'
+   curl -s -H "Authorization: Bearer $BOMSCAN_API_KEY" 'http://localhost:3000/api/v1/scans'
    ```
 
 2. Obtener la página siguiente. Fijar `offset` en el número de análisis ya
    obtenidos:
 
    ```bash
-   curl -s -H "Authorization: Bearer $SHIELDBOM_API_KEY" 'http://localhost:3000/api/v1/scans?limit=20&offset=20'
+   curl -s -H "Authorization: Bearer $BOMSCAN_API_KEY" 'http://localhost:3000/api/v1/scans?limit=20&offset=20'
    ```
 
 3. Repetir el paso 2 con un `offset` mayor hasta que la respuesta sea `[]`.
@@ -531,7 +531,7 @@ Cada elemento de la lista contiene los recuentos del análisis:
 1. Obtener el análisis con su identificador:
 
    ```bash
-   curl -s -H "Authorization: Bearer $SHIELDBOM_API_KEY" http://localhost:3000/api/v1/scans/a7df5326-a05e-4ef7-9e93-b4be9263497e
+   curl -s -H "Authorization: Bearer $BOMSCAN_API_KEY" http://localhost:3000/api/v1/scans/a7df5326-a05e-4ef7-9e93-b4be9263497e
    ```
 
 2. Leer el campo `report`. Este campo contiene el informe de análisis completo.
@@ -549,7 +549,7 @@ Si el análisis no existe en la cuenta, el servidor devuelve HTTP 404.
 | 401         | `invalid or revoked API key`   | El servidor no conoce la clave de API                |
 | 404         | `scan <id> not found`          | El identificador del análisis no existe en la cuenta |
 
-Si el cuerpo de `POST /api/v1/scans` no es un informe JSON de ShieldBOM, el
+Si el cuerpo de `POST /api/v1/scans` no es un informe JSON de bomscan, el
 servidor devuelve HTTP 422 con un mensaje de texto sin formato.
 
 ## Documentos relacionados
@@ -559,7 +559,7 @@ servidor devuelve HTTP 422 con un mensaje de texto sin formato.
 - [README](../README.md): instalación y descripción general del producto.
 - [README de los ejemplos](../examples/README.md): los archivos SBOM de ejemplo.
 - [Guía del administrador](Administrator_Guide.es.md): instalar y operar
-  `shieldbom-server`.
+  `bomscan-server`.
 - [Guía de solución de problemas](Troubleshooting_Guide.es.md): causas y
   correcciones de los fallos.
 
@@ -585,7 +585,7 @@ Herramientas:
 
 Documentos relacionados en este repositorio:
 
-- [Referencia de ShieldBOM: comandos, opciones y API HTTP](../REFERENCE.md)
+- [Referencia de bomscan: comandos, opciones y API HTTP](../REFERENCE.md)
 - [Guía del administrador](Administrator_Guide.es.md)
 - [Guía de solución de problemas](Troubleshooting_Guide.es.md)
 - [Guía del desarrollador](Developer_Guide.es.md)

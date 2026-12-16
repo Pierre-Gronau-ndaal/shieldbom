@@ -1,7 +1,7 @@
 technical_names:
-  - ShieldBOM
-  - shieldbom
-  - shieldbom-server
+  - bomscan
+  - bomscan
+  - bomscan-server
   - SBOM
   - SPDX
   - CycloneDX

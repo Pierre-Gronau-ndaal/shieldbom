@@ -1,6 +1,6 @@
 sequenceDiagram
   actor U as User / CI
-  participant C as shieldbom CLI
+  participant C as bomscan CLI
   participant P as parser
   participant V as vuln
   participant O as OSV.dev
@@ -8,7 +8,7 @@ sequenceDiagram
   participant K as CISA KEV
   participant L as license
   participant R as report
-  U->>C: shieldbom scan FILE
+  U->>C: bomscan scan FILE
   C->>P: parse_sbom(FILE)
   P-->>C: ParsedSbom (max 50 MB, 100000 components)
   C->>V: match_vulnerabilities(components, --nvd)

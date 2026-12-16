@@ -1,8 +1,8 @@
 # Contributing
 
-Thank you for helping with ShieldBOM. This file says how to make a change that
-can be merged into this fork. The command-line and HTTP interfaces are described
-in [REFERENCE.md](REFERENCE.md), the repository layout in
+Thank you for helping with bomscan. This file says how to make a change that can
+be merged into this fork. The command-line and HTTP interfaces are described in
+[REFERENCE.md](REFERENCE.md), the repository layout in
 [structure.md](structure.md).
 
 ## Before you start
@@ -23,7 +23,7 @@ current stable toolchain.
 
    ```bash
    git clone https://github.com/Pierre-Gronau-ndaal/shieldbom.git
-   cd shieldbom
+   cd bomscan
    ```
 
 2. Activate the versioned Git hooks:
@@ -57,7 +57,7 @@ specific CVEs are or are not reported, not the total count, which changes as NVD
 is updated. To run them:
 
 ```bash
-cargo test -p shieldbom --test known_answer_live -- --ignored --test-threads=1
+cargo test -p bomscan --test known_answer_live -- --ignored --test-threads=1
 ```
 
 ## Make a change
@@ -79,7 +79,7 @@ cargo test -p shieldbom --test known_answer_live -- --ignored --test-threads=1
   `rustfmt`, `cargo check`, `clippy`, the tests and `cargo doc` on each commit.
 - A change to a shell script passes `bash -n`, `shellcheck -o all` and its
   sibling `.bats` test, as the `Shell scripts` CI job runs them.
-- A change to `shieldbom-server` passes the Bruno API suite, see
+- A change to `bomscan-server` passes the Bruno API suite, see
   [test/bruno/run.README.md](test/bruno/run.README.md).
 - A change to the HTML or CRA report passes the Playwright suite, see
   [test/playwright/run.README.md](test/playwright/run.README.md).
@@ -134,7 +134,7 @@ if you agree. Your email address is listed only if you ask for it.
 
 Open a GitHub issue with:
 
-- the ShieldBOM version (`shieldbom --version`),
+- the bomscan version (`bomscan --version`),
 - the operating system and architecture,
 - the steps to reproduce,
 - the expected and the actual behaviour,

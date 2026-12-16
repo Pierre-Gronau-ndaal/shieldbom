@@ -8,11 +8,11 @@ record says so and does not invent one.
 ## ADR-01: Split into a library and two binaries
 
 - **Status:** In effect since the initial commit; crate names swapped in version
-  0.2.0 (commit "Swap crate names: shieldbom=CLI, shieldbom-core=lib").
-- **Decision:** All analysis logic is in `shieldbom-core`. The CLI (`shieldbom`)
-  and the server (`shieldbom-server`) are thin binaries on top.
+  0.2.0 (commit "Swap crate names: bomscan=CLI, bomscan-core=lib").
+- **Decision:** All analysis logic is in `bomscan-core`. The CLI (`bomscan`) and
+  the server (`bomscan-server`) are thin binaries on top.
 - **Evidence:** `[workspace] members` in `Cargo.toml`; the server imports
-  `shieldbom_core::models::AnalysisReport` to accept uploads.
+  `bomscan_core::models::AnalysisReport` to accept uploads.
 - **Consequence:** The server deserializes exactly the report type that the CLI
   serializes. A change to `AnalysisReport` affects the upload API.
 
@@ -20,8 +20,8 @@ record says so and does not invent one.
 
 - **Status:** In effect.
 - **Decision:** Use SQLite through `rusqlite` with the `bundled` feature, both
-  for the CLI database `~/.shieldbom/vuln.db` and the server database
-  `shieldbom-server.db`.
+  for the CLI database `~/.bomscan/vuln.db` and the server database
+  `bomscan-server.db`.
 - **Evidence:** `rusqlite = { version = "0.44", features = ["bundled"] }` in
   `Cargo.toml`; `db/mod.rs` in the core; `db.rs` in the server.
 - **Consequence:** One file per installation, no database server. The bundled C
@@ -34,7 +34,7 @@ record says so and does not invent one.
 - **Decision:** Build the server with `axum` 0.8 on `tokio`. Authentication is
   an `axum` middleware (`middleware::from_fn_with_state`) on the protected
   router.
-- **Evidence:** `crates/shieldbom-server/src/routes/mod.rs`.
+- **Evidence:** `crates/bomscan-server/src/routes/mod.rs`.
 - **Consequence:** Public and protected routes are separate routers that are
   merged. Errors implement `IntoResponse` (`errors.rs`).
 
@@ -68,7 +68,7 @@ record says so and does not invent one.
 - **Status:** In effect.
 - **Decision:** All HTTP clients use rustls with the *ring* provider and the
   Mozilla roots from `webpki-root-certs`. The OS trust store is not used.
-- **Evidence:** `crates/shieldbom-core/src/http.rs`. The comment states that
+- **Evidence:** `crates/bomscan-core/src/http.rs`. The comment states that
   *ring* is kept to avoid the aws-lc C build in the static musl release, and
   that a static binary then behaves the same on every host.
 - **Consequence:** No post-quantum key exchange (X25519MLKEM768 needs
@@ -95,7 +95,7 @@ record says so and does not invent one.
 - **Decision:** The server generates `sk_live_` keys from a CSPRNG and stores
   only the SHA-256 hash and a short prefix.
 - **Evidence:** `generate_api_key`, `hash_key` and `verify_api_key` in
-  `crates/shieldbom-server/src/db.rs`.
+  `crates/bomscan-server/src/db.rs`.
 - **Consequence:** A database leak does not reveal usable keys. A lost key
   cannot be recovered. The schema has `revoked_at`, but no endpoint sets it.
 
@@ -144,12 +144,12 @@ Related documents in this repository:
 - [CHANGELOG](../../../CHANGELOG.md)
 - [Workspace manifest `Cargo.toml`](../../../Cargo.toml)
 - [`.cargo/config.toml`](../../../.cargo/config.toml)
-- [`crates/shieldbom-core/src/vuln/mod.rs`](../../../crates/shieldbom-core/src/vuln/mod.rs)
-- [`crates/shieldbom-core/src/http.rs`](../../../crates/shieldbom-core/src/http.rs)
-- [`crates/shieldbom-core/src/parser/cyclonedx.rs`](../../../crates/shieldbom-core/src/parser/cyclonedx.rs)
-- [`crates/shieldbom-core/src/db/mod.rs`](../../../crates/shieldbom-core/src/db/mod.rs)
-- [`crates/shieldbom-cli/src/cli.rs`](../../../crates/shieldbom-cli/src/cli.rs)
-- [`crates/shieldbom-server/src/routes/mod.rs`](../../../crates/shieldbom-server/src/routes/mod.rs)
-- [`crates/shieldbom-server/src/db.rs`](../../../crates/shieldbom-server/src/db.rs)
-- [`crates/shieldbom-server/src/errors.rs`](../../../crates/shieldbom-server/src/errors.rs)
+- [`crates/bomscan-core/src/vuln/mod.rs`](../../../crates/bomscan-core/src/vuln/mod.rs)
+- [`crates/bomscan-core/src/http.rs`](../../../crates/bomscan-core/src/http.rs)
+- [`crates/bomscan-core/src/parser/cyclonedx.rs`](../../../crates/bomscan-core/src/parser/cyclonedx.rs)
+- [`crates/bomscan-core/src/db/mod.rs`](../../../crates/bomscan-core/src/db/mod.rs)
+- [`crates/bomscan-cli/src/cli.rs`](../../../crates/bomscan-cli/src/cli.rs)
+- [`crates/bomscan-server/src/routes/mod.rs`](../../../crates/bomscan-server/src/routes/mod.rs)
+- [`crates/bomscan-server/src/db.rs`](../../../crates/bomscan-server/src/db.rs)
+- [`crates/bomscan-server/src/errors.rs`](../../../crates/bomscan-server/src/errors.rs)
 - [`scripts/verify_elf_hardening.sh`](../../../scripts/verify_elf_hardening.sh)

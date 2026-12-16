@@ -24,26 +24,26 @@ prerequisites an attacker needs:
 
 ## Summary
 
-| Component         | Link                                            | S     | T      | R     | I      | D     | E     | A     | Total  | T1    | T2    | T3     | Risk   |
-| ----------------- | ----------------------------------------------- | ----- | ------ | ----- | ------ | ----- | ----- | ----- | ------ | ----- | ----- | ------ | ------ |
-| ShieldbomCLI      | [ShieldbomCLI threats](#shieldbomcli)           | 1     | 1      | 0     | 2      | 2     | 0     | 0     | 6      | 0     | 0     | 6      | Medium |
-| SbomFile          | [SbomFile threats](#sbomfile)                   | 0     | 2      | 0     | 0      | 1     | 0     | 0     | 3      | 0     | 0     | 3      | Medium |
-| VulnDB            | [VulnDB threats](#vulndb)                       | 0     | 2      | 0     | 0      | 0     | 0     | 1     | 3      | 0     | 0     | 3      | Medium |
-| ReportFiles       | [ReportFiles threats](#reportfiles)             | 0     | 2      | 0     | 1      | 0     | 0     | 0     | 3      | 0     | 0     | 3      | Low    |
-| ShieldbomServer   | [ShieldbomServer threats](#shieldbomserver)     | 3     | 1      | 1     | 3      | 3     | 1     | 1     | 13     | 7     | 6     | 0      | High   |
-| ShieldbomServerDB | [ShieldbomServerDB threats](#shieldbomserverdb) | 0     | 1      | 0     | 2      | 0     | 0     | 0     | 3      | 0     | 0     | 3      | Medium |
-| ReleaseWorkflow   | [ReleaseWorkflow threats](#releaseworkflow)     | 1     | 2      | 0     | 0      | 0     | 1     | 0     | 4      | 0     | 1     | 3      | High   |
-| OSVAPI            | [OSVAPI threats](#osvapi)                       | 1     | 1      | 0     | 1      | 1     | 0     | 0     | 4      | 0     | 0     | 4      | Low    |
-| NVDAPI            | [NVDAPI threats](#nvdapi)                       | 1     | 1      | 0     | 1      | 1     | 0     | 0     | 4      | 0     | 0     | 4      | Low    |
-| CISAKEV           | [CISAKEV threats](#cisakev)                     | 1     | 1      | 0     | 0      | 1     | 0     | 0     | 3      | 0     | 0     | 3      | Low    |
-| **Totals**        |                                                 | **8** | **14** | **1** | **10** | **9** | **2** | **2** | **46** | **7** | **7** | **32** |        |
+| Component       | Link                                        | S     | T      | R     | I      | D     | E     | A     | Total  | T1    | T2    | T3     | Risk   |
+| --------------- | ------------------------------------------- | ----- | ------ | ----- | ------ | ----- | ----- | ----- | ------ | ----- | ----- | ------ | ------ |
+| BomscanCLI      | [BomscanCLI threats](#bomscancli)           | 1     | 1      | 0     | 2      | 2     | 0     | 0     | 6      | 0     | 0     | 6      | Medium |
+| SbomFile        | [SbomFile threats](#sbomfile)               | 0     | 2      | 0     | 0      | 1     | 0     | 0     | 3      | 0     | 0     | 3      | Medium |
+| VulnDB          | [VulnDB threats](#vulndb)                   | 0     | 2      | 0     | 0      | 0     | 0     | 1     | 3      | 0     | 0     | 3      | Medium |
+| ReportFiles     | [ReportFiles threats](#reportfiles)         | 0     | 2      | 0     | 1      | 0     | 0     | 0     | 3      | 0     | 0     | 3      | Low    |
+| BomscanServer   | [BomscanServer threats](#bomscanserver)     | 3     | 1      | 1     | 3      | 3     | 1     | 1     | 13     | 7     | 6     | 0      | High   |
+| BomscanServerDB | [BomscanServerDB threats](#bomscanserverdb) | 0     | 1      | 0     | 2      | 0     | 0     | 0     | 3      | 0     | 0     | 3      | Medium |
+| ReleaseWorkflow | [ReleaseWorkflow threats](#releaseworkflow) | 1     | 2      | 0     | 0      | 0     | 1     | 0     | 4      | 0     | 1     | 3      | High   |
+| OSVAPI          | [OSVAPI threats](#osvapi)                   | 1     | 1      | 0     | 1      | 1     | 0     | 0     | 4      | 0     | 0     | 4      | Low    |
+| NVDAPI          | [NVDAPI threats](#nvdapi)                   | 1     | 1      | 0     | 1      | 1     | 0     | 0     | 4      | 0     | 0     | 4      | Low    |
+| CISAKEV         | [CISAKEV threats](#cisakev)                 | 1     | 1      | 0     | 0      | 1     | 0     | 0     | 3      | 0     | 0     | 3      | Low    |
+| **Totals**      |                                             | **8** | **14** | **1** | **10** | **9** | **2** | **2** | **46** | **7** | **7** | **32** |        |
 
-## ShieldbomCLI
+## BomscanCLI
 
-**Trust Boundary:** OperatorHost **Role:** The `shieldbom` binary with the
-linked `shieldbom-core` library: parses the SBOM, queries vulnerability sources,
-renders reports and optionally uploads them. **Data Flows:** DF01, DF02, DF03,
-DF04, DF05, DF06, DF07, DF08 **Pod Co-location:** N/A
+**Trust Boundary:** OperatorHost **Role:** The `bomscan` binary with the linked
+`bomscan-core` library: parses the SBOM, queries vulnerability sources, renders
+reports and optionally uploads them. **Data Flows:** DF01, DF02, DF03, DF04,
+DF05, DF06, DF07, DF08 **Pod Co-location:** N/A
 
 ### STRIDE-A Analysis
 
@@ -57,22 +57,22 @@ DF04, DF05, DF06, DF07, DF08 **Pod Co-location:** N/A
 
 #### Tier 3 — Defense-in-Depth
 
-| ID     | Category               | Threat                                                                                                                                                                             | Prerequisites              | Affected Flow    | Mitigation                                                                                                      | Status    |
-| ------ | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------- | --------- |
-| T01.S  | Spoofing               | A person who can set `SHIELDBOM_SERVER_URL` or `--server` in the CI environment points `--sync` at a host they control, which then receives the Bearer API key and the full report | Host/OS Access             | DF08             | None in code: `sync_to_server` accepts any URL, including `http://`                                             | Open      |
-| T01.T  | Tampering              | SBOM strings with ANSI escape sequences or control characters rewrite the operator's terminal output                                                                               | SbomFile Compromise        | DF02, DF01       | `strip_ansi` and the control-character filter in `crates/shieldbom-core/src/report/mod.rs`                      | Mitigated |
-| T01.I  | Information Disclosure | An API key passed with `--api-key` is visible in process listings and in CI logs that echo commands                                                                                | Host/OS Access             | DF01             | `SHIELDBOM_API_KEY` is accepted as an alternative, but the flag stays available                                 | Open      |
-| T01.I2 | Information Disclosure | `--sync` without `--server` sends the full component inventory and findings to the default host `https://api.shieldbom.com`, which the deploying organization may not operate      | Host/OS Access             | DF08             | Upload is opt-in (`--sync`); the default URL is not                                                             | Open      |
-| T01.D  | Denial of Service      | An oversized SBOM or one with very many components keeps the scan and the network lookups busy                                                                                     | SbomFile Compromise        | DF02, DF05, DF06 | 50 MiB file limit, 100,000 component limit, OSV paging capped at 10 pages, NVD at 5 pages, per-request timeouts | Mitigated |
-| T01.D2 | Denial of Service      | The `--sync` upload client has no request timeout, so a stalled server keeps the CI job waiting                                                                                    | ShieldbomServer Compromise | DF08             | None: `sync_to_server` builds the client without `.timeout()`                                                   | Open      |
+| ID     | Category               | Threat                                                                                                                                                                           | Prerequisites            | Affected Flow    | Mitigation                                                                                                      | Status    |
+| ------ | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | ---------------- | --------------------------------------------------------------------------------------------------------------- | --------- |
+| T01.S  | Spoofing               | A person who can set `BOMSCAN_SERVER_URL` or `--server` in the CI environment points `--sync` at a host they control, which then receives the Bearer API key and the full report | Host/OS Access           | DF08             | None in code: `sync_to_server` accepts any URL, including `http://`                                             | Open      |
+| T01.T  | Tampering              | SBOM strings with ANSI escape sequences or control characters rewrite the operator's terminal output                                                                             | SbomFile Compromise      | DF02, DF01       | `strip_ansi` and the control-character filter in `crates/bomscan-core/src/report/mod.rs`                        | Mitigated |
+| T01.I  | Information Disclosure | An API key passed with `--api-key` is visible in process listings and in CI logs that echo commands                                                                              | Host/OS Access           | DF01             | `BOMSCAN_API_KEY` is accepted as an alternative, but the flag stays available                                   | Open      |
+| T01.I2 | Information Disclosure | `--sync` without `--server` sends the full component inventory and findings to the default host `https://api.shieldbom.com`, which the deploying organization may not operate    | Host/OS Access           | DF08             | Upload is opt-in (`--sync`); the default URL is not                                                             | Open      |
+| T01.D  | Denial of Service      | An oversized SBOM or one with very many components keeps the scan and the network lookups busy                                                                                   | SbomFile Compromise      | DF02, DF05, DF06 | 50 MiB file limit, 100,000 component limit, OSV paging capped at 10 pages, NVD at 5 pages, per-request timeouts | Mitigated |
+| T01.D2 | Denial of Service      | The `--sync` upload client has no request timeout, so a stalled server keeps the CI job waiting                                                                                  | BomscanServer Compromise | DF08             | None: `sync_to_server` builds the client without `.timeout()`                                                   | Open      |
 
 #### Categories Not Applicable
 
-| Category               | Justification                                                                                                        |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Repudiation            | The CLI acts only for the user who starts it; the shell or CI system records each run.                               |
-| Elevation of Privilege | The CLI runs with the rights of the invoking user and performs no privilege change.                                  |
-| Abuse                  | A scan run has no multi-step business workflow; result-integrity abuse is analyzed under VulnDB and ShieldbomServer. |
+| Category               | Justification                                                                                                      |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Repudiation            | The CLI acts only for the user who starts it; the shell or CI system records each run.                             |
+| Elevation of Privilege | The CLI runs with the rights of the invoking user and performs no privilege change.                                |
+| Abuse                  | A scan run has no multi-step business workflow; result-integrity abuse is analyzed under VulnDB and BomscanServer. |
 
 ## SbomFile
 
@@ -111,7 +111,7 @@ supplier. **Data Flows:** DF02 **Pod Co-location:** N/A
 ## VulnDB
 
 **Trust Boundary:** OperatorHost **Role:** Local offline vulnerability database
-`$HOME/.shieldbom/vuln.db`, filled by `db update` or `db import` and read by
+`$HOME/.bomscan/vuln.db`, filled by `db update` or `db import` and read by
 `scan --offline`. **Data Flows:** DF03 **Pod Co-location:** N/A
 
 ### STRIDE-A Analysis
@@ -126,11 +126,11 @@ supplier. **Data Flows:** DF02 **Pod Co-location:** N/A
 
 #### Tier 3 — Defense-in-Depth
 
-| ID     | Category  | Threat                                                                                                                                                                                                             | Prerequisites       | Affected Flow | Mitigation                                                               | Status |
-| ------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------- | ------------- | ------------------------------------------------------------------------ | ------ |
-| T03.T  | Tampering | `db import` installs any SQLite file that has `vulnerabilities` and `metadata` tables; a crafted file hides vulnerabilities from `scan --offline`                                                                  | Host/OS Access      | DF03          | Structure check only (`validate_shieldbom_db`); no checksum or signature | Open   |
-| T03.T2 | Tampering | `db update` writes a new `last_updated` value even when every OSV fetch failed, so stale data looks current                                                                                                        | OSVAPI Compromise   | DF03, DF05    | None: failures are only printed to stderr                                | Open   |
-| T03.A  | Abuse     | The offline PURL match uses `LIKE 'prefix%'` with no name boundary and no escaping of `%` and `_`, so unrelated packages (for example `pkg:npm/lodash.merge` for `pkg:npm/lodash`) or a crafted PURL match records | SbomFile Compromise | DF02, DF03    | Version filter `is_version_affected` removes some false matches          | Open   |
+| ID     | Category  | Threat                                                                                                                                                                                                             | Prerequisites       | Affected Flow | Mitigation                                                             | Status |
+| ------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------- | ------------- | ---------------------------------------------------------------------- | ------ |
+| T03.T  | Tampering | `db import` installs any SQLite file that has `vulnerabilities` and `metadata` tables; a crafted file hides vulnerabilities from `scan --offline`                                                                  | Host/OS Access      | DF03          | Structure check only (`validate_bomscan_db`); no checksum or signature | Open   |
+| T03.T2 | Tampering | `db update` writes a new `last_updated` value even when every OSV fetch failed, so stale data looks current                                                                                                        | OSVAPI Compromise   | DF03, DF05    | None: failures are only printed to stderr                              | Open   |
+| T03.A  | Abuse     | The offline PURL match uses `LIKE 'prefix%'` with no name boundary and no escaping of `%` and `_`, so unrelated packages (for example `pkg:npm/lodash.merge` for `pkg:npm/lodash`) or a crafted PURL match records | SbomFile Compromise | DF02, DF03    | Version filter `is_version_affected` removes some false matches        | Open   |
 
 #### Categories Not Applicable
 
@@ -145,7 +145,7 @@ supplier. **Data Flows:** DF02 **Pod Co-location:** N/A
 ## ReportFiles
 
 **Trust Boundary:** OperatorHost **Role:** Rendered reports (table, JSON, SARIF,
-HTML, CRA), the `--badge` SVG and the CI files that `shieldbom init` writes.
+HTML, CRA), the `--badge` SVG and the CI files that `bomscan init` writes.
 **Data Flows:** DF04 **Pod Co-location:** N/A
 
 ### STRIDE-A Analysis
@@ -163,7 +163,7 @@ HTML, CRA), the `--badge` SVG and the CI files that `shieldbom init` writes.
 | ID     | Category               | Threat                                                                                                                                                                    | Prerequisites       | Affected Flow | Mitigation                                                                      | Status    |
 | ------ | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ------------- | ------------------------------------------------------------------------------- | --------- |
 | T04.T  | Tampering              | SBOM strings inject markup or script into the HTML or CRA report                                                                                                          | SbomFile Compromise | DF02, DF04    | Tera autoescaping for the `.html` templates; the templates use no `safe` filter | Mitigated |
-| T04.T2 | Tampering              | `shieldbom init` overwrites existing CI workflow or `shieldbom.toml` files                                                                                                | Host/OS Access      | DF04          | `init` refuses to overwrite an existing file unless `--force` is given          | Mitigated |
+| T04.T2 | Tampering              | `bomscan init` overwrites existing CI workflow or `bomscan.toml` files                                                                                                    | Host/OS Access      | DF04          | `init` refuses to overwrite an existing file unless `--force` is given          | Mitigated |
 | T04.I  | Information Disclosure | Reports, SARIF files and CI artifacts contain the complete component inventory and the list of open vulnerabilities, readable by anyone with access to the artifact store | Host/OS Access      | DF04          | None in code; storage and retention are the operator's choice                   | Open      |
 
 #### Categories Not Applicable
@@ -176,9 +176,9 @@ HTML, CRA), the `--badge` SVG and the CI files that `shieldbom init` writes.
 | Elevation of Privilege | Files are written with the rights of the invoking user.                   |
 | Abuse                  | Reports are output only and expose no feature to misuse.                  |
 
-## ShieldbomServer
+## BomscanServer
 
-**Trust Boundary:** ServerHost **Role:** The `shieldbom-server` axum HTTP API on
+**Trust Boundary:** ServerHost **Role:** The `bomscan-server` axum HTTP API on
 `0.0.0.0:3000`: open registration, Bearer API key check, storage and retrieval
 of scan reports. **Data Flows:** DF08, DF09, DF10 **Pod Co-location:** N/A
 
@@ -217,11 +217,11 @@ of scan reports. **Data Flows:** DF08, DF09, DF10 **Pod Co-location:** N/A
 | -------- | -------------------------------------------------------------------------- |
 | —        | All seven STRIDE-A categories have at least one threat for this component. |
 
-## ShieldbomServerDB
+## BomscanServerDB
 
-**Trust Boundary:** ServerHost **Role:** SQLite file `shieldbom-server.db` in
-the server's working directory with the `accounts`, `api_keys` and `scans`
-tables. **Data Flows:** DF10 **Pod Co-location:** N/A
+**Trust Boundary:** ServerHost **Role:** SQLite file `bomscan-server.db` in the
+server's working directory with the `accounts`, `api_keys` and `scans` tables.
+**Data Flows:** DF10 **Pod Co-location:** N/A
 
 ### STRIDE-A Analysis
 
@@ -254,9 +254,9 @@ tables. **Data Flows:** DF10 **Pod Co-location:** N/A
 ## ReleaseWorkflow
 
 **Trust Boundary:** GitHubActions **Role:** `.github/workflows/release.yml`:
-builds the `shieldbom` binary for four targets on a `v*` tag, checks ELF
-hardening and publishes the archives as a GitHub Release. **Data Flows:** DF11
-**Pod Co-location:** N/A
+builds the `bomscan` binary for four targets on a `v*` tag, checks ELF hardening
+and publishes the archives as a GitHub Release. **Data Flows:** DF11 **Pod
+Co-location:** N/A
 
 ### STRIDE-A Analysis
 
@@ -307,18 +307,18 @@ for `db update`. **Data Flows:** DF05 **Pod Co-location:** N/A
 
 | ID    | Category               | Threat                                                                                                                                 | Prerequisites     | Affected Flow | Mitigation                                                                                                       | Status    |
 | ----- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ------------- | ---------------------------------------------------------------------------------------------------------------- | --------- |
-| T08.S | Spoofing               | A network attacker impersonates `api.osv.dev` and returns forged answers                                                               | OSVAPI Compromise | DF05          | rustls with the *ring* provider and only the bundled Mozilla roots (`crates/shieldbom-core/src/http.rs`)         | Mitigated |
+| T08.S | Spoofing               | A network attacker impersonates `api.osv.dev` and returns forged answers                                                               | OSVAPI Compromise | DF05          | rustls with the *ring* provider and only the bundled Mozilla roots (`crates/bomscan-core/src/http.rs`)           | Mitigated |
 | T08.T | Tampering              | A compromised or faulty OSV service omits or alters advisories, which produces false negatives                                         | OSVAPI Compromise | DF05          | None: answers are not cross-checked                                                                              | Open      |
 | T08.I | Information Disclosure | Every PURL and version of the scanned SBOM is sent to OSV.dev, which reveals the product's component inventory to the service operator | OSVAPI Compromise | DF05          | None: inherent to online mode; `--offline` avoids it                                                             | Open      |
 | T08.D | Denial of Service      | OSV is slow or unreachable and the scan stalls or reports nothing                                                                      | OSVAPI Compromise | DF05          | 10 s connect and 30 s request timeouts, at most 10 pages, failed lookups become scan gaps that force exit code 2 | Mitigated |
 
 #### Categories Not Applicable
 
-| Category               | Justification                                                                |
-| ---------------------- | ---------------------------------------------------------------------------- |
-| Repudiation            | ShieldBOM does not depend on attributing actions of the external service.    |
-| Elevation of Privilege | The service receives no rights in ShieldBOM; its answers are parsed as data. |
-| Abuse                  | ShieldBOM uses only the documented query API.                                |
+| Category               | Justification                                                              |
+| ---------------------- | -------------------------------------------------------------------------- |
+| Repudiation            | bomscan does not depend on attributing actions of the external service.    |
+| Elevation of Privilege | The service receives no rights in bomscan; its answers are parsed as data. |
+| Abuse                  | bomscan uses only the documented query API.                                |
 
 ## NVDAPI
 
@@ -348,11 +348,11 @@ an OSV-covered PURL and for every component with `--nvd`. **Data Flows:** DF06
 
 #### Categories Not Applicable
 
-| Category               | Justification                                                                |
-| ---------------------- | ---------------------------------------------------------------------------- |
-| Repudiation            | ShieldBOM does not depend on attributing actions of the external service.    |
-| Elevation of Privilege | The service receives no rights in ShieldBOM; its answers are parsed as data. |
-| Abuse                  | ShieldBOM uses only the documented query API.                                |
+| Category               | Justification                                                              |
+| ---------------------- | -------------------------------------------------------------------------- |
+| Repudiation            | bomscan does not depend on attributing actions of the external service.    |
+| Elevation of Privilege | The service receives no rights in bomscan; its answers are parsed as data. |
+| Abuse                  | bomscan uses only the documented query API.                                |
 
 ## CISAKEV
 
@@ -382,10 +382,55 @@ exploited. **Data Flows:** DF07 **Pod Co-location:** N/A
 
 | Category               | Justification                                                                       |
 | ---------------------- | ----------------------------------------------------------------------------------- |
-| Repudiation            | ShieldBOM does not depend on attributing actions of the external service.           |
+| Repudiation            | bomscan does not depend on attributing actions of the external service.             |
 | Information Disclosure | The CLI downloads the whole catalogue with a plain GET and sends no component data. |
-| Elevation of Privilege | The service receives no rights in ShieldBOM; its answers are parsed as data.        |
-| Abuse                  | ShieldBOM uses only the public catalogue download.                                  |
+| Elevation of Privilege | The service receives no rights in bomscan; its answers are parsed as data.          |
+| Abuse                  | bomscan uses only the public catalogue download.                                    |
+
+## References
+
+### Methodology
+
+- [STRIDE threat categories](https://learn.microsoft.com/en-us/azure/security/develop/threat-modeling-tool-threats)
+- [Microsoft Threat Modeling Tool](https://learn.microsoft.com/en-us/azure/security/develop/threat-modeling-tool)
+- [Traffic Light Protocol 2.0 (FIRST)](https://www.first.org/tlp/)
+
+### Specifications and External Services
+
+- [CycloneDX specification overview](https://cyclonedx.org/specification/overview/)
+- [Package URL (PURL) specification](https://github.com/package-url/purl-spec)
+- [OSV API](https://google.github.io/osv.dev/api/)
+- [NVD CVE API 2.0](https://nvd.nist.gov/developers/vulnerabilities)
+- [CISA Known Exploited Vulnerabilities catalog](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)
+- [GitHub Actions security hardening](https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions)
+
+### Libraries
+
+- [axum 0.8](https://docs.rs/axum/0.8/axum/)
+- [tokio](https://docs.rs/tokio/)
+- [serde_json](https://docs.rs/serde_json/)
+- [Tera template engine](https://keats.github.io/tera/)
+- [rusqlite](https://docs.rs/rusqlite/)
+- [SQLite documentation](https://www.sqlite.org/docs.html)
+- [rustls](https://docs.rs/rustls/)
+- [ring](https://docs.rs/ring/)
+- [uuid](https://docs.rs/uuid/)
+
+### Internal Documents
+
+- [Assessment summary](0-assessment.md)
+- [Architecture overview](0.1-architecture.md)
+- [Threat model](1-threatmodel.md)
+- [Security findings](3-findings.md)
+- [Threat inventory](threat-inventory.json)
+- [STRIDE overview of bomscan](../stride.md)
+- [Microsoft Threat Modeling Tool model](../bomscan.tm7)
+
+### Source Files
+
+- [Outbound HTTP client](../../../crates/bomscan-core/src/http.rs)
+- [Terminal output filtering](../../../crates/bomscan-core/src/report/mod.rs)
+- [Release workflow](../../../.github/workflows/release.yml)
 
 **TLP:AMBER**: share with need-to-know members of the recipient's organization
 and its clients only.

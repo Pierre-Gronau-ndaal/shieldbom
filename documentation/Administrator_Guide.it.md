@@ -1,12 +1,12 @@
-# Guida per l'amministratore di ShieldBOM
+# Guida per l'amministratore di bomscan
 
 [English](Administrator_Guide.md), [Deutsch](Administrator_Guide.de.md),
 [Français](Administrator_Guide.fr.md), [Español](Administrator_Guide.es.md),
 Italiano
 
 Questa guida descrive la compilazione, l'installazione, la configurazione e
-l'esercizio di ShieldBOM 0.3.5. Copre il comando `shieldbom` e l'API HTTP
-`shieldbom-server`. Copre anche il backup, il ripristino e la gestione delle
+l'esercizio di bomscan 0.3.5. Copre il comando `bomscan` e l'API HTTP
+`bomscan-server`. Copre anche il backup, il ripristino e la gestione delle
 chiavi API.
 
 Tutte le opzioni, i valori predefiniti e i campi dell'API sono nel
@@ -16,11 +16,11 @@ Tutte le opzioni, i valori predefiniti e i campi dell'API sono nel
 
 ## Messaggi di sicurezza
 
-Leggere questi messaggi prima di installare `shieldbom-server`. I messaggi
-valgono per tutta la guida.
+Leggere questi messaggi prima di installare `bomscan-server`. I messaggi valgono
+per tutta la guida.
 
-**AVVISO:** Traffico di rete non cifrato. `shieldbom-server` usa HTTP semplice
-su `0.0.0.0:3000`. Le chiavi API e i rapporti di analisi sono leggibili in rete.
+**AVVISO:** Traffico di rete non cifrato. `bomscan-server` usa HTTP semplice su
+`0.0.0.0:3000`. Le chiavi API e i rapporti di analisi sono leggibili in rete.
 Mettere il server dietro un reverse proxy che termina TLS. Bloccare la porta
 3000 per tutti gli altri host.
 
@@ -34,18 +34,18 @@ database a mano. Vedere [Revocare una chiave API](#revocare-una-chiave-api).
 
 ## Componenti
 
-| Componente         | Tipo          | Dati                                                  |
-| ------------------ | ------------- | ----------------------------------------------------- |
-| `shieldbom`        | Comando       | Dati locali sulle vulnerabilità in `~/.shieldbom/`    |
-| `shieldbom-server` | API HTTP      | File SQLite `shieldbom-server.db`                     |
-| `shieldbom-core`   | Libreria Rust | Nessuno. I due programmi sopra usano questa libreria. |
+| Componente       | Tipo          | Dati                                                  |
+| ---------------- | ------------- | ----------------------------------------------------- |
+| `bomscan`        | Comando       | Dati locali sulle vulnerabilità in `~/.bomscan/`      |
+| `bomscan-server` | API HTTP      | File SQLite `bomscan-server.db`                       |
+| `bomscan-core`   | Libreria Rust | Nessuno. I due programmi sopra usano questa libreria. |
 
-Il comando `shieldbom` non ha bisogno del server. Il server serve solo per
-`shieldbom scan --sync`, che invia i rapporti di analisi a un server.
+Il comando `bomscan` non ha bisogno del server. Il server serve solo per
+`bomscan scan --sync`, che invia i rapporti di analisi a un server.
 
 ## Piattaforme supportate
 
-Il workflow di rilascio compila il comando `shieldbom` per queste destinazioni:
+Il workflow di rilascio compila il comando `bomscan` per queste destinazioni:
 
 | Sistema | Architettura  | Tripletta di destinazione    |
 | ------- | ------------- | ---------------------------- |
@@ -79,27 +79,27 @@ impostare `HOME` prima di usarli.
 
    ```bash
    git clone https://github.com/Pierre-Gronau-ndaal/shieldbom.git
-   cd shieldbom
+   cd bomscan
    ```
 
-2. Compilare il comando `shieldbom`:
+2. Compilare il comando `bomscan`:
 
    ```bash
-   cargo build --release --locked -p shieldbom
+   cargo build --release --locked -p bomscan
    ```
 
 3. Verificare che il binario si avvii:
 
    ```bash
-   ./target/release/shieldbom --version
+   ./target/release/bomscan --version
    ```
 
-4. Verificare che l'output sia `shieldbom 0.3.5`.
+4. Verificare che l'output sia `bomscan 0.3.5`.
 
 5. Facoltativo: installare il binario in `$HOME/.cargo/bin`:
 
    ```bash
-   cargo install --locked --path crates/shieldbom-cli
+   cargo install --locked --path crates/bomscan-cli
    ```
 
 ### Compilare il server dal codice sorgente
@@ -110,17 +110,17 @@ sorgente.
 1. Nella directory del codice sorgente, compilare il server:
 
    ```bash
-   cargo build --release --locked -p shieldbom-server
+   cargo build --release --locked -p bomscan-server
    ```
 
-2. Copiare `target/release/shieldbom-server` sull'host del server.
+2. Copiare `target/release/bomscan-server` sull'host del server.
 
 ### Archivi di rilascio
 
 Il workflow `.github/workflows/release.yml` parte all'invio di un tag `v*`.
 Produce un archivio per ogni destinazione di
 [Piattaforme supportate](#piattaforme-supportate). Ogni archivio contiene solo
-il binario `shieldbom`.
+il binario `bomscan`.
 
 Il workflow non pubblica checksum né firme. Questo fork non pubblica release su
 GitHub. Quindi compilare dal codice sorgente, oppure prendere gli archivi da una
@@ -147,7 +147,7 @@ Linux. Verificare l'hardening di ogni binario Linux prima di distribuirlo:
 
    ```bash
    bash scripts/verify_elf_hardening.sh --no-emoji \
-     target/release/shieldbom target/release/shieldbom-server
+     target/release/bomscan target/release/bomscan-server
    ```
 
 2. Verificare che il codice di uscita sia 0. Il codice 1 significa che manca
@@ -165,33 +165,32 @@ Questa sezione dà un riepilogo. Gli elenchi completi sono nel
 
 ### Variabili d'ambiente
 
-| Variabile               | Usata da                        | Scopo                                             |
-| ----------------------- | ------------------------------- | ------------------------------------------------- |
-| `SHIELDBOM_API_KEY`     | `scan --sync`                   | Valore predefinito di `--api-key`                 |
-| `SHIELDBOM_SERVER_URL`  | `scan --sync`                   | Valore predefinito di `--server`                  |
-| `SHIELDBOM_NVD_API_KEY` | `scan`                          | Chiave API NVD. Riduce la pausa tra le richieste. |
-| `HOME`                  | `scan --offline`, `db`          | Directory padre di `.shieldbom/vuln.db`           |
-| `RUST_LOG`              | `shieldbom`, `shieldbom-server` | Filtro dei log, per esempio `info` o `debug`      |
+| Variabile             | Usata da                    | Scopo                                             |
+| --------------------- | --------------------------- | ------------------------------------------------- |
+| `BOMSCAN_API_KEY`     | `scan --sync`               | Valore predefinito di `--api-key`                 |
+| `BOMSCAN_SERVER_URL`  | `scan --sync`               | Valore predefinito di `--server`                  |
+| `BOMSCAN_NVD_API_KEY` | `scan`                      | Chiave API NVD. Riduce la pausa tra le richieste. |
+| `HOME`                | `scan --offline`, `db`      | Directory padre di `.bomscan/vuln.db`             |
+| `RUST_LOG`            | `bomscan`, `bomscan-server` | Filtro dei log, per esempio `info` o `debug`      |
 
 ### Impostazioni del server
 
-`shieldbom-server` non ha opzioni da riga di comando e non legge alcun file di
-configurazione. Il file `crates/shieldbom-server/src/main.rs` fissa questi
-valori:
+`bomscan-server` non ha opzioni da riga di comando e non legge alcun file di
+configurazione. Il file `crates/bomscan-server/src/main.rs` fissa questi valori:
 
-| Impostazione          | Valore                                                   |
-| --------------------- | -------------------------------------------------------- |
-| Indirizzo di ascolto  | `0.0.0.0:3000`, HTTP semplice                            |
-| Database              | `shieldbom-server.db` nella directory di lavoro corrente |
-| Corpo della richiesta | Al massimo 2 MiB. Un corpo più grande dà HTTP 413.       |
-| Log                   | `RUST_LOG`, output su stdout                             |
+| Impostazione          | Valore                                                 |
+| --------------------- | ------------------------------------------------------ |
+| Indirizzo di ascolto  | `0.0.0.0:3000`, HTTP semplice                          |
+| Database              | `bomscan-server.db` nella directory di lavoro corrente |
+| Corpo della richiesta | Al massimo 2 MiB. Un corpo più grande dà HTTP 413.     |
+| Log                   | `RUST_LOG`, output su stdout                           |
 
 Per cambiare l'indirizzo o la porta bisogna modificare il codice sorgente.
 
 ### File di configurazione
 
-`shieldbom init` scrive `shieldbom.toml`. Nella versione 0.3.5, `shieldbom` non
-legge questo file. Tutte le impostazioni vengono dalle opzioni e dalle variabili
+`bomscan init` scrive `bomscan.toml`. Nella versione 0.3.5, `bomscan` non legge
+questo file. Tutte le impostazioni vengono dalle opzioni e dalle variabili
 d'ambiente.
 
 ### Server predefinito del comando
@@ -200,15 +199,15 @@ Il valore predefinito di `--server` è `https://api.shieldbom.com`. Questo host
 non fa parte di questo repository.
 
 > **AVVISO:** Dati inviati a un host esterno. Senza `--server` né
-> `SHIELDBOM_SERVER_URL`, `scan --sync` invia il rapporto completo a
+> `BOMSCAN_SERVER_URL`, `scan --sync` invia il rapporto completo a
 > `https://api.shieldbom.com`. Su ogni host che usa `--sync`, impostare
-> `SHIELDBOM_SERVER_URL` sull'URL del proprio server.
+> `BOMSCAN_SERVER_URL` sull'URL del proprio server.
 
 ## Eseguire il server
 
 ### Prerequisiti del server
 
-- Il binario `shieldbom-server`. Vedere
+- Il binario `bomscan-server`. Vedere
   [Compilare il server dal codice sorgente](#compilare-il-server-dal-codice-sorgente).
 - Una directory per il database. L'utente del servizio deve poterci scrivere.
 - Un reverse proxy che termina TLS, per esempio nginx.
@@ -216,22 +215,22 @@ non fa parte di questo repository.
 
 ### Avviare il server
 
-Il server crea `shieldbom-server.db` nella directory di lavoro corrente. Quindi
-la directory di lavoro determina la posizione del database.
+Il server crea `bomscan-server.db` nella directory di lavoro corrente. Quindi la
+directory di lavoro determina la posizione del database.
 
 1. Andare nella directory dei dati:
 
    ```bash
-   cd /var/lib/shieldbom-server
+   cd /var/lib/bomscan-server
    ```
 
 2. Avviare il server con il livello di log `info`:
 
    ```bash
-   RUST_LOG=info /usr/local/bin/shieldbom-server
+   RUST_LOG=info /usr/local/bin/bomscan-server
    ```
 
-3. Verificare che il log mostri `ShieldBOM server listening on 0.0.0.0:3000`.
+3. Verificare che il log mostri `bomscan server listening on 0.0.0.0:3000`.
 
 4. In un secondo terminale, interrogare l'endpoint di stato:
 
@@ -247,20 +246,20 @@ Il server non ha uno spegnimento ordinato. Per arrestare il server, inviare
 ### Eseguire il server come servizio systemd
 
 Questa unità è un esempio. Il progetto non la testa. `StateDirectory` crea
-`/var/lib/shieldbom-server`, e `WorkingDirectory` vi colloca il database.
+`/var/lib/bomscan-server`, e `WorkingDirectory` vi colloca il database.
 
 ```ini
 [Unit]
-Description=ShieldBOM server
+Description=bomscan server
 After=network-online.target
 Wants=network-online.target
 
 [Service]
-ExecStart=/usr/local/bin/shieldbom-server
+ExecStart=/usr/local/bin/bomscan-server
 Environment=RUST_LOG=info
 DynamicUser=yes
-StateDirectory=shieldbom-server
-WorkingDirectory=/var/lib/shieldbom-server
+StateDirectory=bomscan-server
+WorkingDirectory=/var/lib/bomscan-server
 UMask=0077
 Restart=on-failure
 NoNewPrivileges=yes
@@ -288,9 +287,9 @@ Adattare il nome host, i percorsi dei certificati e la rete consentita.
 ```nginx
 server {
     listen 443 ssl;
-    server_name shieldbom.example.com;
-    ssl_certificate     /etc/ssl/shieldbom/fullchain.pem;
-    ssl_certificate_key /etc/ssl/shieldbom/privkey.pem;
+    server_name bomscan.example.com;
+    ssl_certificate     /etc/ssl/bomscan/fullchain.pem;
+    ssl_certificate_key /etc/ssl/bomscan/privkey.pem;
     client_max_body_size 2m;
 
     location = /api/v1/auth/register {
@@ -320,7 +319,7 @@ server {
 5. Da un client, interrogare l'endpoint di stato attraverso il proxy:
 
    ```bash
-   curl https://shieldbom.example.com/health
+   curl https://bomscan.example.com/health
    ```
 
 6. Verificare che l'output sia `ok`.
@@ -347,7 +346,7 @@ richieste, usare il log degli accessi del reverse proxy.
 Se il server gira come servizio systemd, leggere il log con questo comando:
 
 ```bash
-journalctl -u shieldbom-server.service
+journalctl -u bomscan-server.service
 ```
 
 ### Monitorare il server
@@ -368,22 +367,22 @@ altre.
 
 ### Aggiornare i dati offline sulle vulnerabilità
 
-Le analisi offline usano il file locale `~/.shieldbom/vuln.db`. Un'analisi
-offline dà un avviso quando i dati hanno 7 giorni o più. Si ferma con il codice
-di uscita 2 quando i dati hanno 30 giorni o più, salvo con `--allow-stale`.
+Le analisi offline usano il file locale `~/.bomscan/vuln.db`. Un'analisi offline
+dà un avviso quando i dati hanno 7 giorni o più. Si ferma con il codice di
+uscita 2 quando i dati hanno 30 giorni o più, salvo con `--allow-stale`.
 
 Eseguire questi passi su un host con connessione di rete verso `api.osv.dev`:
 
 1. Scaricare i dati sulle vulnerabilità:
 
    ```bash
-   shieldbom db update
+   bomscan db update
    ```
 
 2. Mostrare lo stato dei dati locali:
 
    ```bash
-   shieldbom db info
+   bomscan db info
    ```
 
 3. Verificare che la riga `Last updated:` mostri la data corrente.
@@ -397,7 +396,7 @@ pianificazione, eseguire `db update` almeno una volta alla settimana.
 1. Sull'host connesso, esportare i dati:
 
    ```bash
-   shieldbom db export vuln-db.sqlite
+   bomscan db export vuln-db.sqlite
    ```
 
 2. Copiare `vuln-db.sqlite` sull'host isolato.
@@ -405,10 +404,10 @@ pianificazione, eseguire `db update` almeno una volta alla settimana.
 3. Sull'host isolato, importare il file:
 
    > **AVVISO:** Sostituzione dei dati. L'importazione sostituisce
-   > `~/.shieldbom/vuln.db`. Esportare prima i dati attuali se vanno conservati.
+   > `~/.bomscan/vuln.db`. Esportare prima i dati attuali se vanno conservati.
 
    ```bash
-   shieldbom db import vuln-db.sqlite
+   bomscan db import vuln-db.sqlite
    ```
 
 4. Verificare che l'output mostri `Database imported successfully.`
@@ -417,10 +416,10 @@ pianificazione, eseguire `db update` almeno una volta alla settimana.
 
 ### Dati da salvare
 
-| Dati                            | Posizione                                        | Contenuto                                           |
-| ------------------------------- | ------------------------------------------------ | --------------------------------------------------- |
-| Database del server             | `shieldbom-server.db` nella directory del server | Account, hash delle chiavi API, rapporti di analisi |
-| Dati locali sulle vulnerabilità | `~/.shieldbom/vuln.db` di ogni utente            | Dati da `db update` o `db import`                   |
+| Dati                            | Posizione                                      | Contenuto                                           |
+| ------------------------------- | ---------------------------------------------- | --------------------------------------------------- |
+| Database del server             | `bomscan-server.db` nella directory del server | Account, hash delle chiavi API, rapporti di analisi |
+| Dati locali sulle vulnerabilità | `~/.bomscan/vuln.db` di ogni utente            | Dati da `db update` o `db import`                   |
 
 Il database del server è l'unica copia degli account e dei rapporti di analisi.
 I dati locali sulle vulnerabilità si possono scaricare di nuovo con `db update`.
@@ -432,19 +431,19 @@ Il comando `sqlite3` crea una copia coerente mentre il server è in esecuzione.
 1. Andare nella directory dei dati:
 
    ```bash
-   cd /var/lib/shieldbom-server
+   cd /var/lib/bomscan-server
    ```
 
 2. Creare una copia del database:
 
    ```bash
-   sqlite3 shieldbom-server.db ".backup 'shieldbom-server.backup.db'"
+   sqlite3 bomscan-server.db ".backup 'bomscan-server.backup.db'"
    ```
 
 3. Controllare la copia:
 
    ```bash
-   sqlite3 shieldbom-server.backup.db "PRAGMA integrity_check;"
+   sqlite3 bomscan-server.backup.db "PRAGMA integrity_check;"
    ```
 
 4. Verificare che l'output sia `ok`.
@@ -468,25 +467,25 @@ copia può essere incoerente.
 1. Arrestare il server:
 
    ```bash
-   systemctl stop shieldbom-server.service
+   systemctl stop bomscan-server.service
    ```
 
 2. Creare una copia del database attuale:
 
    ```bash
-   cp /var/lib/shieldbom-server/shieldbom-server.db /root/shieldbom-server.old.db
+   cp /var/lib/bomscan-server/bomscan-server.db /root/bomscan-server.old.db
    ```
 
 3. Copiare il backup nella directory dei dati:
 
    ```bash
-   cp shieldbom-server.backup.db /var/lib/shieldbom-server/shieldbom-server.db
+   cp bomscan-server.backup.db /var/lib/bomscan-server/bomscan-server.db
    ```
 
 4. Avviare il server:
 
    ```bash
-   systemctl start shieldbom-server.service
+   systemctl start bomscan-server.service
    ```
 
 5. Verificare che `GET /health` restituisca `ok`.
@@ -495,23 +494,23 @@ copia può essere incoerente.
    `GET /api/v1/scans`.
 
 Il server non ha migrazioni dello schema. Ripristinare solo un backup della
-stessa versione di ShieldBOM.
+stessa versione di bomscan.
 
 ### Eseguire il backup dei dati locali sulle vulnerabilità
 
 1. Esportare i dati:
 
    ```bash
-   shieldbom db export vuln-db-backup.sqlite
+   bomscan db export vuln-db-backup.sqlite
    ```
 
 2. Per ripristinare i dati, importare il file:
 
    ```bash
-   shieldbom db import vuln-db-backup.sqlite
+   bomscan db import vuln-db-backup.sqlite
    ```
 
-Senza backup, eseguire `shieldbom db update` per scaricare di nuovo i dati.
+Senza backup, eseguire `bomscan db update` per scaricare di nuovo i dati.
 
 ## Gestione dei segreti
 
@@ -545,13 +544,13 @@ questa colonna. Quindi bisogna scrivere la colonna con `sqlite3`.
 1. Andare nella directory dei dati:
 
    ```bash
-   cd /var/lib/shieldbom-server
+   cd /var/lib/bomscan-server
    ```
 
 2. Trovare la chiave dell'account:
 
    ```bash
-   sqlite3 shieldbom-server.db \
+   sqlite3 bomscan-server.db \
      "SELECT k.id, k.key_prefix, k.revoked_at FROM api_keys k
       JOIN accounts a ON a.id = k.account_id
       WHERE a.email = 'user@example.com';"
@@ -560,7 +559,7 @@ questa colonna. Quindi bisogna scrivere la colonna con `sqlite3`.
 3. Scrivere l'ora di revoca per l'ID della chiave del passo 2:
 
    ```bash
-   sqlite3 shieldbom-server.db \
+   sqlite3 bomscan-server.db \
      "UPDATE api_keys SET revoked_at = datetime('now')
       WHERE id = 'key_00000000-0000-0000-0000-000000000000';"
    ```
@@ -574,35 +573,35 @@ La modifica ha effetto alla richiesta successiva. Non serve riavviare il server.
 
 ### Chiavi del comando
 
-| Segreto               | Variabile               | Scopo                                   |
-| --------------------- | ----------------------- | --------------------------------------- |
-| Chiave API del server | `SHIELDBOM_API_KEY`     | Autenticazione per `scan --sync`        |
-| Chiave API NVD        | `SHIELDBOM_NVD_API_KEY` | Richieste NVD più rapide durante `scan` |
+| Segreto               | Variabile             | Scopo                                   |
+| --------------------- | --------------------- | --------------------------------------- |
+| Chiave API del server | `BOMSCAN_API_KEY`     | Autenticazione per `scan --sync`        |
+| Chiave API NVD        | `BOMSCAN_NVD_API_KEY` | Richieste NVD più rapide durante `scan` |
 
 Applicare queste regole alle due chiavi:
 
 - Impostare le chiavi come variabili d'ambiente o come segreti del sistema di
-  CI. Non scrivere le chiavi in `shieldbom.toml`, negli script o nel repository.
+  CI. Non scrivere le chiavi in `bomscan.toml`, negli script o nel repository.
 - Non usare `--api-key` su un host condiviso. Altri utenti possono leggere la
   riga di comando nell'elenco dei processi.
 - Il comando invia la chiave API del server nell'header `Authorization`. Usare
-  un URL `https://` in `--server` o `SHIELDBOM_SERVER_URL`.
+  un URL `https://` in `--server` o `BOMSCAN_SERVER_URL`.
 - Il comando invia la chiave API NVD solo a `services.nvd.nist.gov`. Un valore
   vuoto o non valido dà un avviso, e il comando non lo invia.
 
 ## Limiti noti
 
-| Limite                                                               | Conseguenza per l'esercizio                            |
-| -------------------------------------------------------------------- | ------------------------------------------------------ |
-| Indirizzo, porta e percorso del database fissati nel codice sorgente | Usare un firewall, un proxy e la directory di lavoro   |
-| Solo HTTP semplice                                                   | Usare un reverse proxy TLS                             |
-| Registrazione aperta, senza limiti di frequenza                      | Limitare l'accesso nel proxy o nel firewall            |
-| Nessuna API per revocare o rinnovare le chiavi                       | Revocare le chiavi a mano con `sqlite3`                |
-| Nessuna migrazione dello schema                                      | Ripristinare i backup solo nella stessa versione       |
-| Una sola connessione al database per tutte le richieste              | Il server elabora le richieste una dopo l'altra        |
-| Un panic arresta il processo del server                              | Usare un gestore di servizi che riavvia il server      |
-| Nessun archivio di rilascio per il server                            | Compilare il server dal codice sorgente                |
-| `scan --db` non viene letto                                          | Le analisi offline usano sempre `~/.shieldbom/vuln.db` |
+| Limite                                                               | Conseguenza per l'esercizio                          |
+| -------------------------------------------------------------------- | ---------------------------------------------------- |
+| Indirizzo, porta e percorso del database fissati nel codice sorgente | Usare un firewall, un proxy e la directory di lavoro |
+| Solo HTTP semplice                                                   | Usare un reverse proxy TLS                           |
+| Registrazione aperta, senza limiti di frequenza                      | Limitare l'accesso nel proxy o nel firewall          |
+| Nessuna API per revocare o rinnovare le chiavi                       | Revocare le chiavi a mano con `sqlite3`              |
+| Nessuna migrazione dello schema                                      | Ripristinare i backup solo nella stessa versione     |
+| Una sola connessione al database per tutte le richieste              | Il server elabora le richieste una dopo l'altra      |
+| Un panic arresta il processo del server                              | Usare un gestore di servizi che riavvia il server    |
+| Nessun archivio di rilascio per il server                            | Compilare il server dal codice sorgente              |
+| `scan --db` non viene letto                                          | Le analisi offline usano sempre `~/.bomscan/vuln.db` |
 
 L'elenco completo dei rischi è in
 [Rischi e debito tecnico](arc42/en/11-risks-and-technical-debt.md).

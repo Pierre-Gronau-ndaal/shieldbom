@@ -2,7 +2,7 @@
 
 ## Scenario 1: online scan
 
-Command: `shieldbom scan FILE` without `--offline`.
+Command: `bomscan scan FILE` without `--offline`.
 
 ![Online scan (Mermaid)](../diagrams/scan-runtime-mermaid.svg)
 
@@ -43,15 +43,15 @@ The PlantUML rendering of the same view is
 
 ## Scenario 2: offline scan
 
-Command: `shieldbom scan FILE --offline`.
+Command: `bomscan scan FILE --offline`.
 
-1. `db::staleness_days` reads `last_updated` from `~/.shieldbom/vuln.db`. At 30
+1. `db::staleness_days` reads `last_updated` from `~/.bomscan/vuln.db`. At 30
    days or more the CLI exits with code 2 unless `--allow-stale` is set. At 7
    days or more it prints a warning.
 2. Parsing is the same as in scenario 1.
 3. `db::lookup_offline` matches components by PURL prefix and by package name in
    the local database. If the database file does not exist, the scan fails with
-   an instruction to run `shieldbom db update`.
+   an instruction to run `bomscan db update`.
 4. NVD, OSV.dev and the KEV catalogue are not contacted. The CLI prints a note
    that a clean offline result is not a complete scan.
 
@@ -68,7 +68,7 @@ The PlantUML rendering of the same view is
 2. The server creates an `acc_<uuid>` account and an API key
    `sk_live_<40 hex characters>`. It stores only the SHA-256 hash and the
    15-character prefix. The raw key is returned once.
-3. `shieldbom scan FILE --sync --api-key KEY` posts the `AnalysisReport` JSON to
+3. `bomscan scan FILE --sync --api-key KEY` posts the `AnalysisReport` JSON to
    `{server}/api/v1/scans` with `Authorization: Bearer KEY`.
 4. The middleware `require_api_key` hashes the token and looks up a key that is
    not revoked. A missing, malformed or unknown key gives HTTP 401.
@@ -79,14 +79,14 @@ The PlantUML rendering of the same view is
 
 ## Scenario 4: air-gapped transfer
 
-1. On a host with internet access, `shieldbom db update` queries OSV.dev for a
+1. On a host with internet access, `bomscan db update` queries OSV.dev for a
    fixed list of seed packages and ecosystems and writes `vuln.db`.
-2. `shieldbom db export OUTPUT` copies the database and prints record counts.
+2. `bomscan db export OUTPUT` copies the database and prints record counts.
 3. The file is moved to the air-gapped host.
-4. `shieldbom db import FILE` checks that the file is a SQLite database with the
+4. `bomscan db import FILE` checks that the file is a SQLite database with the
    `vulnerabilities` and `metadata` tables, then copies it to
-   `~/.shieldbom/vuln.db`.
-5. `shieldbom scan FILE --offline` uses the imported database (scenario 2).
+   `~/.bomscan/vuln.db`.
+5. `bomscan scan FILE --offline` uses the imported database (scenario 2).
 
 ## References
 
@@ -112,16 +112,16 @@ Libraries and tools:
 
 Related documents in this repository:
 
-- [ShieldBOM reference: commands, options and HTTP API](../../../REFERENCE.md)
+- [bomscan reference: commands, options and HTTP API](../../../REFERENCE.md)
 - [User guide](../../User_Guide.md)
 - [Administrator guide](../../Administrator_Guide.md)
 - [Online scan diagram (Mermaid source)](../diagrams/scan-runtime-mermaid.mmd)
 - [Registration and upload diagram (Mermaid source)](../diagrams/sync-runtime-mermaid.mmd)
-- [`crates/shieldbom-core/src/parser/mod.rs`](../../../crates/shieldbom-core/src/parser/mod.rs)
-- [`crates/shieldbom-core/src/vuln/mod.rs`](../../../crates/shieldbom-core/src/vuln/mod.rs)
-- [`crates/shieldbom-core/src/license/mod.rs`](../../../crates/shieldbom-core/src/license/mod.rs)
-- [`crates/shieldbom-core/src/report/mod.rs`](../../../crates/shieldbom-core/src/report/mod.rs)
-- [`crates/shieldbom-core/src/db/mod.rs`](../../../crates/shieldbom-core/src/db/mod.rs)
-- [`crates/shieldbom-server/src/routes/auth.rs`](../../../crates/shieldbom-server/src/routes/auth.rs)
-- [`crates/shieldbom-server/src/routes/scans.rs`](../../../crates/shieldbom-server/src/routes/scans.rs)
-- [`crates/shieldbom-server/src/db.rs`](../../../crates/shieldbom-server/src/db.rs)
+- [`crates/bomscan-core/src/parser/mod.rs`](../../../crates/bomscan-core/src/parser/mod.rs)
+- [`crates/bomscan-core/src/vuln/mod.rs`](../../../crates/bomscan-core/src/vuln/mod.rs)
+- [`crates/bomscan-core/src/license/mod.rs`](../../../crates/bomscan-core/src/license/mod.rs)
+- [`crates/bomscan-core/src/report/mod.rs`](../../../crates/bomscan-core/src/report/mod.rs)
+- [`crates/bomscan-core/src/db/mod.rs`](../../../crates/bomscan-core/src/db/mod.rs)
+- [`crates/bomscan-server/src/routes/auth.rs`](../../../crates/bomscan-server/src/routes/auth.rs)
+- [`crates/bomscan-server/src/routes/scans.rs`](../../../crates/bomscan-server/src/routes/scans.rs)
+- [`crates/bomscan-server/src/db.rs`](../../../crates/bomscan-server/src/db.rs)

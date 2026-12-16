@@ -5,10 +5,10 @@
 | Constraint                    | Source in the repository                                                                                                    |
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | Rust, edition 2021            | `[workspace.package]` in `Cargo.toml`. CI uses the stable toolchain; the deep-testing jobs use nightly.                     |
-| Cargo workspace with 3 crates | `crates/shieldbom-core`, `crates/shieldbom-cli` (package `shieldbom`), `crates/shieldbom-server`.                           |
+| Cargo workspace with 3 crates | `crates/bomscan-core`, `crates/bomscan-cli` (package `bomscan`), `crates/bomscan-server`.                                   |
 | SBOM standards                | SPDX 2.3 (JSON, tag-value) and CycloneDX 1.4 to 1.7 (JSON, XML), see `SourceFormat` in `models.rs`.                         |
-| External data sources         | OSV.dev query API, NVD CVE API 2.0, CISA KEV JSON feed. Their URLs are constants in `crates/shieldbom-core/src/vuln/`.      |
-| NVD rate limit                | The client waits 6.5 s between requests without an API key and 0.65 s with `SHIELDBOM_NVD_API_KEY` (`vuln/nvd.rs`).         |
+| External data sources         | OSV.dev query API, NVD CVE API 2.0, CISA KEV JSON feed. Their URLs are constants in `crates/bomscan-core/src/vuln/`.        |
+| NVD rate limit                | The client waits 6.5 s between requests without an API key and 0.65 s with `BOMSCAN_NVD_API_KEY` (`vuln/nvd.rs`).           |
 | TLS                           | rustls with the *ring* provider and the bundled Mozilla roots (`webpki-root-certs`). The OS trust store is not used.        |
 | Storage                       | SQLite through `rusqlite` with the `bundled` feature, for the CLI cache and for the server.                                 |
 | Input limits                  | SBOM file at most 50 MB, at most 100,000 components (`parser/mod.rs`).                                                      |
@@ -21,15 +21,15 @@
 | Constraint               | Description                                                                                                            |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
 | License                  | Apache License 2.0 for the whole workspace (`LICENSE`, `license` in `Cargo.toml`).                                     |
-| Fork relationship        | This repository is a fork of `kazu11max17/shieldbom`. The package metadata still points to the upstream repository.    |
-| Publishing               | `shieldbom-core` and `shieldbom` are publishable crates; `shieldbom-server` has `publish = false`.                     |
+| Fork relationship        | This repository is a fork of `kazu11max17/shieldbom`, renamed to bomscan. The package metadata points to this fork.    |
+| Publishing               | `bomscan-core` and `bomscan` are publishable crates; `bomscan-server` has `publish = false`.                           |
 | CI gates                 | `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test --workspace`, ELF hardening, shell, Bruno, Playwright. |
 | Vulnerability advisories | Security advisories for dependency updates are kept as CSAF documents under `csaf/2026/`.                              |
 
 ## Conventions
 
-- Errors in the library use `thiserror` (`ShieldBomError`) and cross into
-  `anyhow` at the call sites.
+- Errors in the library use `thiserror` (`BomscanError`) and cross into `anyhow`
+  at the call sites.
 - Logging uses `tracing`. The filter comes from the `RUST_LOG` environment
   variable through `tracing_subscriber::EnvFilter::from_default_env`.
 - Reports go to standard output. Progress messages, warnings and the disclaimer
@@ -69,14 +69,14 @@ Libraries and tools:
 
 Related documents in this repository:
 
-- [ShieldBOM reference: commands, options and HTTP API](../../../REFERENCE.md)
+- [bomscan reference: commands, options and HTTP API](../../../REFERENCE.md)
 - [Administrator guide](../../Administrator_Guide.md)
 - [Developer guide](../../Developer_Guide.md)
 - [Workspace manifest `Cargo.toml`](../../../Cargo.toml)
 - [`.cargo/config.toml`](../../../.cargo/config.toml)
-- [`crates/shieldbom-core/src/models.rs`](../../../crates/shieldbom-core/src/models.rs)
-- [`crates/shieldbom-core/src/parser/mod.rs`](../../../crates/shieldbom-core/src/parser/mod.rs)
-- [`crates/shieldbom-core/src/vuln/nvd.rs`](../../../crates/shieldbom-core/src/vuln/nvd.rs)
+- [`crates/bomscan-core/src/models.rs`](../../../crates/bomscan-core/src/models.rs)
+- [`crates/bomscan-core/src/parser/mod.rs`](../../../crates/bomscan-core/src/parser/mod.rs)
+- [`crates/bomscan-core/src/vuln/nvd.rs`](../../../crates/bomscan-core/src/vuln/nvd.rs)
 - [`scripts/verify_elf_hardening.sh`](../../../scripts/verify_elf_hardening.sh)
 - [Release workflow `release.yml`](../../../.github/workflows/release.yml)
 - [CSAF advisories](../../../csaf/2026/)

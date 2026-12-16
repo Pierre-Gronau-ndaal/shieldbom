@@ -10,13 +10,24 @@ and this project adheres to
 
 ### Added
 
-- Project documentation set: `REFERENCE.md` (every `shieldbom` subcommand, flag,
+- Project documentation set: `REFERENCE.md` (every `bomscan` subcommand, flag,
   default, environment variable, exit code and output format, and every
-  `shieldbom-server` route with its authentication, query parameters, status
-  codes and error body), `structure.md` (repository layout), `AUTHORS.md` and
+  `bomscan-server` route with its authentication, query parameters, status codes
+  and error body), `structure.md` (repository layout), `AUTHORS.md` and
   `MAINTAINERS.md`.
 
 ### Changed
+
+- **Renamed the fork from ShieldBOM to bomscan.** The crates are now `bomscan`
+  (CLI and binary), `bomscan-core` and `bomscan-server`, in `crates/bomscan-*`.
+  Renamed with them: the environment variables (`BOMSCAN_API_KEY`,
+  `BOMSCAN_SERVER_URL`, `BOMSCAN_NVD_API_KEY`), the data directory
+  (`~/.bomscan`), the project file written by `init` (`bomscan.toml`), the
+  generated CI files and the server database file (`bomscan-server.db`). The
+  CSAF advisories are now `bomscan-sa-2026-NNN`. Existing data under
+  `~/.shieldbom` is not migrated; run `bomscan db update` again. The package
+  metadata and the `init` templates point to this fork. A `NOTICE` file credits
+  ShieldBOM by Kazuma Koga, which this fork is based on.
 
 - `CONTRIBUTING.md` now describes the fork's set-up, the Git hooks, the CI jobs,
   the commit message convention and the review flow, and links `MAINTAINERS.md`,

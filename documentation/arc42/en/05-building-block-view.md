@@ -10,39 +10,39 @@ binaries do not depend on each other.
 The PlantUML rendering of the same view is
 [building-blocks-plantuml.svg](../diagrams/building-blocks-plantuml.svg).
 
-| Crate              | Kind                                        | Responsibility                                                                         |
-| ------------------ | ------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `shieldbom-core`   | Library                                     | SBOM parsing, vulnerability matching, local database, license check, report rendering. |
-| `shieldbom`        | Binary `shieldbom` (`crates/shieldbom-cli`) | Command-line interface, command dispatch, scan upload, project initialization.         |
-| `shieldbom-server` | Binary `shieldbom-server`, not published    | HTTP API that registers accounts and stores uploaded scans.                            |
+| Crate            | Kind                                    | Responsibility                                                                         |
+| ---------------- | --------------------------------------- | -------------------------------------------------------------------------------------- |
+| `bomscan-core`   | Library                                 | SBOM parsing, vulnerability matching, local database, license check, report rendering. |
+| `bomscan`        | Binary `bomscan` (`crates/bomscan-cli`) | Command-line interface, command dispatch, scan upload, project initialization.         |
+| `bomscan-server` | Binary `bomscan-server`, not published  | HTTP API that registers accounts and stores uploaded scans.                            |
 
-## Level 2: `shieldbom-core`
+## Level 2: `bomscan-core`
 
 | Module    | Responsibility                                                                                                                                                   |
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `parser`  | `parse_sbom` checks the file size, detects the format and calls `spdx` or `cyclonedx`. Enforces the component limit. Hosts the shared `fuzz_drive` entry points. |
 | `models`  | Domain types: `Component`, `ParsedSbom`, `VulnMatch`, `Severity`, `LicenseIssue`, `ScanGap`, `AnalysisReport`, `AnalysisStats`. Computes the exit code.          |
 | `vuln`    | Routes components to `osv`, `nvd` or both, merges duplicates, enriches with `kev`. Tracks unreachable hosts and records gaps. `match_offline` delegates to `db`. |
-| `db`      | Local SQLite database `~/.shieldbom/vuln.db`: `update`, `info`, `export`, `import`, `staleness_days`, `lookup_offline`.                                          |
+| `db`      | Local SQLite database `~/.bomscan/vuln.db`: `update`, `info`, `export`, `import`, `staleness_days`, `lookup_offline`.                                            |
 | `license` | Flags missing licenses, a fixed list of copyleft licenses, and identifiers that are not in its built-in list of known licenses.                                  |
 | `report`  | Renders table, JSON, SARIF 2.1.0, HTML and CRA output. Writes the SVG badge. Strips ANSI sequences and control characters from SBOM text.                        |
 | `version` | Version parsing and range checks used for NVD applicability, CPE parsing and vendor matching.                                                                    |
 | `http`    | `client_builder`: the shared `reqwest` client policy with the *ring* provider and the bundled Mozilla roots.                                                     |
-| `errors`  | `ShieldBomError`, the typed error set of the library.                                                                                                            |
+| `errors`  | `BomscanError`, the typed error set of the library.                                                                                                              |
 
-## Level 2: `shieldbom` (CLI)
+## Level 2: `bomscan` (CLI)
 
-| File      | Responsibility                                                                                                         |
-| --------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `cli.rs`  | `clap` definitions for `scan`, `validate`, `db`, `init` and `version`, the severity filter and CRA product flags.      |
-| `main.rs` | Installs mimalloc and `tracing`, dispatches the commands, prints warnings and gaps, uploads results (`--sync`).        |
-| `init.rs` | Writes `.github/workflows/shieldbom.yml` or `gitlab-shieldbom.yml`, and always `shieldbom.toml`. `--force` overwrites. |
+| File      | Responsibility                                                                                                    |
+| --------- | ----------------------------------------------------------------------------------------------------------------- |
+| `cli.rs`  | `clap` definitions for `scan`, `validate`, `db`, `init` and `version`, the severity filter and CRA product flags. |
+| `main.rs` | Installs mimalloc and `tracing`, dispatches the commands, prints warnings and gaps, uploads results (`--sync`).   |
+| `init.rs` | Writes `.github/workflows/bomscan.yml` or `gitlab-bomscan.yml`, and always `bomscan.toml`. `--force` overwrites.  |
 
-## Level 2: `shieldbom-server`
+## Level 2: `bomscan-server`
 
 | File              | Responsibility                                                                                             |
 | ----------------- | ---------------------------------------------------------------------------------------------------------- |
-| `main.rs`         | Opens `shieldbom-server.db`, creates the schema, binds `0.0.0.0:3000`, serves the router.                  |
+| `main.rs`         | Opens `bomscan-server.db`, creates the schema, binds `0.0.0.0:3000`, serves the router.                    |
 | `routes/mod.rs`   | Router: public `/health` and `POST /api/v1/auth/register`; protected scan routes behind `require_api_key`. |
 | `routes/auth.rs`  | Registration: validates the email, creates the account and one API key.                                    |
 | `routes/scans.rs` | `POST /api/v1/scans`, `GET /api/v1/scans` (paged, limit 1 to 100, default 20), `GET /api/v1/scans/{id}`.   |
@@ -77,15 +77,15 @@ Libraries and tools:
 
 Related documents in this repository:
 
-- [ShieldBOM reference: commands, options and HTTP API](../../../REFERENCE.md)
+- [bomscan reference: commands, options and HTTP API](../../../REFERENCE.md)
 - [Developer guide](../../Developer_Guide.md)
 - [Building blocks diagram (Mermaid source)](../diagrams/building-blocks-mermaid.mmd)
 - [Building blocks diagram (PlantUML source)](../diagrams/building-blocks-plantuml.puml)
-- [`crates/shieldbom-core/src/`](../../../crates/shieldbom-core/src/)
-- [`crates/shieldbom-cli/src/cli.rs`](../../../crates/shieldbom-cli/src/cli.rs)
-- [`crates/shieldbom-cli/src/main.rs`](../../../crates/shieldbom-cli/src/main.rs)
-- [`crates/shieldbom-cli/src/init.rs`](../../../crates/shieldbom-cli/src/init.rs)
-- [`crates/shieldbom-server/src/main.rs`](../../../crates/shieldbom-server/src/main.rs)
-- [`crates/shieldbom-server/src/routes/`](../../../crates/shieldbom-server/src/routes/)
-- [`crates/shieldbom-server/src/db.rs`](../../../crates/shieldbom-server/src/db.rs)
-- [`crates/shieldbom-server/src/errors.rs`](../../../crates/shieldbom-server/src/errors.rs)
+- [`crates/bomscan-core/src/`](../../../crates/bomscan-core/src/)
+- [`crates/bomscan-cli/src/cli.rs`](../../../crates/bomscan-cli/src/cli.rs)
+- [`crates/bomscan-cli/src/main.rs`](../../../crates/bomscan-cli/src/main.rs)
+- [`crates/bomscan-cli/src/init.rs`](../../../crates/bomscan-cli/src/init.rs)
+- [`crates/bomscan-server/src/main.rs`](../../../crates/bomscan-server/src/main.rs)
+- [`crates/bomscan-server/src/routes/`](../../../crates/bomscan-server/src/routes/)
+- [`crates/bomscan-server/src/db.rs`](../../../crates/bomscan-server/src/db.rs)
+- [`crates/bomscan-server/src/errors.rs`](../../../crates/bomscan-server/src/errors.rs)

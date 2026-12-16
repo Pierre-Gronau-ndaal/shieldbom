@@ -1,11 +1,11 @@
 @startuml
-title ShieldBOM system context
+title bomscan system context
 skinparam componentStyle rectangle
 actor "Developer / CI pipeline" as user
 actor "API client" as apiuser
-rectangle "ShieldBOM" {
-  component "shieldbom CLI" as cli
-  component "shieldbom-server" as server
+rectangle "bomscan" {
+  component "bomscan CLI" as cli
+  component "bomscan-server" as server
 }
 file "SBOM file\nSPDX / CycloneDX" as sbom
 cloud "OSV.dev\napi.osv.dev" as osv

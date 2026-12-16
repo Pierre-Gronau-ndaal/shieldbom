@@ -1,5 +1,5 @@
 @startuml
-title shieldbom-server SQLite schema
+title bomscan-server SQLite schema
 hide circle
 skinparam linetype ortho
 entity accounts {

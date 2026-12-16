@@ -2,7 +2,7 @@
 
 | Goal or constraint               | Approach                                                                                                                                        | Details    |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| Reuse one analysis engine        | All parsing, matching, license checks and reports live in the library `shieldbom-core`. The CLI and the server depend on it.                    | Section 5  |
+| Reuse one analysis engine        | All parsing, matching, license checks and reports live in the library `bomscan-core`. The CLI and the server depend on it.                      | Section 5  |
 | Correctness over a clean look    | Every failed or impossible lookup becomes a `ScanGap`. A report with gaps is incomplete and exits with code 2.                                  | Section 8  |
 | Best data source per component   | Components are routed by PURL type and namespace. OSV.dev answers the ecosystems it covers; NVD answers the rest. `--nvd` queries NVD for all.  | Section 6  |
 | Merge, then enrich               | Results from OSV.dev and NVD are merged per component and CVE. The CISA KEV catalogue then marks known exploited CVEs.                          | Section 6  |
@@ -10,7 +10,7 @@
 | Safe handling of untrusted input | Size and count limits, rejection of XML DOCTYPE and ENTITY, name sanitization, ANSI stripping, HTML escaping by Tera.                           | Section 8  |
 | Self-contained binary            | rustls with *ring* and bundled roots, bundled SQLite, static musl build for `aarch64`. No runtime dependency on OS libraries for TLS or SQLite. | Section 7  |
 | Defense in depth for C code      | mimalloc in secure mode as the global allocator. Stack protector flags for C code built by build scripts. ELF hardening verified in CI.         | Section 9  |
-| CI integration                   | Stable exit codes, SARIF 2.1.0 output, SVG badge, and `shieldbom init` to generate a workflow.                                                  | Section 3  |
+| CI integration                   | Stable exit codes, SARIF 2.1.0 output, SVG badge, and `bomscan init` to generate a workflow.                                                    | Section 3  |
 | Small optional backend           | An `axum` service with a single SQLite file, API-key authentication and per-account scan storage.                                               | Section 5  |
 | Evidence through testing         | Unit, property, fuzz, Kani, Miri, mutation, API and report tests run in CI.                                                                     | Section 10 |
 
