@@ -8,9 +8,30 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- Self-update (skills/rust-self-update): `--check-update` reports whether a
+  newer stable release exists on the GitLab release host (exit code 10 when one
+  does, 0 when the host is unreachable); `--self-update` downloads the binary
+  for the running target, verifies its SHA-256 against
+  `bomscan-<version>-SHA256SUMS.txt` in the same release and replaces the
+  executable (exit code 1 on failure); `--no-self-update` or
+  `BOMSCAN_NO_SELF_UPDATE` refuses it (exit code 3). The asset is chosen by
+  exact file name, so the checksum sidecars are never downloaded instead.
+- `self_update` 1.4.0 (features `gitlab`, `reqwest`, `checksums`) and `semver` 1
+  as dependencies of `bomscan`. The updater reuses bomscan's own blocking
+  reqwest client (rustls, *ring*, bundled roots) through the new
+  `bomscan_core::http::blocking_client_builder`; no second TLS stack is added.
+- A library target `bomscan_cli` (parser and updater), unit, proptest,
+  transport-level and CLI tests, and three cargo-fuzz targets
+  (`crates/bomscan-cli/fuzz`), run nightly in `deep-testing.yml`.
+
 ### Changed
 
 - Bump the workspace version to 0.3.7.
+- `bomscan` with no command and no update option prints the usage and exits with
+  2, as before; the command is now optional so that the update options can stand
+  alone.
 
 ## [0.3.6] - 2026-12-16
 

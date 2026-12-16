@@ -381,6 +381,38 @@ server {
 
 ## Day-to-day operations
 
+### Control self-update
+
+From version 0.3.7, `bomscan` can replace itself with a newer release from the
+GitLab release host. It does this only when a user runs `bomscan --self-update`.
+It never updates in the background.
+
+To forbid self-update on a host, set this variable in the environment of all
+users, for example in `/etc/environment`:
+
+```bash
+BOMSCAN_NO_SELF_UPDATE=1
+```
+
+Then `bomscan --self-update` refuses with exit code 3. `bomscan --check-update`
+stays available; it changes nothing. Use this setting when a package manager or
+a configuration management tool owns the binary.
+
+To check for a new release from a script, use the exit code:
+
+```bash
+bomscan --check-update
+case $? in
+  0) echo "up to date, or the update host is unreachable" ;;
+  10) echo "a newer release is available" ;;
+esac
+```
+
+> **CAUTION:** The update is verified against the SHA-256 checksum file of the
+> same release. This proves integrity, not authenticity. The release is not
+> signed. If you need authenticity, install from source or from a reviewed
+> package instead.
+
 ### Read the logs
 
 Both programs write logs to stdout through `tracing`. `RUST_LOG` sets the

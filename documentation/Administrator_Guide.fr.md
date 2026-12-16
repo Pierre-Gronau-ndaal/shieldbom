@@ -393,6 +393,41 @@ server {
 
 ## Exploitation courante
 
+### Contrôler la mise à jour automatique
+
+Depuis la version 0.3.7, `bomscan` peut se remplacer par une release plus
+récente depuis le serveur de releases GitLab. Cela se produit uniquement quand
+un utilisateur exécute `bomscan --self-update`. Aucune mise à jour n'a lieu en
+arrière-plan.
+
+Pour interdire la mise à jour automatique sur un hôte, définir cette variable
+pour tous les utilisateurs, par exemple dans `/etc/environment` :
+
+```bash
+BOMSCAN_NO_SELF_UPDATE=1
+```
+
+`bomscan --self-update` refuse alors avec le code de sortie 3.
+`bomscan --check-update` reste disponible ; il ne modifie rien. Utiliser ce
+réglage quand un gestionnaire de paquets ou un outil de gestion de configuration
+gère le binaire.
+
+Pour vérifier depuis un script si une nouvelle release existe, utiliser le code
+de sortie :
+
+```bash
+bomscan --check-update
+case $? in
+  0) echo "à jour, ou serveur de mise à jour injoignable" ;;
+  10) echo "une release plus récente est disponible" ;;
+esac
+```
+
+> **ATTENTION :** La mise à jour est vérifiée avec le fichier de sommes SHA-256
+> de la même release. Cela prouve l'intégrité, pas l'authenticité. La release
+> n'est pas signée. Si l'authenticité est nécessaire, installer depuis les
+> sources ou depuis un paquet vérifié.
+
 ### Lire les journaux
 
 Les deux programmes écrivent leurs journaux sur stdout via `tracing`. `RUST_LOG`

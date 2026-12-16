@@ -1,0 +1,43 @@
+# cargo-fuzz (libFuzzer) targets for the bomscan command line: the argument
+# parser and the pure functions of the self-updater (skills/rust-self-update,
+# Rule 6; skills/rust-fuzzing). Own workspace, own lockfile: isolated from the
+# main workspace.
+#   cargo +nightly fuzz run fuzz_sha256sums -- -max_total_time=60
+
+[package]
+name = "bomscan-cli-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+bomscan = { path = ".." }
+clap = "4"
+
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "fuzz_sha256sums"
+path = "fuzz_targets/fuzz_sha256sums.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_versions"
+path = "fuzz_targets/fuzz_versions.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_cli_parse"
+path = "fuzz_targets/fuzz_cli_parse.rs"
+test = false
+doc = false
+bench = false

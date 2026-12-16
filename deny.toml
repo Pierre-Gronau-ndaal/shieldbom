@@ -10,3 +10,14 @@ ignore = [
     # Accepted 2026-12-16 for the 0.3.6 release; review at the next release.
     { id = "RUSTSEC-2026-0543", reason = "unmaintained, no fix available; replacement planned after 0.3.6" },
 ]
+
+[bans]
+# One TLS stack: rustls with the *ring* provider (skills/rust-self-update,
+# Rule 7). The self-updater injects bomscan's own reqwest client, so neither
+# aws-lc-rs nor OpenSSL belongs in the tree. Fail the check if one comes back
+# through a feature default.
+deny = [
+    { crate = "aws-lc-sys", reason = "second rustls provider; bomscan uses ring" },
+    { crate = "aws-lc-rs", reason = "second rustls provider; bomscan uses ring" },
+    { crate = "openssl-sys", reason = "native-tls stack; bomscan uses rustls" },
+]

@@ -173,6 +173,32 @@ Le binaire se trouve dans `target/release/bomscan`. Pour le copier dans
 cargo install --locked --path crates/bomscan-cli
 ```
 
+### Mise à jour automatique
+
+Depuis la version 0.3.7, `bomscan` peut se mettre à jour depuis la release
+GitLab :
+
+```bash
+bomscan --check-update   # indique si une release plus récente existe, puis quitte
+bomscan --self-update    # la télécharge, la vérifie, l'installe, puis quitte
+```
+
+`--check-update` se termine avec 10 si une release plus récente existe, sinon
+avec 0. Une erreur réseau n'est pas un échec : la commande signale que le
+serveur de mise à jour est injoignable et se termine avec 0. `--self-update` se
+termine avec 0 en cas de succès, 1 si la mise à jour échoue et 3 si elle est
+désactivée par politique. Les deux options s'excluent.
+
+`--self-update` remplace l'exécutable en cours par le binaire de sa propre
+cible, seulement après que son SHA-256 correspond à la ligne de ce nom de
+fichier dans `bomscan-<version>-SHA256SUMS.txt` de la même release. Cela prouve
+l'intégrité, pas l'authenticité : qui peut modifier la release peut aussi
+modifier son fichier de sommes. La release n'est pas signée.
+
+Pour la désactiver, par exemple dans une installation gérée par paquets ou
+verrouillée, passer `--no-self-update` ou définir `BOMSCAN_NO_SELF_UPDATE=1`
+(`1`, `true`, `yes` et `on` valent vrai). `--check-update` reste disponible.
+
 ## Démarrage rapide
 
 Valider et analyser le SBOM d'exemple fourni avec le dépôt. Exécuter ces

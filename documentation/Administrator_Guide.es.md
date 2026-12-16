@@ -395,6 +395,40 @@ server {
 
 ## Operación diaria
 
+### Controlar la autoactualización
+
+Desde la versión 0.3.7, `bomscan` puede sustituirse por una release más nueva
+del servidor de releases de GitLab. Solo lo hace cuando un usuario ejecuta
+`bomscan --self-update`. Nunca se actualiza en segundo plano.
+
+Para prohibir la autoactualización en un host, definir esta variable para todos
+los usuarios, por ejemplo en `/etc/environment`:
+
+```bash
+BOMSCAN_NO_SELF_UPDATE=1
+```
+
+Entonces `bomscan --self-update` se niega con el código de salida 3.
+`bomscan --check-update` sigue disponible; no cambia nada. Usar este ajuste
+cuando un gestor de paquetes o una herramienta de gestión de configuración
+administra el binario.
+
+Para comprobar desde un script si hay una release nueva, usar el código de
+salida:
+
+```bash
+bomscan --check-update
+case $? in
+  0) echo "actualizado, o el servidor de actualizaciones no es accesible" ;;
+  10) echo "hay una release más nueva" ;;
+esac
+```
+
+> **PRECAUCIÓN:** La actualización se verifica con el archivo de sumas SHA-256
+> de la misma release. Esto prueba la integridad, no la autenticidad. La release
+> no está firmada. Si se necesita autenticidad, instalar desde el código fuente
+> o desde un paquete revisado.
+
 ### Leer los registros
 
 Los dos programas escriben sus registros en stdout mediante `tracing`.

@@ -162,6 +162,31 @@ this command from the same directory:
 cargo install --locked --path crates/bomscan-cli
 ```
 
+### Self-update
+
+From version 0.3.7, `bomscan` can update itself from the GitLab release:
+
+```bash
+bomscan --check-update   # report whether a newer release exists, then exit
+bomscan --self-update    # download, verify and install it, then exit
+```
+
+`--check-update` exits with 10 when a newer release exists and with 0 otherwise.
+It never fails on a network error: it reports that the update host was
+unreachable and exits with 0. `--self-update` exits with 0 on success, 1 when
+the update fails and 3 when it is turned off by policy. The two flags cannot be
+used together.
+
+`--self-update` replaces the running executable with the binary for its own
+target, only after its SHA-256 matches the line for that file name in
+`bomscan-<version>-SHA256SUMS.txt` of the same release. This proves integrity,
+not authenticity: whoever can change the release can also change its checksum
+file. The release is not signed.
+
+To turn self-update off, for example in a package-managed or locked-down
+installation, pass `--no-self-update` or set `BOMSCAN_NO_SELF_UPDATE=1` (`1`,
+`true`, `yes` and `on` are true). `--check-update` stays available.
+
 ## Quickstart
 
 Validate and scan the example SBOM that ships with the repository. Run these

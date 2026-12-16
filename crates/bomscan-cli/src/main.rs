@@ -1,11 +1,11 @@
-mod cli;
 mod init;
 
 use anyhow::Result;
-use clap::Parser;
+use clap::{CommandFactory, Parser};
 use tracing_subscriber::EnvFilter;
 
-use cli::{Cli, Commands};
+use bomscan_cli::cli::{self, Cli, Commands, UpdateAction};
+use bomscan_cli::updater;
 
 /// mimalloc in secure mode: guard pages, encrypted free lists and randomized
 /// allocation make heap corruption in a C dependency harder to exploit.
@@ -20,7 +20,18 @@ async fn main() -> Result<()> {
 
     let cli = Cli::parse();
 
-    match cli.command {
+    // --check-update and --self-update are terminal: act, print, exit.
+    if let Some(action) = cli.update_action() {
+        std::process::exit(run_update(action, cli.no_self_update));
+    }
+
+    let Some(command) = cli.command else {
+        // No subcommand and no update action: show usage, exit 2 as clap does.
+        let _ = Cli::command().print_help();
+        std::process::exit(2);
+    };
+
+    match command {
         Commands::Scan(args) => commands::scan(args).await,
         Commands::Validate(args) => commands::validate(args),
         Commands::Db(args) => commands::db(args).await,
@@ -28,6 +39,39 @@ async fn main() -> Result<()> {
         Commands::Version => {
             println!("bomscan {}", env!("CARGO_PKG_VERSION"));
             Ok(())
+        }
+    }
+}
+
+/// Run `--check-update` or `--self-update` and return the exit code.
+fn run_update(action: UpdateAction, no_self_update_flag: bool) -> i32 {
+    match action {
+        UpdateAction::Check => {
+            let outcome = updater::check();
+            println!("{outcome}");
+            outcome.exit_code()
+        }
+        UpdateAction::Install => {
+            let env = std::env::var(updater::NO_SELF_UPDATE_ENV).ok();
+            let disabled = updater::self_update_disabled(no_self_update_flag, env.as_deref());
+            match updater::perform(disabled) {
+                Ok(outcome @ updater::UpdateOutcome::DisabledByPolicy) => {
+                    eprintln!("{outcome}");
+                    outcome.exit_code()
+                }
+                Ok(outcome) => {
+                    println!("{outcome}");
+                    outcome.exit_code()
+                }
+                Err(e) => {
+                    eprintln!(
+                        "bomscan {} ({}): self-update failed: {e}; the installed binary was not changed",
+                        env!("CARGO_PKG_VERSION"),
+                        self_update::get_target()
+                    );
+                    updater::EXIT_UPDATE_FAILED
+                }
+            }
         }
     }
 }
