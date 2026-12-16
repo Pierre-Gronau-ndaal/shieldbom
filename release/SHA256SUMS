@@ -1,0 +1,6 @@
+c7baeb6e7ba3a6556c58541d35177bb00e399a23237a463f78589e1b07e468d0  bomscan-0.3.6-aarch64-apple-darwin
+043afd86fa522f0c084650263f3bc931f55e1aac09829bb05aa713e356937e23  bomscan-0.3.6-aarch64-pc-windows-gnullvm.exe
+08eb2d14238c177ecf21715befcedb97b8d2c6b5a33701376ab86d63ca4c3c96  bomscan-0.3.6-aarch64-unknown-linux-musl
+5e5e9c448e5de4cdeaef9dbfa91555962d7a5cc17bc4202d26687c5a20507847  bomscan-0.3.6-x86_64-apple-darwin
+66f58dadc92bfd0b4f221710616e35698bc2c0f3039e621059fb9db88f4c8724  bomscan-0.3.6-x86_64-pc-windows-gnu.exe
+36ff92ff801a54248bfeb42ef83a11eef688a53598c5ec80483a90892b69f8dc  bomscan-0.3.6-x86_64-unknown-linux-musl
