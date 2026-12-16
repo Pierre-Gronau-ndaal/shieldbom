@@ -1,6 +1,6 @@
 # bomscan troubleshooting guide
 
-This guide helps you find and correct failures of bomscan 0.3.6: the `bomscan`
+This guide helps you find and correct failures of bomscan 0.3.7: the `bomscan`
 command line tool and the `bomscan-server` HTTP API. Each entry gives the
 symptom (the message that you see), the root cause and the remedy. The messages
 are copied from the source code.

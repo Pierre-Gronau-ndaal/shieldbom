@@ -5,7 +5,7 @@ Français, [Español](Administrator_Guide.es.md),
 [Italiano](Administrator_Guide.it.md)
 
 Ce guide décrit la compilation, l'installation, la configuration et
-l'exploitation de bomscan 0.3.6. Il couvre la commande `bomscan` et l'API HTTP
+l'exploitation de bomscan 0.3.7. Il couvre la commande `bomscan` et l'API HTTP
 `bomscan-server`. Il couvre aussi la sauvegarde, la restauration et la gestion
 des clés d'API.
 
@@ -102,7 +102,7 @@ Windows, définir `HOME` avant de les utiliser.
    ./target/release/bomscan --version
    ```
 
-4. Vérifier que la sortie est `bomscan 0.3.6`.
+4. Vérifier que la sortie est `bomscan 0.3.7`.
 
 5. Facultatif : installer le binaire dans `$HOME/.cargo/bin` :
 
@@ -150,7 +150,7 @@ Pour télécharger et vérifier le binaire précompilé :
 1. Définir la version et le triplet cible de l'hôte :
 
    ```bash
-   version=0.3.6
+   version=0.3.7
    target=x86_64-unknown-linux-musl
    base="https://gitlab.com/vPierre/ndaal_public_bomscan/-/releases/v${version}/downloads"
    ```
@@ -251,7 +251,7 @@ Pour changer l'adresse ou le port, il faut modifier le code source.
 
 ### Fichiers de configuration
 
-`bomscan init` écrit `bomscan.toml`. En version 0.3.6, `bomscan` ne lit pas ce
+`bomscan init` écrit `bomscan.toml`. En version 0.3.7, `bomscan` ne lit pas ce
 fichier. Tous les réglages viennent des options et des variables
 d'environnement.
 

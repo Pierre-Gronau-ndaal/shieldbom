@@ -8,6 +8,10 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Changed
+
+- Bump the workspace version to 0.3.7.
+
 ## [0.3.6] - 2026-12-16
 
 First release under the name bomscan. The crates `bomscan-core` and `bomscan`

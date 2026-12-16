@@ -1,6 +1,6 @@
 # Reference
 
-Authoritative, descriptive reference for bomscan 0.3.6: the `bomscan`
+Authoritative, descriptive reference for bomscan 0.3.7: the `bomscan`
 command-line interface and the `bomscan-server` HTTP API. For installation and
 examples see [README.md](README.md); for the repository layout see
 [structure.md](structure.md).
