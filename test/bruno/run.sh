@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
 #
-# SPDX-License-Identifier: Apache-2.0
-# SPDX-FileCopyrightText: 2026 ndaal Gesellschaft für Sicherheit in der Informationstechnik mbH & Co KG, Cologne
-# SPDX-FileCopyrightText: Author: Pierre Gronau <Pierre.Gronau@ndaal.eu>
-#
 # License: All content is licensed under the terms of the <Apache 2.0>
 # Developed on: Debian 13.x; macOS Sequoia (x86_64 and arm64, Homebrew Bash)
 # Tested on:    Debian 13.x; macOS Sequoia (x86_64 and arm64, Homebrew Bash)
