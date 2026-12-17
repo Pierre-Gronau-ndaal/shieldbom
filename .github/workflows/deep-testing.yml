@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [cyclonedx_json, cyclonedx_xml, spdx_json, spdx_tag_value]
+        target: [cyclonedx_json, cyclonedx_xml, spdx_json, spdx_tag_value, output_path]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@nightly

@@ -23,13 +23,13 @@ It is checked by hand, see [Verification](#verification).
 ├── crates/                  # Rust workspace members
 │   ├── bomscan-cli/         # Package and binary `bomscan` (CLI)
 │   │   ├── src/             # lib.rs, cli.rs (arguments), updater.rs (self-update), init.rs, main.rs
-│   │   ├── tests/           # CLI, self-update transport and known-answer tests
+│   │   ├── tests/           # CLI, capability writes, self-update and known-answer tests
 │   │   └── fuzz/            # cargo-fuzz targets: SHA256SUMS, versions, CLI parse
 │   ├── bomscan-core/        # Library: parsers, matching, licences, reports
-│   │   ├── src/             # db, license, parser, report, vuln modules
-│   │   ├── tests/           # proptest suites
+│   │   ├── src/             # capfs (cap-std writes), db, license, parser, report, vuln
+│   │   ├── tests/           # proptest, path-traversal suite, capfs boundary gate
 │   │   ├── benches/         # criterion benchmarks
-│   │   ├── fuzz/            # cargo-fuzz targets and corpus
+│   │   ├── fuzz/            # cargo-fuzz targets (parsers, output paths) and corpus
 │   │   ├── afl/             # AFL++ targets
 │   │   └── hfuzz/           # honggfuzz targets
 │   └── bomscan-server/      # HTTP API server (axum, SQLite)

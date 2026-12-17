@@ -1,6 +1,6 @@
 # bomscan-Handbuch zur Fehlerbehebung
 
-Dieses Handbuch hilft beim Finden und Beheben von Fehlern in bomscan 0.3.7: dem
+Dieses Handbuch hilft beim Finden und Beheben von Fehlern in bomscan 0.3.8: dem
 Kommandozeilenwerkzeug `bomscan` und der HTTP-API `bomscan-server`. Jeder
 Eintrag nennt das Symptom (die sichtbare Meldung), die Ursache und die Abhilfe.
 Die Meldungen stammen wörtlich aus dem Quellcode.

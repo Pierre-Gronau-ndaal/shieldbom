@@ -54,7 +54,7 @@ dépôt avec l'une de ces méthodes. Exécuter ensuite `bomscan` au lieu de
   ```
 
 - Télécharger le binaire précompilé depuis la release GitLab et le vérifier avec
-  `bomscan-0.3.7-SHA256SUMS.txt` et `sha256sum -c` (Linux) ou `shasum -a 256 -c`
+  `bomscan-0.3.8-SHA256SUMS.txt` et `sha256sum -c` (Linux) ou `shasum -a 256 -c`
   (macOS). La section Installation du README donne les commandes.
 
 ## Vérifier l'installation
@@ -65,7 +65,7 @@ Afficher la version :
 ./target/release/bomscan --version
 ```
 
-La commande affiche le nom et la version, par exemple `bomscan 0.3.7`.
+La commande affiche le nom et la version, par exemple `bomscan 0.3.8`.
 
 ## Premiers pas
 

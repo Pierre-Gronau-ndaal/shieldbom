@@ -1,6 +1,6 @@
 # Guide de dépannage de bomscan
 
-Ce guide aide à trouver et corriger les défaillances de bomscan 0.3.7 : l'outil
+Ce guide aide à trouver et corriger les défaillances de bomscan 0.3.8 : l'outil
 en ligne de commande `bomscan` et l'API HTTP `bomscan-server`. Chaque entrée
 donne le symptôme (le message affiché), la cause et le remède. Les messages sont
 copiés du code source.

@@ -6,7 +6,7 @@
 Dieses Handbuch zeigt, wie eine SBOM mit dem Befehl `bomscan` gescannt wird und
 wie die Ergebnisse zu lesen sind. Es zeigt außerdem, wie der Exit-Code eine
 CI-Pipeline anhält und wie Scans an einen `bomscan-server` gesendet werden. Das
-Handbuch gilt für bomscan 0.3.7.
+Handbuch gilt für bomscan 0.3.8.
 
 Jede Option, jeden Standardwert und jedes API-Feld beschreibt die
 [Referenz](../REFERENCE.md). Installation und Betrieb des Servers beschreibt das
@@ -75,7 +75,7 @@ Offline-Scan nutzt den CISA-KEV-Katalog nicht.
    Die Ausgabe ähnelt:
 
    ```text
-   bomscan 0.3.7
+   bomscan 0.3.8
    ```
 
 ## SBOM-Datei validieren
@@ -416,7 +416,7 @@ in das aktuelle Verzeichnis.
 Existiert eine Datei bereits, bricht `init` mit einem Fehler ab. Um die Datei zu
 ersetzen, `--force` hinzufügen.
 
-> **HINWEIS:** In bomscan 0.3.7 liest der Befehl `scan` die Datei `bomscan.toml`
+> **HINWEIS:** In bomscan 0.3.8 liest der Befehl `scan` die Datei `bomscan.toml`
 > nicht. Die Optionen auf der Befehlszeile angeben.
 
 ## Server-API nutzen

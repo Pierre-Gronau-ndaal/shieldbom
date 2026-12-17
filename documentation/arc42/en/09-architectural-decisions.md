@@ -108,6 +108,34 @@ record says so and does not invent one.
 - **Consequence:** Valid SBOMs with a DOCTYPE are refused. This is accepted as
   defense in depth.
 
+## ADR-10: Capability-based file writes with cap-std
+
+- **Status:** In effect since 0.3.8.
+- **Decision:** Every file bomscan writes goes through a `cap_std::fs::Dir`
+  (`cap-std` 4.0.3). `bomscan_core::capfs::open_ambient_dir` is the only call of
+  `cap_std::ambient_authority`; it opens the current directory for `init`, the
+  parent of the path given to `--badge` or `db export`, and `~/.bomscan` for the
+  cache. All writers take a `&Dir`.
+- **Evidence:** `crates/bomscan-core/src/capfs.rs`, its callers in `init.rs`,
+  `report/badge.rs` and `db/mod.rs`; the escape tests in `capfs.rs` and
+  `crates/bomscan-cli/tests/capfs_cli.rs`; the fuzz target `fuzz_output_path`.
+- **Consequence:** A `..` path or a symlink that points out of the target
+  directory is refused instead of followed. `init` without `--force` creates
+  files with `create_new`, so there is no window between the existence check and
+  the write. `db import` writes a temporary file in `~/.bomscan` and renames it
+  over `vuln.db`. An existing `~/.bomscan` that is a symlink is still followed,
+  because it is opened at the trust boundary. SQLite still opens `vuln.db` by
+  path, because `rusqlite` cannot take a `Dir`; reading the SBOM is an ambient
+  read of the path the user gave, done with one open so the size check and the
+  read see the same file.
+- **Enforcement:** `cap-tempfile` stays on the same version as `cap-std`.
+  `crates/bomscan-core/tests/capfs_boundary.rs` fails on a `std::fs` use without
+  an `// allow-std-fs: <reason>` comment, on an ambient write and on
+  `ambient_authority` outside `capfs.rs`. `tests/test_path_security.rs` runs the
+  57 path-traversal vectors of skills/rust-path-security against the writer. A
+  `cargo capsec audit` before and after the change shows no ambient filesystem
+  write left in product code.
+
 ## References
 
 Method:
@@ -128,6 +156,8 @@ Specifications and guidance:
 
 Libraries and tools:
 
+- [cap-std](https://docs.rs/cap-std/latest/cap_std/)
+- [cap-tempfile](https://docs.rs/cap-tempfile/latest/cap_tempfile/)
 - [rusqlite](https://docs.rs/rusqlite/latest/rusqlite/)
 - [axum: the HTTP framework of the server](https://docs.rs/axum/latest/axum/)
 - [tokio](https://docs.rs/tokio/latest/tokio/)

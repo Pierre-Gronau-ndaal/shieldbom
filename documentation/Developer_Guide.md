@@ -7,7 +7,7 @@ layer in this repository, with the exact commands to run each one.
 ## Architecture overview
 
 bomscan is a Rust workspace with three member crates. The root `Cargo.toml` sets
-the shared version (0.3.7), the edition (2021), the license and all dependency
+the shared version (0.3.8), the edition (2021), the license and all dependency
 versions in `[workspace.dependencies]`. Member crates inherit them with
 `workspace = true`.
 
@@ -59,6 +59,14 @@ The following principles are visible in the code. Keep them when you change it.
 - **Pinned trust.** The HTTP clients use rustls with the `ring` provider and
   trust only the Mozilla roots bundled into the binary. The operating system
   trust store is not used.
+- **Capability-based writes.** Every file bomscan writes goes through a
+  `cap_std::fs::Dir` from `bomscan_core::capfs`. Only `capfs::open_ambient_dir`
+  uses ambient authority; everything below it takes a `&Dir`, so a `..` path or
+  a symlink out of the directory is refused. Write new files through `capfs`,
+  not through `std::fs`. SQLite still opens `vuln.db` by path. The test
+  `crates/bomscan-core/tests/capfs_boundary.rs` fails on a new `std::fs` use
+  without an `// allow-std-fs: <reason>` comment, on an ambient write, and on
+  `ambient_authority` outside `capfs.rs` (skills/rust-path-security).
 - **Hardened binaries.** The release profile uses fat LTO, one codegen unit,
   `panic = "abort"` and `overflow-checks = true`. Both binaries use mimalloc in
   secure mode as the global allocator. Linux targets get PIE, Full RELRO and a

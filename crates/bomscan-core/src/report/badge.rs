@@ -1,11 +1,24 @@
+use crate::capfs::{self, WriteMode};
 use crate::models::AnalysisReport;
-use anyhow::Result;
+use anyhow::{Context, Result};
 use std::path::Path;
 
 /// Write an SVG badge representing the scan result to the given path.
+///
+/// The badge is written through a capability for the directory that contains
+/// `path` (see [`crate::capfs`]): an existing badge is replaced, but a symlink
+/// at `path` that points outside that directory is refused, not followed.
+///
+/// # Errors
+///
+/// `path` does not end in a file name, its directory cannot be opened, or the
+/// write fails.
 pub fn write_badge(report: &AnalysisReport, path: &Path) -> Result<()> {
     let svg = generate_badge_svg(report);
-    std::fs::write(path, svg)?;
+    let (dir, name) = capfs::open_parent(path)
+        .with_context(|| format!("Failed to open the directory for {}", path.display()))?;
+    capfs::write_bytes(&dir, name, svg.as_bytes(), WriteMode::Replace)
+        .with_context(|| format!("Failed to write the badge to {}", path.display()))?;
     Ok(())
 }
 
@@ -212,5 +225,52 @@ mod tests {
             svg.contains('T') && svg.contains('Z'),
             "desc should contain UTC timestamp"
         );
+    }
+
+    #[test]
+    fn write_badge_writes_the_svg_and_replaces_an_old_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("badge.svg");
+        std::fs::write(&path, "old").unwrap();
+        let report = make_report(0, 0, 0, 0);
+        write_badge(&report, &path).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            generate_badge_svg(&report)
+        );
+    }
+
+    #[test]
+    fn write_badge_refuses_a_path_without_a_file_name() {
+        let dir = tempfile::tempdir().unwrap();
+        let msg = format!(
+            "{:#}",
+            write_badge(&make_report(0, 0, 0, 0), &dir.path().join("out/")).unwrap_err()
+        );
+        assert!(msg.contains("does not name a file"), "{msg}");
+    }
+
+    #[test]
+    fn write_badge_into_a_missing_directory_fails() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("missing").join("badge.svg");
+        assert!(write_badge(&make_report(0, 0, 0, 0), &path).is_err());
+        assert!(!dir.path().join("missing").exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn write_badge_does_not_follow_a_symlink_out_of_its_directory() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("out")).unwrap();
+        let victim = dir.path().join("victim");
+        std::fs::write(&victim, "keep").unwrap();
+        std::os::unix::fs::symlink(&victim, dir.path().join("out/badge.svg")).unwrap();
+        let msg = format!(
+            "{:#}",
+            write_badge(&make_report(0, 0, 0, 0), &dir.path().join("out/badge.svg")).unwrap_err()
+        );
+        assert!(msg.contains("Failed to write the badge"), "{msg}");
+        assert_eq!(std::fs::read_to_string(&victim).unwrap(), "keep");
     }
 }

@@ -1,6 +1,6 @@
 # 1. Introduction and goals
 
-This document describes the architecture of bomscan 0.3.7. The structure follows
+This document describes the architecture of bomscan 0.3.8. The structure follows
 the [arc42](https://arc42.org/overview) template. Every statement is derived
 from the source code in `crates/`, the workspace `Cargo.toml` and the GitHub
 Actions workflows in `.github/workflows/`.

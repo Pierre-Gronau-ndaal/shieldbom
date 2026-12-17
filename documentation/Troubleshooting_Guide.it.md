@@ -1,6 +1,6 @@
 # Guida alla risoluzione dei problemi di bomscan
 
-Questa guida aiuta a trovare e correggere i guasti di bomscan 0.3.7: lo
+Questa guida aiuta a trovare e correggere i guasti di bomscan 0.3.8: lo
 strumento da riga di comando `bomscan` e l'API HTTP `bomscan-server`. Ogni voce
 indica il sintomo (il messaggio visibile), la causa e il rimedio. I messaggi
 sono copiati dal codice sorgente.

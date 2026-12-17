@@ -1,9 +1,12 @@
-use std::fs;
+use std::ffi::OsStr;
+use std::fs; // allow-std-fs: reads only (export source, file sizes); writes go through capfs
+use std::io;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use rusqlite::{params, Connection};
 
+use crate::capfs::{self, Dir, WriteMode};
 use crate::errors::BomscanError;
 use crate::models::{AffectedVersions, Component, Severity, VulnMatch, VulnSource};
 
@@ -151,13 +154,37 @@ fn dirs_or_home() -> Result<PathBuf> {
         .context("Could not determine home directory (HOME not set)")
 }
 
-/// Ensure the DB directory exists
-fn ensure_db_dir(db_path: &Path) -> Result<()> {
-    if let Some(parent) = db_path.parent() {
-        fs::create_dir_all(parent)
-            .with_context(|| format!("Failed to create DB directory: {}", parent.display()))?;
+/// Open the cache directory `~/.bomscan` as a capability, creating it first if
+/// it is missing.
+///
+/// Trust boundary for the cache: an existing `~/.bomscan` is opened with
+/// ambient authority (so a user who made it a symlink to another disk keeps
+/// that setup), and a missing one is created inside a `$HOME` capability.
+/// Every file bomscan writes into the cache then goes through the returned
+/// [`Dir`].
+fn open_db_dir() -> Result<Dir> {
+    open_db_dir_in(&dirs_or_home()?)
+}
+
+/// [`open_db_dir`] for an explicit home directory.
+fn open_db_dir_in(home: &Path) -> Result<Dir> {
+    let cache = home.join(DB_DIR);
+    match capfs::open_ambient_dir(&cache) {
+        Ok(dir) => Ok(dir),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            let home_dir = capfs::open_ambient_dir(home)
+                .with_context(|| format!("Failed to open home directory: {}", home.display()))?;
+            home_dir
+                .create_dir_all(DB_DIR)
+                .with_context(|| format!("Failed to create DB directory: {}", cache.display()))?;
+            home_dir
+                .open_dir(DB_DIR)
+                .with_context(|| format!("Failed to open DB directory: {}", cache.display()))
+        }
+        Err(e) => {
+            Err(e).with_context(|| format!("Failed to open DB directory: {}", cache.display()))
+        }
     }
-    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -165,7 +192,9 @@ fn ensure_db_dir(db_path: &Path) -> Result<()> {
 // ---------------------------------------------------------------------------
 
 fn open_db(db_path: &PathBuf) -> Result<Connection> {
-    ensure_db_dir(db_path)?;
+    // Create ~/.bomscan through the capability. SQLite then opens the file by
+    // path, because rusqlite cannot take a cap_std Dir.
+    open_db_dir()?;
     let conn = Connection::open(db_path)
         .map_err(|e| BomscanError::DatabaseError(format!("Failed to open DB: {e}")))?;
     init_schema(&conn)?;
@@ -212,7 +241,14 @@ fn init_schema(conn: &Connection) -> Result<()> {
 /// Update the local vulnerability database by fetching data from OSV.dev
 pub async fn update() -> Result<()> {
     let db_path = default_db_path()?;
-    let conn = open_db(&db_path)?;
+    // cap-std has no tokio variant: create ~/.bomscan through the capability
+    // and open SQLite on a blocking thread (skills/rust-path-security).
+    let conn = {
+        let db_path = db_path.clone();
+        tokio::task::spawn_blocking(move || open_db(&db_path))
+            .await
+            .context("The database setup task failed")??
+    };
 
     eprintln!("Database location: {}", db_path.display());
 
@@ -559,8 +595,15 @@ pub fn export(output: &Path) -> Result<DbStats> {
         );
     }
 
-    // Copy the DB file to the output path
-    fs::copy(&db_path, output).with_context(|| {
+    // Copy the DB file to the output path, through a capability for the
+    // output's directory: an existing file is replaced, a symlink out of that
+    // directory is refused.
+    let copy = || -> io::Result<u64> {
+        let (dir, name) = capfs::open_parent(output)?;
+        let mut src = fs::File::open(&db_path)?;
+        capfs::write_from(&dir, name, &mut src, WriteMode::Replace)
+    };
+    copy().with_context(|| {
         format!(
             "Failed to copy database from {} to {}",
             db_path.display(),
@@ -587,11 +630,13 @@ pub fn import(source: &Path) -> Result<DbStats> {
     // Collect stats before copying (for display)
     let stats = collect_db_stats(source)?;
 
-    // Copy to local cache location
+    // Copy to local cache location, atomically: a scan that opens vuln.db at
+    // the same time sees the old database or the new one, never a partial copy.
     let db_path = default_db_path()?;
-    ensure_db_dir(&db_path)?;
-
-    fs::copy(source, &db_path).with_context(|| {
+    let dir = open_db_dir()?;
+    let mut src = fs::File::open(source)
+        .with_context(|| format!("Failed to open import file {}", source.display()))?;
+    capfs::replace_atomically(&dir, OsStr::new(DB_FILE), &mut src).with_context(|| {
         format!(
             "Failed to copy database from {} to {}",
             source.display(),
@@ -900,6 +945,58 @@ fn is_version_affected(component_version: &str, affected_versions: &str) -> bool
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn open_db_dir_creates_a_missing_cache() {
+        let home = tempfile::tempdir().unwrap();
+        let dir = open_db_dir_in(home.path()).unwrap();
+        assert!(home.path().join(DB_DIR).is_dir());
+        capfs::write_bytes(&dir, DB_FILE, b"x", WriteMode::CreateNew).unwrap();
+        assert!(home.path().join(DB_DIR).join(DB_FILE).is_file());
+    }
+
+    #[test]
+    fn open_db_dir_opens_an_existing_cache_and_keeps_its_files() {
+        let home = tempfile::tempdir().unwrap();
+        std::fs::create_dir(home.path().join(DB_DIR)).unwrap();
+        std::fs::write(home.path().join(DB_DIR).join("keep"), b"k").unwrap();
+        let dir = open_db_dir_in(home.path()).unwrap();
+        assert_eq!(dir.read("keep").unwrap(), b"k");
+    }
+
+    #[test]
+    fn open_db_dir_reports_a_cache_that_is_not_a_directory() {
+        // Not NotFound: must not try to create, must say it could not open.
+        let home = tempfile::tempdir().unwrap();
+        std::fs::write(home.path().join(DB_DIR), b"a file").unwrap();
+        let msg = format!("{:#}", open_db_dir_in(home.path()).unwrap_err());
+        assert!(msg.contains("Failed to open DB directory"), "{msg}");
+        assert!(!msg.contains("Failed to create"), "{msg}");
+    }
+
+    #[test]
+    fn open_db_dir_reports_a_missing_home() {
+        // NotFound for the cache leads to the create branch, which needs $HOME.
+        let tmp = tempfile::tempdir().unwrap();
+        let msg = format!(
+            "{:#}",
+            open_db_dir_in(&tmp.path().join("no-home")).unwrap_err()
+        );
+        assert!(msg.contains("Failed to open home directory"), "{msg}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn open_db_dir_follows_a_symlinked_cache() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path().join("home");
+        std::fs::create_dir_all(tmp.path().join("disk")).unwrap();
+        std::fs::create_dir_all(&home).unwrap();
+        std::os::unix::fs::symlink(tmp.path().join("disk"), home.join(DB_DIR)).unwrap();
+        let dir = open_db_dir_in(&home).unwrap();
+        capfs::write_bytes(&dir, DB_FILE, b"x", WriteMode::CreateNew).unwrap();
+        assert!(tmp.path().join("disk").join(DB_FILE).is_file());
+    }
 
     #[test]
     fn test_strip_purl_version() {
