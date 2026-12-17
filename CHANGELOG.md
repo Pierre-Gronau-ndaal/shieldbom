@@ -8,6 +8,16 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [0.3.8] - 2026-12-17
+
+Writes every file through a cap-std directory capability: `init`, `--badge`,
+`db export`, `db import` and the `~/.bomscan` cache refuse a `..` path or a
+symlink that points out of the target directory. The crates `bomscan-core` and
+`bomscan` are published on crates.io, and the GitLab release
+[v0.3.8](https://gitlab.com/vPierre/ndaal_public_bomscan/-/releases/v0.3.8)
+carries prebuilt binaries for six targets with checksum files. Binaries of 0.3.7
+update with `bomscan --self-update`; 0.3.6 and older install 0.3.8 once by hand.
+
 ### Added
 
 - `cap-std` 4.0.3 for every file bomscan writes (skills/rust-library,
