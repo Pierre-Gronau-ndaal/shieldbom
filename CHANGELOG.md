@@ -8,6 +8,18 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Changed
+
+- Bump the workspace version to 0.3.8.
+- README and its four translations: the self-update section states that 0.3.6
+  and older cannot update themselves, lists the update exit codes in a table,
+  explains that binaries built for targets without a release binary cannot
+  update themselves, and labels the trust model. Configuration lists
+  `BOMSCAN_NO_SELF_UPDATE`, Security states when bomscan contacts `gitlab.com`,
+  and the self-update code block is identical in all five files.
+- Sync the `bomscan-core` fuzz lockfiles (`afl`, `fuzz`, `hfuzz`) with the
+  workspace: `futures-io` and `futures-sink`, needed since 0.3.7.
+
 ## [0.3.7] - 2026-12-17
 
 Adds self-update. The crates `bomscan-core` and `bomscan` are published on

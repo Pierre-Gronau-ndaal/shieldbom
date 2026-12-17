@@ -55,7 +55,7 @@ de `./target/release/bomscan`.
   ```
 
 - Descargar el binario precompilado de la versión de GitLab y verificarlo con
-  `bomscan-0.3.7-SHA256SUMS.txt` mediante `sha256sum -c` (Linux) o
+  `bomscan-0.3.8-SHA256SUMS.txt` mediante `sha256sum -c` (Linux) o
   `shasum -a 256 -c` (macOS). La sección «Instalación» del LEEME muestra los
   comandos.
 
@@ -67,7 +67,7 @@ Mostrar la versión:
 ./target/release/bomscan --version
 ```
 
-El comando muestra el nombre y la versión, por ejemplo `bomscan 0.3.7`.
+El comando muestra el nombre y la versión, por ejemplo `bomscan 0.3.8`.
 
 ## Primeros pasos
 

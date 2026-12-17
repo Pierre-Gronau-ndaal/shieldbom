@@ -227,7 +227,7 @@ dependencies = [
 
 [[package]]
 name = "bomscan"
-version = "0.3.7"
+version = "0.3.8"
 dependencies = [
  "anyhow",
  "assert_cmd",
@@ -251,7 +251,7 @@ dependencies = [
 
 [[package]]
 name = "bomscan-core"
-version = "0.3.7"
+version = "0.3.8"
 dependencies = [
  "anyhow",
  "chrono",
@@ -277,7 +277,7 @@ dependencies = [
 
 [[package]]
 name = "bomscan-server"
-version = "0.3.7"
+version = "0.3.8"
 dependencies = [
  "anyhow",
  "axum",

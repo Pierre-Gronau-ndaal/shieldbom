@@ -113,7 +113,7 @@ Scaricare il binario per il proprio target e l'elenco dei checksum, verificare
 il binario ed eseguirlo:
 
 ```bash
-version=0.3.7
+version=0.3.8
 target=x86_64-unknown-linux-musl
 base="https://gitlab.com/vPierre/ndaal_public_bomscan/-/releases/v${version}/downloads"
 curl -fLO "${base}/bomscan-${version}-${target}"
@@ -171,28 +171,45 @@ cargo install --locked --path crates/bomscan-cli
 
 ### Aggiornamento automatico
 
-Dalla versione 0.3.7, `bomscan` può aggiornarsi da solo dalla release GitLab:
+`bomscan` 0.3.7 e successive può sostituirsi con la release stabile più recente
+di GitLab. La versione 0.3.6 e precedenti non possono aggiornarsi da sole:
+installare una volta la nuova versione con uno dei metodi sopra.
 
 ```bash
-bomscan --check-update   # segnala se esiste una release più recente ed esce
-bomscan --self-update    # la scarica, la verifica, la installa ed esce
+bomscan --check-update   # report whether a newer release exists, then exit
+bomscan --self-update    # download, verify and install it, then exit
 ```
 
-`--check-update` esce con 10 se esiste una release più recente, altrimenti con
-0\. Un errore di rete non è un fallimento: il comando segnala che il server di
-aggiornamento non era raggiungibile ed esce con 0. `--self-update` esce con 0 in
-caso di successo, con 1 se l'aggiornamento fallisce e con 3 se è disattivato per
-policy. Le due opzioni si escludono a vicenda.
+Le due opzioni agiscono, stampano una riga ed escono; un comando indicato
+insieme a esse non viene eseguito. Non usarle insieme (codice di uscita 2).
 
-`--self-update` sostituisce l'eseguibile in uso con il binario per il proprio
-target, solo dopo che il suo SHA-256 corrisponde alla riga di quel nome di file
-in `bomscan-<version>-SHA256SUMS.txt` della stessa release. Questo prova
+| Codice di uscita | Significato                                                                                                  |
+| ---------------- | ------------------------------------------------------------------------------------------------------------ |
+| 0                | Aggiornato, aggiornamento installato o server di aggiornamento non raggiungibile (nulla è stato modificato). |
+| 1                | `--self-update` è fallito; il binario installato non è stato modificato.                                     |
+| 3                | `--self-update` è disattivato per policy.                                                                    |
+| 10               | `--check-update`: è disponibile una release più recente.                                                     |
+
+Un errore di rete non fa mai fallire `--check-update`: il comando segnala che il
+server di aggiornamento non era raggiungibile ed esce con 0.
+
+`--self-update` scarica il binario per il target dell'eseguibile in uso. Solo i
+target in «Compatibilità» hanno un binario di release. Un binario compilato per
+un altro target, ad esempio con `cargo install` su Linux (`-linux-gnu`) o
+Windows (`-windows-msvc`), non può aggiornarsi da solo ed esce con 1. Installare
+invece un binario di release, oppure aggiornarlo con
+`cargo install bomscan --locked`.
+
+**Modello di fiducia.** Il download sostituisce l'eseguibile solo dopo che il
+suo SHA-256 corrisponde alla riga del suo nome di file esatto in
+`bomscan-<version>-SHA256SUMS.txt` della stessa release. Questo prova
 l'integrità, non l'autenticità: chi può modificare la release può modificare
 anche il suo file di checksum. La release non è firmata.
 
 Per disattivarlo, ad esempio in un'installazione gestita da pacchetti o
 bloccata, usare `--no-self-update` o impostare `BOMSCAN_NO_SELF_UPDATE=1` (`1`,
 `true`, `yes` e `on` valgono come vero). `--check-update` resta disponibile.
+Tutte le opzioni di aggiornamento sono in [REFERENCE.md](REFERENCE.md).
 
 ## Avvio rapido
 
@@ -308,6 +325,9 @@ mantenuti, salvo con `--force`. La CLI attuale non legge `bomscan.toml`.
 | 0      | Nessun problema sopra la soglia di gravità                                                                                                   |
 | 1      | Rilevate vulnerabilità o conflitti di licenza                                                                                                |
 | 2      | Errore di input (SBOM malformato, file mancante) o analisi incompleta (almeno una richiesta di vulnerabilità fallita); ha la precedenza su 1 |
+
+`--check-update` e `--self-update` hanno i propri codici di uscita; vedere
+«Aggiornamento automatico».
 
 ### Formati di output
 
@@ -480,12 +500,13 @@ inglese. Questa sezione è vuota di proposito.
 
 ## Configurazione
 
-| Impostazione          | Tipo                 | Valore predefinito          | Scopo                                                 |
-| --------------------- | -------------------- | --------------------------- | ----------------------------------------------------- |
-| `BOMSCAN_NVD_API_KEY` | variabile d'ambiente | non impostata               | Chiave API di NVD; alza il limite di frequenza di NVD |
-| `BOMSCAN_API_KEY`     | variabile d'ambiente | non impostata               | Chiave API per `scan --sync` (o `--api-key`)          |
-| `BOMSCAN_SERVER_URL`  | variabile d'ambiente | `https://api.shieldbom.com` | Server per `scan --sync` (o `--server`)               |
-| `~/.bomscan/vuln.db`  | file                 | creato da `db update`       | Database locale delle vulnerabilità per `--offline`   |
+| Impostazione             | Tipo                 | Valore predefinito          | Scopo                                                 |
+| ------------------------ | -------------------- | --------------------------- | ----------------------------------------------------- |
+| `BOMSCAN_NVD_API_KEY`    | variabile d'ambiente | non impostata               | Chiave API di NVD; alza il limite di frequenza di NVD |
+| `BOMSCAN_API_KEY`        | variabile d'ambiente | non impostata               | Chiave API per `scan --sync` (o `--api-key`)          |
+| `BOMSCAN_SERVER_URL`     | variabile d'ambiente | `https://api.shieldbom.com` | Server per `scan --sync` (o `--server`)               |
+| `~/.bomscan/vuln.db`     | file                 | creato da `db update`       | Database locale delle vulnerabilità per `--offline`   |
+| `BOMSCAN_NO_SELF_UPDATE` | variabile d'ambiente | non impostata               | `1` disattiva `--self-update` (o `--no-self-update`)  |
 
 Tutte le impostazioni e le opzioni sono in [REFERENCE.md](REFERENCE.md) e nella
 [guida per l'amministratore](documentation/Administrator_Guide.md).
@@ -499,6 +520,11 @@ Tutte le impostazioni e le opzioni sono in [REFERENCE.md](REFERENCE.md) e nella
 - `scan --sync` carica i risultati dell'analisi sul server indicato da
   `--server` (`https://api.shieldbom.com` per impostazione predefinita). Senza
   `--sync` non viene caricato nulla.
+- `--check-update` e `--self-update` contattano `gitlab.com` via HTTPS, e solo
+  quando viene indicata una delle due opzioni; `bomscan` non cerca mai
+  aggiornamenti da solo. Un aggiornamento automatico è verificato contro
+  l'elenco SHA-256 della stessa release, che non è una firma. Vedere
+  «Aggiornamento automatico».
 - I binari usano l'allocatore mimalloc in modalità sicura. La CI e il workflow
   di rilascio verificano PIE, Full RELRO e NX sui binari Linux con
   [`scripts/verify_elf_hardening.sh`](scripts/verify_elf_hardening.sh).

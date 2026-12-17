@@ -117,7 +117,7 @@ dependencies = [
 
 [[package]]
 name = "bomscan"
-version = "0.3.7"
+version = "0.3.8"
 dependencies = [
  "anyhow",
  "bomscan-core",
@@ -144,7 +144,7 @@ dependencies = [
 
 [[package]]
 name = "bomscan-core"
-version = "0.3.7"
+version = "0.3.8"
 dependencies = [
  "anyhow",
  "chrono",
