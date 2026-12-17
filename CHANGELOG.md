@@ -8,6 +8,14 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [0.3.7] - 2026-12-17
+
+Adds self-update. The crates `bomscan-core` and `bomscan` are published on
+crates.io, and the GitLab release
+[v0.3.7](https://gitlab.com/vPierre/ndaal_public_bomscan/-/releases/v0.3.7)
+carries prebuilt binaries for six targets with checksum files. Binaries of 0.3.6
+and older cannot update themselves; install 0.3.7 once by hand.
+
 ### Added
 
 - Self-update (skills/rust-self-update): `--check-update` reports whether a

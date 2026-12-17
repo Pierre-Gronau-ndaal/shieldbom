@@ -52,7 +52,9 @@ The name must match `[package.metadata.binstall]` in
 
 `verify_release_artifacts.sh` fails the release when an asset is missing,
 wrongly named, not listed in `SHA256SUMS`, or does not match its checksums.
-bomscan has no self-update, so names and checksums are all it checks.
+`bomscan --self-update` downloads the binary by this exact name and checks it
+against `bomscan-<version>-SHA256SUMS.txt`, so a wrong name or checksum breaks
+self-update as well as `cargo binstall`.
 
 ## Checksum sidecars (five families)
 

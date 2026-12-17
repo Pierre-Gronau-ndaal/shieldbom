@@ -20,8 +20,8 @@ must be:
 
 The six triples are `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`,
 `x86_64-apple-darwin`, `aarch64-apple-darwin`, `x86_64-pc-windows-gnu` and
-`aarch64-pc-windows-gnullvm`. bomscan has no self-update; this script only
-guards the names and the checksums.
+`aarch64-pc-windows-gnullvm`. `bomscan --self-update` and cargo-binstall both
+depend on these exact names and checksums.
 
 When no binary of the version is staged the run is not a release context: the
 script says so and exits 0. When some are staged, any missing, unlisted or
