@@ -43,6 +43,16 @@ pub fn client_builder() -> Result<reqwest::ClientBuilder> {
     Ok(reqwest::Client::builder().tls_certs_only(bundled_roots()?))
 }
 
+/// The blocking sibling of [`client_builder`], with the same TLS policy. The
+/// `bomscan` self-updater hands the built client to `self_update`, so the
+/// update download uses this policy and no TLS stack of its own.
+///
+/// A blocking client must not be built or used on a tokio worker thread.
+pub fn blocking_client_builder() -> Result<reqwest::blocking::ClientBuilder> {
+    install_ring_provider();
+    Ok(reqwest::blocking::Client::builder().tls_certs_only(bundled_roots()?))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -57,6 +67,12 @@ mod tests {
     #[test]
     fn client_builds_without_the_platform_store() {
         client_builder().unwrap().build().unwrap();
+    }
+
+    #[test]
+    fn blocking_client_builds_with_the_same_policy() {
+        blocking_client_builder().unwrap().build().unwrap();
+        assert!(rustls::crypto::CryptoProvider::get_default().is_some());
     }
 
     #[test]

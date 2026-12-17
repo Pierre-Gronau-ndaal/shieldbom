@@ -5,7 +5,7 @@
 Italiano
 
 Questa guida descrive la compilazione, l'installazione, la configurazione e
-l'esercizio di bomscan 0.3.6. Copre il comando `bomscan` e l'API HTTP
+l'esercizio di bomscan 0.3.7. Copre il comando `bomscan` e l'API HTTP
 `bomscan-server`. Copre anche il backup, il ripristino e la gestione delle
 chiavi API.
 
@@ -101,7 +101,7 @@ impostare `HOME` prima di usarli.
    ./target/release/bomscan --version
    ```
 
-4. Verificare che l'output sia `bomscan 0.3.6`.
+4. Verificare che l'output sia `bomscan 0.3.7`.
 
 5. Facoltativo: installare il binario in `$HOME/.cargo/bin`:
 
@@ -149,7 +149,7 @@ Per scaricare e verificare il binario precompilato:
 1. Impostare la versione e la tripletta di destinazione dell'host:
 
    ```bash
-   version=0.3.6
+   version=0.3.7
    target=x86_64-unknown-linux-musl
    base="https://gitlab.com/vPierre/ndaal_public_bomscan/-/releases/v${version}/downloads"
    ```
@@ -249,7 +249,7 @@ Per cambiare l'indirizzo o la porta bisogna modificare il codice sorgente.
 
 ### File di configurazione
 
-`bomscan init` scrive `bomscan.toml`. Nella versione 0.3.6, `bomscan` non legge
+`bomscan init` scrive `bomscan.toml`. Nella versione 0.3.7, `bomscan` non legge
 questo file. Tutte le impostazioni vengono dalle opzioni e dalle variabili
 d'ambiente.
 
@@ -388,6 +388,40 @@ server {
    fallisca.
 
 ## Esercizio quotidiano
+
+### Controllare l'aggiornamento automatico
+
+Dalla versione 0.3.7, `bomscan` può sostituirsi con una release più recente dal
+server di release GitLab. Lo fa solo quando un utente esegue
+`bomscan --self-update`. Non si aggiorna mai in background.
+
+Per vietare l'aggiornamento automatico su un host, impostare questa variabile
+per tutti gli utenti, per esempio in `/etc/environment`:
+
+```bash
+BOMSCAN_NO_SELF_UPDATE=1
+```
+
+Allora `bomscan --self-update` rifiuta con il codice di uscita 3.
+`bomscan --check-update` resta disponibile; non modifica nulla. Usare questa
+impostazione quando un gestore di pacchetti o uno strumento di gestione della
+configurazione gestisce il binario.
+
+Per verificare da uno script se esiste una nuova release, usare il codice di
+uscita:
+
+```bash
+bomscan --check-update
+case $? in
+  0) echo "aggiornato, oppure il server di aggiornamento non è raggiungibile" ;;
+  10) echo "è disponibile una release più recente" ;;
+esac
+```
+
+> **ATTENZIONE:** L'aggiornamento è verificato con il file di checksum SHA-256
+> della stessa release. Questo prova l'integrità, non l'autenticità. La release
+> non è firmata. Se serve l'autenticità, installare dai sorgenti o da un
+> pacchetto verificato.
 
 ### Leggere i log
 

@@ -16,11 +16,63 @@ use bomscan_core::report::{OutputFormat, ProductMetadata};
 EXIT CODES:
     0    No vulnerabilities or license issues found above threshold
     1    Vulnerabilities or license issues found above threshold
-    2    Error (invalid input, parse failure, network error)"
+    2    Error (invalid input, parse failure, network error)
+
+UPDATE EXIT CODES (--check-update, --self-update):
+    0    Up to date, update installed, or update host unreachable
+         (nothing was changed)
+    1    --self-update failed (no asset for this target, checksum
+         mismatch, install error)
+    3    --self-update refused by policy (--no-self-update or
+         BOMSCAN_NO_SELF_UPDATE)
+    10   --check-update: a newer release is available
+
+SELF-UPDATE TRUST MODEL:
+    The download comes over HTTPS from the GitLab release and must match
+    the SHA-256 line for its file name in the bomscan-<version>-SHA256SUMS.txt
+    of the same release. This is integrity, not a signature: whoever can
+    rewrite the release can rewrite its checksum file too."
 )]
 pub struct Cli {
+    /// Report whether a newer release exists, then exit
+    #[arg(long, conflicts_with = "self_update", help_heading = "Update")]
+    pub check_update: bool,
+
+    /// Download and install the latest release, then exit
+    #[arg(long, help_heading = "Update")]
+    pub self_update: bool,
+
+    /// Policy opt-out: refuse --self-update (env: BOMSCAN_NO_SELF_UPDATE)
+    #[arg(long, help_heading = "Update")]
+    pub no_self_update: bool,
+
     #[command(subcommand)]
-    pub command: Commands,
+    pub command: Option<Commands>,
+}
+
+/// The one-shot action a command line asks for before any subcommand runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UpdateAction {
+    /// `--check-update`
+    Check,
+    /// `--self-update`
+    Install,
+}
+
+impl Cli {
+    /// The update action to run first, if any. `--check-update` and
+    /// `--self-update` are mutually exclusive (clap rejects both together),
+    /// and either one is terminal: the subcommand, if given, does not run.
+    #[must_use]
+    pub const fn update_action(&self) -> Option<UpdateAction> {
+        if self.check_update {
+            Some(UpdateAction::Check)
+        } else if self.self_update {
+            Some(UpdateAction::Install)
+        } else {
+            None
+        }
+    }
 }
 
 #[derive(Subcommand)]
@@ -209,6 +261,77 @@ mod tests {
         Cli::command().debug_assert();
     }
 
+    fn parse(args: &[&str]) -> Result<Cli, clap::Error> {
+        Cli::try_parse_from(std::iter::once("bomscan").chain(args.iter().copied()))
+    }
+
+    #[test]
+    fn update_flags_parse_and_select_the_action() {
+        let none = parse(&[]).unwrap();
+        assert_eq!(none.update_action(), None);
+        assert!(none.command.is_none());
+
+        let check = parse(&["--check-update"]).unwrap();
+        assert_eq!(check.update_action(), Some(UpdateAction::Check));
+
+        let install = parse(&["--self-update"]).unwrap();
+        assert_eq!(install.update_action(), Some(UpdateAction::Install));
+        assert!(!install.no_self_update);
+
+        let refused = parse(&["--self-update", "--no-self-update"]).unwrap();
+        assert_eq!(refused.update_action(), Some(UpdateAction::Install));
+        assert!(refused.no_self_update);
+
+        let policy_only = parse(&["--no-self-update", "version"]).unwrap();
+        assert_eq!(policy_only.update_action(), None);
+        assert!(matches!(policy_only.command, Some(Commands::Version)));
+    }
+
+    #[test]
+    fn check_and_install_together_are_rejected() {
+        let err = parse(&["--check-update", "--self-update"])
+            .err()
+            .expect("a parse error");
+        assert_eq!(err.kind(), clap::error::ErrorKind::ArgumentConflict);
+        assert_eq!(err.exit_code(), 2);
+    }
+
+    #[test]
+    fn update_flags_take_no_value_and_unknown_flags_fail() {
+        assert!(parse(&["--check-update=yes"]).is_err());
+        assert!(parse(&["--self-update", "x"]).is_err());
+        assert_eq!(
+            parse(&["--self-upgrade"])
+                .err()
+                .expect("a parse error")
+                .exit_code(),
+            2
+        );
+    }
+
+    #[test]
+    fn help_lists_the_update_flags_unconditionally() {
+        let help = Cli::command().render_long_help().to_string();
+        for needle in [
+            "--check-update",
+            "--self-update",
+            "--no-self-update",
+            "BOMSCAN_NO_SELF_UPDATE",
+            "10   --check-update",
+            "integrity, not a signature",
+        ] {
+            assert!(help.contains(needle), "help is missing {needle}");
+        }
+    }
+
+    #[test]
+    fn help_and_version_exit_zero() {
+        for flag in ["--help", "-h", "--version", "-V"] {
+            let err = parse(&[flag]).err().expect("a parse error");
+            assert_eq!(err.exit_code(), 0, "{flag}");
+        }
+    }
+
     #[test]
     fn product_metadata_carries_every_cra_flag() {
         let cli = Cli::parse_from([
@@ -229,7 +352,7 @@ mod tests {
             "Signed OTA over HTTPS",
         ]);
 
-        let Commands::Scan(args) = cli.command else {
+        let Some(Commands::Scan(args)) = cli.command else {
             panic!("expected the scan subcommand");
         };
         let meta = args.product_metadata();
@@ -251,7 +374,7 @@ mod tests {
     #[test]
     fn cra_flags_are_optional_and_report_what_is_missing() {
         let cli = Cli::parse_from(["bomscan", "scan", "sbom.spdx.json", "--format", "cra"]);
-        let Commands::Scan(args) = cli.command else {
+        let Some(Commands::Scan(args)) = cli.command else {
             panic!("expected the scan subcommand");
         };
 

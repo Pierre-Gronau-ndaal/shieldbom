@@ -39,6 +39,31 @@ jobs:
           name: fuzz-artifacts-${{ matrix.target }}
           path: crates/bomscan-core/fuzz/artifacts
 
+  fuzz-cli:
+    name: cargo-fuzz CLI (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [sha256sums, versions, cli_parse]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/bomscan-cli/fuzz
+      - run: cargo install cargo-fuzz --locked
+      - name: Fuzz 15 minutes (parser and self-update surface)
+        working-directory: crates/bomscan-cli
+        run: |
+          mkdir -p /tmp/corpus
+          cargo +nightly fuzz run fuzz_${{ matrix.target }} /tmp/corpus fuzz/corpus/fuzz_${{ matrix.target }} -- -max_total_time=900
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-cli-artifacts-${{ matrix.target }}
+          path: crates/bomscan-cli/fuzz/artifacts
+
   fuzz-engines:
     name: honggfuzz, AFL++ and test-fuzz build
     runs-on: ubuntu-latest

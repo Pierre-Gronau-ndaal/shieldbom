@@ -5,7 +5,7 @@
 [Italiano](Administrator_Guide.it.md)
 
 Dieses Handbuch beschreibt Bau, Installation, Konfiguration und Betrieb von
-bomscan 0.3.6. Es behandelt das Kommando `bomscan` und die HTTP-API
+bomscan 0.3.7. Es behandelt das Kommando `bomscan` und die HTTP-API
 `bomscan-server`. Außerdem behandelt es Sicherung, Wiederherstellung und die
 Verwaltung der API-Schlüssel.
 
@@ -102,7 +102,7 @@ Windows `HOME` vor der Verwendung setzen.
    ./target/release/bomscan --version
    ```
 
-4. Prüfen, dass die Ausgabe `bomscan 0.3.6` lautet.
+4. Prüfen, dass die Ausgabe `bomscan 0.3.7` lautet.
 
 5. Optional: Binary in `$HOME/.cargo/bin` installieren:
 
@@ -150,7 +150,7 @@ Zum Herunterladen und Prüfen des vorgefertigten Binarys:
 1. Die Version und das Target Triple des Hosts setzen:
 
    ```bash
-   version=0.3.6
+   version=0.3.7
    target=x86_64-unknown-linux-musl
    base="https://gitlab.com/vPierre/ndaal_public_bomscan/-/releases/v${version}/downloads"
    ```
@@ -251,7 +251,7 @@ Eine Änderung der Adresse oder des Ports erfordert eine Änderung des Quellcode
 
 ### Konfigurationsdateien
 
-`bomscan init` schreibt `bomscan.toml`. In Version 0.3.6 liest `bomscan` diese
+`bomscan init` schreibt `bomscan.toml`. In Version 0.3.7 liest `bomscan` diese
 Datei nicht. Alle Einstellungen kommen aus Optionen und Umgebungsvariablen.
 
 ### Standardserver des Kommandos
@@ -389,6 +389,39 @@ server {
    3000 fehlschlägt.
 
 ## Täglicher Betrieb
+
+### Selbstaktualisierung steuern
+
+Ab Version 0.3.7 kann sich `bomscan` durch ein neueres Release vom
+GitLab-Release-Server ersetzen. Das geschieht nur, wenn ein Benutzer
+`bomscan --self-update` ausführt. Es gibt keine Aktualisierung im Hintergrund.
+
+Um die Selbstaktualisierung auf einem Host zu verbieten, diese Variable für alle
+Benutzer setzen, zum Beispiel in `/etc/environment`:
+
+```bash
+BOMSCAN_NO_SELF_UPDATE=1
+```
+
+Dann lehnt `bomscan --self-update` mit dem Exit-Code 3 ab.
+`bomscan --check-update` bleibt verfügbar; es ändert nichts. Diese Einstellung
+verwenden, wenn ein Paketmanager oder ein Konfigurationsmanagement das
+Binärprogramm verwaltet.
+
+Um aus einem Skript auf ein neues Release zu prüfen, den Exit-Code verwenden:
+
+```bash
+bomscan --check-update
+case $? in
+  0) echo "aktuell, oder der Update-Server ist nicht erreichbar" ;;
+  10) echo "ein neueres Release ist verfügbar" ;;
+esac
+```
+
+> **VORSICHT:** Die Aktualisierung wird gegen die SHA-256-Prüfsummendatei
+> desselben Releases geprüft. Das belegt Integrität, nicht Authentizität. Das
+> Release ist nicht signiert. Wenn Authentizität nötig ist, aus dem Quellcode
+> oder aus einem geprüften Paket installieren.
 
 ### Logs lesen
 

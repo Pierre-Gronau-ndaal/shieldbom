@@ -1,6 +1,6 @@
 # Reference
 
-Authoritative, descriptive reference for bomscan 0.3.6: the `bomscan`
+Authoritative, descriptive reference for bomscan 0.3.7: the `bomscan`
 command-line interface and the `bomscan-server` HTTP API. For installation and
 examples see [README.md](README.md); for the repository layout see
 [structure.md](structure.md).
@@ -13,10 +13,37 @@ The source of truth is the code. The CLI arguments are defined in
 
 ```text
 bomscan <COMMAND> [OPTIONS]
+bomscan --check-update
+bomscan --self-update [--no-self-update]
 bomscan --help | -h
 bomscan --version | -V
 bomscan-server
 ```
+
+## `bomscan` update options
+
+These options come before any command. `--check-update` and `--self-update` are
+terminal: they act, print one line and exit, and a command given with them does
+not run. They cannot be used together (exit code 2).
+
+| Option             | Environment              | Description                                                                                        |
+| ------------------ | ------------------------ | -------------------------------------------------------------------------------------------------- |
+| `--check-update`   |                          | Report whether a newer stable release exists on GitLab, then exit.                                 |
+| `--self-update`    |                          | Download the binary for the running target, verify its SHA-256, replace the executable, then exit. |
+| `--no-self-update` | `BOMSCAN_NO_SELF_UPDATE` | Policy opt-out: refuse `--self-update`. `1`, `true`, `yes`, `on` (any case) are true.              |
+
+| Exit code | Meaning                                                                               |
+| --------- | ------------------------------------------------------------------------------------- |
+| 0         | Up to date, update installed, or update host unreachable (nothing was changed).       |
+| 1         | `--self-update` failed: no asset for this target, checksum mismatch or install error. |
+| 3         | `--self-update` refused by `--no-self-update` or `BOMSCAN_NO_SELF_UPDATE`.            |
+| 10        | `--check-update`: a newer release is available.                                       |
+
+Only stable releases are offered; pre-releases are skipped, and the newest
+version is the semantic-version maximum, not the first release listed. The
+download must match the line for its exact file name in
+`bomscan-<version>-SHA256SUMS.txt` of the same release. That is an integrity
+check, not a signature.
 
 ## `bomscan` commands
 

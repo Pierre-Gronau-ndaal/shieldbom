@@ -4,7 +4,7 @@ English, [Deutsch](Administrator_Guide.de.md),
 [Français](Administrator_Guide.fr.md), [Español](Administrator_Guide.es.md),
 [Italiano](Administrator_Guide.it.md)
 
-This guide shows how to build, install, configure and operate bomscan 0.3.6. It
+This guide shows how to build, install, configure and operate bomscan 0.3.7. It
 covers the `bomscan` command and the `bomscan-server` HTTP API. It also covers
 backup, recovery and the management of API keys.
 
@@ -97,7 +97,7 @@ environment variable. If `HOME` is not set, these commands fail. On Windows, set
    ./target/release/bomscan --version
    ```
 
-4. Make sure that the output is `bomscan 0.3.6`.
+4. Make sure that the output is `bomscan 0.3.7`.
 
 5. Optional: install the binary in `$HOME/.cargo/bin`:
 
@@ -145,7 +145,7 @@ To download and verify the prebuilt binary:
 1. Set the version and the target triple of the host:
 
    ```bash
-   version=0.3.6
+   version=0.3.7
    target=x86_64-unknown-linux-musl
    base="https://gitlab.com/vPierre/ndaal_public_bomscan/-/releases/v${version}/downloads"
    ```
@@ -244,7 +244,7 @@ To change the address or the port, you must change the source code.
 
 ### Configuration files
 
-`bomscan init` writes `bomscan.toml`. In version 0.3.6, `bomscan` does not read
+`bomscan init` writes `bomscan.toml`. In version 0.3.7, `bomscan` does not read
 this file. All settings come from options and environment variables.
 
 ### Default server of the command
@@ -380,6 +380,38 @@ server {
    fails.
 
 ## Day-to-day operations
+
+### Control self-update
+
+From version 0.3.7, `bomscan` can replace itself with a newer release from the
+GitLab release host. It does this only when a user runs `bomscan --self-update`.
+It never updates in the background.
+
+To forbid self-update on a host, set this variable in the environment of all
+users, for example in `/etc/environment`:
+
+```bash
+BOMSCAN_NO_SELF_UPDATE=1
+```
+
+Then `bomscan --self-update` refuses with exit code 3. `bomscan --check-update`
+stays available; it changes nothing. Use this setting when a package manager or
+a configuration management tool owns the binary.
+
+To check for a new release from a script, use the exit code:
+
+```bash
+bomscan --check-update
+case $? in
+  0) echo "up to date, or the update host is unreachable" ;;
+  10) echo "a newer release is available" ;;
+esac
+```
+
+> **CAUTION:** The update is verified against the SHA-256 checksum file of the
+> same release. This proves integrity, not authenticity. The release is not
+> signed. If you need authenticity, install from source or from a reviewed
+> package instead.
 
 ### Read the logs
 

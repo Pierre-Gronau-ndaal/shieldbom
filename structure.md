@@ -22,8 +22,9 @@ It is checked by hand, see [Verification](#verification).
 ├── assets/                  # Images used by README.md (demo.gif)
 ├── crates/                  # Rust workspace members
 │   ├── bomscan-cli/         # Package and binary `bomscan` (CLI)
-│   │   ├── src/             # cli.rs (arguments), init.rs, main.rs
-│   │   └── tests/           # Known-answer tests against live APIs
+│   │   ├── src/             # lib.rs, cli.rs (arguments), updater.rs (self-update), init.rs, main.rs
+│   │   ├── tests/           # CLI, self-update transport and known-answer tests
+│   │   └── fuzz/            # cargo-fuzz targets: SHA256SUMS, versions, CLI parse
 │   ├── bomscan-core/        # Library: parsers, matching, licences, reports
 │   │   ├── src/             # db, license, parser, report, vuln modules
 │   │   ├── tests/           # proptest suites

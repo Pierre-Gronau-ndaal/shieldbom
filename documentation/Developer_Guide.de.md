@@ -8,7 +8,7 @@ genauen Befehlen zum Ausführen.
 ## Architekturüberblick
 
 bomscan ist ein Rust-Workspace mit drei Mitglieds-Crates. Die Datei `Cargo.toml`
-im Wurzelverzeichnis legt die gemeinsame Version (0.3.6), die Edition (2021),
+im Wurzelverzeichnis legt die gemeinsame Version (0.3.7), die Edition (2021),
 die Lizenz und alle Abhängigkeitsversionen in `[workspace.dependencies]` fest.
 Die Mitglieds-Crates erben sie mit `workspace = true`.
 

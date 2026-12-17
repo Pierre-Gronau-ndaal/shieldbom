@@ -118,7 +118,7 @@ Descargar el binario del destino y la lista de sumas, verificar el binario y
 ejecutarlo:
 
 ```bash
-version=0.3.6
+version=0.3.7
 target=x86_64-unknown-linux-musl
 base="https://gitlab.com/vPierre/ndaal_public_bomscan/-/releases/v${version}/downloads"
 curl -fLO "${base}/bomscan-${version}-${target}"
@@ -175,6 +175,32 @@ El binario queda en `target/release/bomscan`. Para copiarlo a
 ```bash
 cargo install --locked --path crates/bomscan-cli
 ```
+
+### Autoactualización
+
+Desde la versión 0.3.7, `bomscan` puede actualizarse a sí mismo desde la release
+de GitLab:
+
+```bash
+bomscan --check-update   # informa si existe una release más nueva y termina
+bomscan --self-update    # la descarga, la verifica, la instala y termina
+```
+
+`--check-update` termina con 10 si existe una release más nueva y con 0 en caso
+contrario. Un error de red no es un fallo: el comando informa de que el servidor
+de actualizaciones no era accesible y termina con 0. `--self-update` termina con
+0 si tiene éxito, con 1 si la actualización falla y con 3 si está desactivada
+por política. Las dos opciones son incompatibles.
+
+`--self-update` sustituye el ejecutable en curso por el binario de su propio
+destino, solo después de que su SHA-256 coincida con la línea de ese nombre de
+archivo en `bomscan-<version>-SHA256SUMS.txt` de la misma release. Esto prueba
+la integridad, no la autenticidad: quien puede cambiar la release también puede
+cambiar su archivo de sumas. La release no está firmada.
+
+Para desactivarla, por ejemplo en una instalación gestionada por paquetes o
+bloqueada, usar `--no-self-update` o definir `BOMSCAN_NO_SELF_UPDATE=1` (`1`,
+`true`, `yes` y `on` cuentan como verdadero). `--check-update` sigue disponible.
 
 ## Inicio rápido
 
