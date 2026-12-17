@@ -24,6 +24,7 @@
 | HTTP client      | `reqwest` 0.13 with rustls, no default features |
 | HTTP server      | `axum` 0.8                                      |
 | Storage          | `rusqlite` 0.44, bundled SQLite                 |
+| File writes      | `cap-std` 4 directory capabilities (ADR-10)     |
 | JSON and XML     | `serde`, `serde_json`, `quick-xml` 0.42         |
 | HTML templates   | `tera` 2                                        |
 | Hashing (server) | `sha2` (SHA-256 of API keys)                    |
@@ -51,6 +52,7 @@ Libraries and tools:
 - [tokio](https://docs.rs/tokio/latest/tokio/)
 - [reqwest](https://docs.rs/reqwest/latest/reqwest/)
 - [axum: the HTTP framework of the server](https://docs.rs/axum/latest/axum/)
+- [cap-std](https://docs.rs/cap-std/latest/cap_std/)
 - [rusqlite](https://docs.rs/rusqlite/latest/rusqlite/)
 - [serde](https://docs.rs/serde/latest/serde/)
 - [serde_json](https://docs.rs/serde_json/latest/serde_json/)

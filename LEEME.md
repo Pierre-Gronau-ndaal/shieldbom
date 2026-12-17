@@ -528,6 +528,10 @@ Todos los ajustes y opciones están en [REFERENCE.md](REFERENCE.md) y en la
 - `scan --sync` sube los resultados del análisis al servidor indicado en
   `--server` (`https://api.shieldbom.com` de forma predeterminada). Sin `--sync`
   no se sube nada.
+- `init`, `--badge`, `db export` y `db import` solo escriben dentro del
+  directorio de destino: una ruta con `..` o un enlace simbólico que sale de él
+  se rechaza, no se sigue. `db import` sustituye `~/.bomscan/vuln.db` de forma
+  atómica.
 - `--check-update` y `--self-update` contactan con `gitlab.com` por HTTPS, y
   solo cuando se indica una de ellas; `bomscan` nunca busca actualizaciones por
   su cuenta. Una autoactualización se verifica contra la lista SHA-256 de la

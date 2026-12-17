@@ -63,6 +63,17 @@ beizubehalten.
   `ring` und vertrauen nur den in die Binärdatei eingebauten
   Mozilla-Wurzelzertifikaten. Der Zertifikatsspeicher des Betriebssystems wird
   nicht verwendet.
+- **Schreiben über Capabilities.** Jede Datei, die bomscan schreibt, läuft über
+  ein `cap_std::fs::Dir` aus `bomscan_core::capfs`. Nur
+  `capfs::open_ambient_dir` nutzt die Umgebungsberechtigung (ambient authority);
+  alles darunter erhält ein `&Dir`, deshalb wird ein Pfad mit `..` oder ein
+  symbolischer Link aus dem Verzeichnis heraus abgewiesen. Neue Dateien über
+  `capfs` schreiben, nicht über `std::fs`. SQLite öffnet `vuln.db` weiterhin
+  über den Pfad. Der Test `crates/bomscan-core/tests/capfs_boundary.rs` schlägt
+  fehl bei einer neuen Verwendung von `std::fs` ohne Kommentar
+  `// allow-std-fs: <Grund>`, bei einem Schreibzugriff mit Umgebungsberechtigung
+  und bei `ambient_authority` außerhalb von `capfs.rs`
+  (skills/rust-path-security).
 - **Gehärtete Binärdateien.** Das Release-Profil nutzt Fat LTO, eine
   Codegen-Unit, `panic = "abort"` und `overflow-checks = true`. Beide
   Binärdateien nutzen mimalloc im Secure-Modus als globalen Allokator.

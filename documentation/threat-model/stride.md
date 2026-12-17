@@ -52,8 +52,13 @@ are on the server.
 - CLI: a 50 MiB file limit checked before reading, a limit of 100,000
   components, rejection of XML DOCTYPE and ENTITY declarations, removal of ANSI
   and control characters from terminal output, Tera autoescaping in HTML
-  reports, and no overwrite of existing files by `bomscan init` without
-  `--force`.
+  reports, no overwrite of existing files by `bomscan init` without `--force`
+  (one `create_new` call, no check-then-write window), and file writes through a
+  `cap_std` directory capability (`bomscan_core::capfs`), so `init`, `--badge`,
+  `db export` and `db import` refuse a `..` path or a symlink out of the target
+  directory; `db import` replaces `vuln.db` atomically. The SBOM is opened once
+  and read up to the 50 MiB limit, so a file swapped or grown after the size
+  check is not read without bound.
 - Network: rustls with the *ring* provider and only the bundled Mozilla roots,
   connect and request timeouts on the OSV, NVD and KEV clients, capped paging,
   and scan gaps that force exit code 2 when a lookup fails.

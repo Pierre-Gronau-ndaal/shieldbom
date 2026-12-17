@@ -14,16 +14,36 @@ const MAX_FILE_SIZE: u64 = 50 * 1024 * 1024;
 /// Maximum number of components allowed in a single SBOM.
 const MAX_COMPONENT_COUNT: usize = 100_000;
 
+/// Read all of `reader` as UTF-8, but never more than `limit` bytes: a file
+/// that grew after its size was checked is rejected as too large instead of
+/// being read without bound.
+fn read_capped(reader: impl std::io::Read, limit: u64) -> Result<String> {
+    use std::io::Read as _;
+    let mut content = String::new();
+    let read = reader
+        .take(limit.saturating_add(1))
+        .read_to_string(&mut content)?;
+    let read = u64::try_from(read).unwrap_or(u64::MAX);
+    if read > limit {
+        return Err(BomscanError::InputTooLarge(read).into());
+    }
+    Ok(content)
+}
+
 /// Parse an SBOM file, auto-detecting format
 pub fn parse_sbom(path: &Path) -> Result<ParsedSbom> {
-    // Check file size before reading into memory
-    let metadata = std::fs::metadata(path)
+    // Open once and take the size from the open handle, so the size check and
+    // the read see the same file (no stat-then-open window).
+    let file = std::fs::File::open(path) // allow-std-fs: the SBOM the user named on the command line
+        .with_context(|| format!("Failed to read metadata: {}", path.display()))?;
+    let metadata = file
+        .metadata()
         .with_context(|| format!("Failed to read metadata: {}", path.display()))?;
     if metadata.len() > MAX_FILE_SIZE {
         return Err(BomscanError::InputTooLarge(metadata.len()).into());
     }
 
-    let content = std::fs::read_to_string(path)
+    let content = read_capped(file, MAX_FILE_SIZE)
         .with_context(|| format!("Failed to read file: {}", path.display()))?;
 
     let format = detect_format(path, &content)?;
@@ -396,6 +416,29 @@ mod tests {
             e.downcast_ref::<BomscanError>(),
             Some(BomscanError::InputTooLarge(_))
         )
+    }
+
+    #[test]
+    fn read_capped_stops_one_byte_past_the_limit() {
+        assert_eq!(read_capped(&b"abcd"[..], 4).unwrap(), "abcd");
+        assert_eq!(read_capped(&b""[..], 0).unwrap(), "");
+        let err = read_capped(&b"abcde"[..], 4).unwrap_err();
+        assert!(
+            matches!(
+                err.downcast_ref::<BomscanError>(),
+                Some(BomscanError::InputTooLarge(5))
+            ),
+            "{err:#}"
+        );
+        // An endless source is cut off, not read forever.
+        let err = read_capped(std::io::repeat(b'a'), 8).unwrap_err();
+        assert!(too_large(&err), "{err:#}");
+    }
+
+    #[test]
+    fn missing_sbom_reports_the_path() {
+        let err = parse_sbom(Path::new("/definitely/not/here.cdx.json")).unwrap_err();
+        assert!(format!("{err:#}").contains("/definitely/not/here.cdx.json"));
     }
 
     #[test]

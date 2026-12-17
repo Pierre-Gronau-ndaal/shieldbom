@@ -35,6 +35,19 @@ webpki-root-certs = "1"
 self_update = { version = "1.4.0", default-features = false, features = ["gitlab", "reqwest", "checksums"] }
 # Version comparison for the updater (already in the tree through self_update).
 semver = "1"
+# Capability-based file writes (skills/rust-library). Every file bomscan writes
+# (init, the badge, db export and import, the ~/.bomscan directory) goes through
+# a cap_std::fs::Dir opened once at a named trust boundary
+# (bomscan_core::capfs::open_ambient_dir), so a `..` path or a symlink that
+# points outside the directory is refused instead of followed. 4.0.3 is the
+# latest stable release (4.0.1 is yanked). No default features exist; the
+# optional `fs_utf8` and `arf_strings` are not needed. SQLite still opens
+# vuln.db by path, because rusqlite cannot take a Dir.
+cap-std = { version = "4.0.3", default-features = false }
+# Capability-secure temporary files in the same Dir (skills/rust-path-security):
+# TempFile::replace is the atomic replace of ~/.bomscan/vuln.db for `db
+# import`. Must stay on the same version as cap-std (shared cap-primitives).
+cap-tempfile = { version = "4.0.3", default-features = false }
 
 # Async
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }

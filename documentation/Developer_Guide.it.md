@@ -62,6 +62,16 @@ I seguenti principi sono visibili nel codice. Vanno mantenuti a ogni modifica.
 - **Fiducia vincolata.** I client HTTP usano rustls con il provider `ring` e si
   fidano solo dei certificati radice di Mozilla inclusi nel binario. L'archivio
   dei certificati del sistema operativo non viene usato.
+- **Scritture tramite capability.** Ogni file che bomscan scrive passa per un
+  `cap_std::fs::Dir` di `bomscan_core::capfs`. Solo `capfs::open_ambient_dir`
+  usa l'autorità ambientale; tutto ciò che sta sotto riceve un `&Dir`, quindi un
+  percorso con `..` o un link simbolico che esce dalla directory viene
+  rifiutato. Scrivere i nuovi file con `capfs`, non con `std::fs`. SQLite apre
+  ancora `vuln.db` tramite il percorso. Il test
+  `crates/bomscan-core/tests/capfs_boundary.rs` fallisce con un nuovo uso di
+  `std::fs` senza commento `// allow-std-fs: <motivo>`, con una scrittura con
+  l'autorità ambientale e con `ambient_authority` fuori da `capfs.rs`
+  (skills/rust-path-security).
 - **Binari irrobustiti.** Il profilo di release usa LTO completa («fat»), una
   sola unità di generazione del codice, `panic = "abort"` e
   `overflow-checks = true`. Entrambi i binari usano mimalloc in modalità sicura

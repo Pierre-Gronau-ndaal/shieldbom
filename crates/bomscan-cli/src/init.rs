@@ -1,7 +1,8 @@
-use std::fs;
+use std::io;
 use std::path::Path;
 
-use anyhow::{bail, Result};
+use anyhow::{bail, Context, Result};
+use bomscan_core::capfs::{self, Dir, WriteMode};
 
 use crate::cli::{CiPlatform, InitArgs};
 
@@ -48,10 +49,16 @@ format = "table"
 "#;
 
 pub fn run(args: &InitArgs) -> Result<()> {
-    run_in_dir(args, Path::new("."))
+    // Trust boundary: `init` writes into the current directory and nowhere
+    // else. Every write below goes through this capability.
+    let here =
+        capfs::open_ambient_dir(Path::new(".")).context("Failed to open the current directory")?;
+    run_in_dir(args, &here, Path::new("."))
 }
 
-pub fn run_in_dir(args: &InitArgs, base: &Path) -> Result<()> {
+/// Write the files for `args` into `dir`. `shown` is the directory name used
+/// in messages (`.` for the current directory).
+pub fn run_in_dir(args: &InitArgs, dir: &Dir, shown: &Path) -> Result<()> {
     eprintln!("bomscan init");
 
     let mut created: Vec<String> = Vec::new();
@@ -59,23 +66,22 @@ pub fn run_in_dir(args: &InitArgs, base: &Path) -> Result<()> {
     // Generate CI workflow file
     match args.ci {
         CiPlatform::Github => {
-            let dir = base.join(".github").join("workflows");
-            let path = dir.join("bomscan.yml");
-            write_file(&path, GITHUB_WORKFLOW, args.force)?;
-            created.push(path.display().to_string());
+            let rel = Path::new(".github").join("workflows").join("bomscan.yml");
+            write_file(dir, shown, &rel, GITHUB_WORKFLOW, args.force)?;
+            created.push(shown.join(&rel).display().to_string());
         }
         CiPlatform::Gitlab => {
-            let path = base.join("gitlab-bomscan.yml");
-            write_file(&path, GITLAB_SNIPPET, args.force)?;
-            created.push(path.display().to_string());
+            let rel = Path::new("gitlab-bomscan.yml");
+            write_file(dir, shown, rel, GITLAB_SNIPPET, args.force)?;
+            created.push(shown.join(rel).display().to_string());
         }
         CiPlatform::None => {}
     }
 
     // Always generate bomscan.toml
-    let toml_path = base.join("bomscan.toml");
-    write_file(&toml_path, BOMSCAN_TOML, args.force)?;
-    created.push(toml_path.display().to_string());
+    let rel = Path::new("bomscan.toml");
+    write_file(dir, shown, rel, BOMSCAN_TOML, args.force)?;
+    created.push(shown.join(rel).display().to_string());
 
     for file in &created {
         eprintln!("  Created: {file}");
@@ -90,20 +96,30 @@ pub fn run_in_dir(args: &InitArgs, base: &Path) -> Result<()> {
     Ok(())
 }
 
-fn write_file(path: &Path, content: &str, force: bool) -> Result<()> {
-    if path.exists() && !force {
-        bail!(
-            "{} already exists. Use --force to overwrite.",
-            path.display()
-        );
-    }
-    if let Some(parent) = path.parent() {
+/// Write `content` to `rel` inside `dir`. Without `force`, an existing file is
+/// an error and is left untouched; the existence check and the create are one
+/// operation (`create_new`), so nothing can slip in between.
+fn write_file(dir: &Dir, shown: &Path, rel: &Path, content: &str, force: bool) -> Result<()> {
+    let display = shown.join(rel);
+    if let Some(parent) = rel.parent() {
         if !parent.as_os_str().is_empty() {
-            fs::create_dir_all(parent)?;
+            dir.create_dir_all(parent)
+                .with_context(|| format!("Failed to create {}", shown.join(parent).display()))?;
         }
     }
-    fs::write(path, content)?;
-    Ok(())
+    let mode = if force {
+        WriteMode::Replace
+    } else {
+        WriteMode::CreateNew
+    };
+    match capfs::write_bytes(dir, rel, content.as_bytes(), mode) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => bail!(
+            "{} already exists. Use --force to overwrite.",
+            display.display()
+        ),
+        Err(e) => Err(e).with_context(|| format!("Failed to write {}", display.display())),
+    }
 }
 
 #[cfg(test)]
@@ -123,8 +139,9 @@ mod tests {
     fn test_github_ci_creates_two_files() {
         let tmp = tempfile::tempdir().unwrap();
         let base = tmp.path();
+        let dir = capfs::open_ambient_dir(base).unwrap();
 
-        run_in_dir(&make_args(CiPlatform::Github, false), base).unwrap();
+        run_in_dir(&make_args(CiPlatform::Github, false), &dir, base).unwrap();
 
         assert!(base.join(".github/workflows/bomscan.yml").exists());
         assert!(base.join("bomscan.toml").exists());
@@ -134,12 +151,13 @@ mod tests {
     fn test_force_false_existing_file_errors() {
         let tmp = tempfile::tempdir().unwrap();
         let base = tmp.path();
+        let dir = capfs::open_ambient_dir(base).unwrap();
 
         // Create file first
-        run_in_dir(&make_args(CiPlatform::Github, false), base).unwrap();
+        run_in_dir(&make_args(CiPlatform::Github, false), &dir, base).unwrap();
 
         // Second run without --force should fail
-        let result = run_in_dir(&make_args(CiPlatform::Github, false), base);
+        let result = run_in_dir(&make_args(CiPlatform::Github, false), &dir, base);
         assert!(result.is_err());
         let msg = result.unwrap_err().to_string();
         assert!(msg.contains("already exists"));
@@ -149,8 +167,9 @@ mod tests {
     fn test_ci_none_creates_only_toml() {
         let tmp = tempfile::tempdir().unwrap();
         let base = tmp.path();
+        let dir = capfs::open_ambient_dir(base).unwrap();
 
-        run_in_dir(&make_args(CiPlatform::None, false), base).unwrap();
+        run_in_dir(&make_args(CiPlatform::None, false), &dir, base).unwrap();
 
         assert!(base.join("bomscan.toml").exists());
         assert!(!base.join(".github").exists());
@@ -161,21 +180,99 @@ mod tests {
     fn test_force_overwrites_existing_file() {
         let tmp = tempfile::tempdir().unwrap();
         let base = tmp.path();
+        let dir = capfs::open_ambient_dir(base).unwrap();
 
-        run_in_dir(&make_args(CiPlatform::Github, false), base).unwrap();
+        run_in_dir(&make_args(CiPlatform::Github, false), &dir, base).unwrap();
         // Should not error with --force
-        run_in_dir(&make_args(CiPlatform::Github, true), base).unwrap();
+        run_in_dir(&make_args(CiPlatform::Github, true), &dir, base).unwrap();
     }
 
     #[test]
     fn test_gitlab_ci_creates_correct_file() {
         let tmp = tempfile::tempdir().unwrap();
         let base = tmp.path();
+        let dir = capfs::open_ambient_dir(base).unwrap();
 
-        run_in_dir(&make_args(CiPlatform::Gitlab, false), base).unwrap();
+        run_in_dir(&make_args(CiPlatform::Gitlab, false), &dir, base).unwrap();
 
         assert!(base.join("gitlab-bomscan.yml").exists());
         assert!(base.join("bomscan.toml").exists());
         assert!(!base.join(".github").exists());
+    }
+
+    #[test]
+    fn test_without_force_existing_file_is_left_untouched() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base = tmp.path();
+        let dir = capfs::open_ambient_dir(base).unwrap();
+        std::fs::write(base.join("bomscan.toml"), "mine").unwrap();
+
+        let err = run_in_dir(&make_args(CiPlatform::None, false), &dir, base).unwrap_err();
+        assert!(err.to_string().contains("bomscan.toml already exists"));
+        assert_eq!(
+            std::fs::read_to_string(base.join("bomscan.toml")).unwrap(),
+            "mine"
+        );
+    }
+
+    #[test]
+    fn test_force_replaces_content() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base = tmp.path();
+        let dir = capfs::open_ambient_dir(base).unwrap();
+        std::fs::write(base.join("bomscan.toml"), "x".repeat(4096)).unwrap();
+
+        run_in_dir(&make_args(CiPlatform::None, true), &dir, base).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(base.join("bomscan.toml")).unwrap(),
+            BOMSCAN_TOML
+        );
+    }
+
+    #[test]
+    fn test_written_content_matches_the_templates() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base = tmp.path();
+        let dir = capfs::open_ambient_dir(base).unwrap();
+        run_in_dir(&make_args(CiPlatform::Github, false), &dir, base).unwrap();
+        let read = |p: &str| std::fs::read_to_string(base.join(p)).unwrap();
+        assert_eq!(read(".github/workflows/bomscan.yml"), GITHUB_WORKFLOW);
+        assert_eq!(read("bomscan.toml"), BOMSCAN_TOML);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn test_symlinked_github_dir_out_of_the_project_is_refused() {
+        let tmp = tempfile::tempdir().unwrap();
+        let project = tmp.path().join("project");
+        let elsewhere = tmp.path().join("elsewhere");
+        std::fs::create_dir_all(&project).unwrap();
+        std::fs::create_dir_all(&elsewhere).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, project.join(".github")).unwrap();
+        let dir = capfs::open_ambient_dir(&project).unwrap();
+
+        let err = run_in_dir(&make_args(CiPlatform::Github, false), &dir, &project).unwrap_err();
+        let msg = format!("{err:#}");
+        assert!(msg.contains("Failed to create"), "{msg}");
+        assert!(!msg.contains("already exists"), "{msg}");
+        assert_eq!(std::fs::read_dir(&elsewhere).unwrap().count(), 0);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn test_symlinked_toml_out_of_the_project_is_refused_even_with_force() {
+        let tmp = tempfile::tempdir().unwrap();
+        let project = tmp.path().join("project");
+        std::fs::create_dir_all(&project).unwrap();
+        let victim = tmp.path().join("victim");
+        std::fs::write(&victim, "keep").unwrap();
+        std::os::unix::fs::symlink(&victim, project.join("bomscan.toml")).unwrap();
+        let dir = capfs::open_ambient_dir(&project).unwrap();
+
+        let err = run_in_dir(&make_args(CiPlatform::None, true), &dir, &project).unwrap_err();
+        let msg = format!("{err:#}");
+        assert!(msg.contains("Failed to write"), "{msg}");
+        assert!(!msg.contains("already exists"), "{msg}");
+        assert_eq!(std::fs::read_to_string(&victim).unwrap(), "keep");
     }
 }

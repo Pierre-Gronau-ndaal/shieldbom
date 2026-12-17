@@ -8,15 +8,45 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- `cap-std` 4.0.3 for every file bomscan writes (skills/rust-library,
+  skills/rust-path-security). The new module `bomscan_core::capfs` is the only
+  place that uses ambient authority; `init`, `--badge`, `db export`, `db import`
+  and the `~/.bomscan` directory write through a `cap_std::fs::Dir`, so a `..`
+  path or a symlink out of the target directory is refused instead of followed
+  (ADR-10).
+- `cap-tempfile` 4.0.3, on the same version as `cap-std`: `db import` replaces
+  `vuln.db` with `cap_tempfile::TempFile::replace`.
+- Escape and adoption tests from cap-std's own suite, re-pointed at bomscan
+  (`capfs.rs`, `init.rs`, `tests/capfs_cli.rs`), a proptest that no write leaves
+  the directory, and the fuzz target `fuzz_output_path`.
+- The 57-vector path-traversal suite of skills/rust-path-security
+  (`tests/test_path_security.rs`), run against the cap-std writer.
+- The gate `tests/capfs_boundary.rs`: product code uses `std::fs` only with an
+  `// allow-std-fs: <reason>` comment, makes no ambient write, and calls
+  `ambient_authority` only in `capfs.rs`.
+
 ### Changed
 
 - Bump the workspace version to 0.3.8.
+- `bomscan init` without `--force` creates files with `create_new`: the
+  existence check and the write are one operation.
+- `bomscan db import` replaces `~/.bomscan/vuln.db` atomically (temporary file
+  and rename); a failed import leaves the old database in place.
+- `--badge` and `db export` refuse a path that does not end in a file name
+  (`out/`, `out/.`).
+- `parse_sbom` opens the SBOM once, takes the size from the open file and reads
+  at most the 50 MiB limit, so the size check and the read see the same file.
+- `db update` creates `~/.bomscan` and opens SQLite on a blocking thread
+  (`spawn_blocking`).
 - README and its four translations: the self-update section states that 0.3.6
   and older cannot update themselves, lists the update exit codes in a table,
   explains that binaries built for targets without a release binary cannot
   update themselves, and labels the trust model. Configuration lists
-  `BOMSCAN_NO_SELF_UPDATE`, Security states when bomscan contacts `gitlab.com`,
-  and the self-update code block is identical in all five files.
+  `BOMSCAN_NO_SELF_UPDATE`, Security states when bomscan contacts `gitlab.com`
+  and where bomscan writes, and the self-update code block is identical in all
+  five files.
 - Sync the `bomscan-core` fuzz lockfiles (`afl`, `fuzz`, `hfuzz`) with the
   workspace: `futures-io` and `futures-sink`, needed since 0.3.7.
 
