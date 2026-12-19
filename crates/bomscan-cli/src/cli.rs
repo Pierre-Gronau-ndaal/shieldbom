@@ -110,8 +110,8 @@ pub struct ScanArgs {
     #[arg(long)]
     pub nvd: bool,
 
-    /// Path to local vulnerability database
-    #[arg(long)]
+    /// Local vulnerability database to read (with --offline; default: ~/.bomscan/vuln.db)
+    #[arg(long, requires = "offline")]
     pub db: Option<PathBuf>,
 
     /// Allow scanning with a stale local database (suppresses the >30 day error)

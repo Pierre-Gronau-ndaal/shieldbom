@@ -96,9 +96,19 @@ mod commands {
             );
         }
 
+        // The database an offline scan reads: --db, or ~/.bomscan/vuln.db.
+        let offline_db = if args.offline {
+            Some(match &args.db {
+                Some(path) => path.clone(),
+                None => db::default_db_path()?,
+            })
+        } else {
+            None
+        };
+
         // DB staleness check (offline mode only; online mode uses live APIs)
-        if args.offline {
-            match db::staleness_days() {
+        if let Some(db_path) = &offline_db {
+            match db::staleness_days_of(db_path) {
                 Some(days) if days >= 30 && !args.allow_stale => {
                     eprintln!(
                         "Error: Vulnerability database is {days} days old (last updated >30 days ago).\n\
@@ -137,9 +147,9 @@ mod commands {
             std::process::exit(2);
         }
 
-        let (vulns, scan_gaps, unverified) = if args.offline {
+        let (vulns, scan_gaps, unverified) = if let Some(db_path) = &offline_db {
             (
-                vuln::match_offline(&sbom.components).await?,
+                vuln::match_offline_with_path(&sbom.components, db_path).await?,
                 Vec::new(),
                 Vec::new(),
             )

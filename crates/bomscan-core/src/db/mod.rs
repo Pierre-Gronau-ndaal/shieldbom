@@ -743,7 +743,12 @@ fn coverage_summary(conn: &Connection) -> String {
 /// Returns `None` if the database does not exist or has never been updated.
 /// Returns `Some(days)` where days >= 0.
 pub fn staleness_days() -> Option<i64> {
-    staleness_days_at(&default_db_path().ok()?, chrono::Utc::now())
+    staleness_days_of(&default_db_path().ok()?)
+}
+
+/// [`staleness_days`] for the database at `db_path` (`scan --offline --db`).
+pub fn staleness_days_of(db_path: &Path) -> Option<i64> {
+    staleness_days_at(db_path, chrono::Utc::now())
 }
 
 /// [`staleness_days`] for an explicit database path and current time.

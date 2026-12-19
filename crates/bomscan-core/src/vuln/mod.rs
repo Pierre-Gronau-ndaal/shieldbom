@@ -263,6 +263,14 @@ pub async fn match_offline(components: &[Component]) -> Result<Vec<VulnMatch>> {
     crate::db::lookup_offline(components)
 }
 
+/// [`match_offline`] against the database at `db_path` (`scan --offline --db`).
+pub async fn match_offline_with_path(
+    components: &[Component],
+    db_path: &std::path::Path,
+) -> Result<Vec<VulnMatch>> {
+    crate::db::lookup_offline_with_path(components, db_path)
+}
+
 /// Deduplicate vulnerability matches across sources.
 ///
 /// When the same CVE is reported by both OSV and NVD for the same component:

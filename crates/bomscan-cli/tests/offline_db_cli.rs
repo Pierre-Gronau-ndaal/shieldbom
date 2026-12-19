@@ -153,3 +153,74 @@ fn offline_scan_matches_a_purl_to_its_own_package_only() {
     assert!(!stdout.contains("SERDE-JSON-1"), "{stdout}");
     assert_eq!(user_version(&env.db()), 0, "a scan must not migrate");
 }
+
+/// A one-component SBOM with `serde` 1.0.0.
+fn serde_sbom(env: &Env) -> PathBuf {
+    let sbom = env.path("sbom.cdx.json");
+    fs::write(
+        &sbom,
+        r#"{"bomFormat":"CycloneDX","specVersion":"1.5","version":1,"components":[
+            {"type":"library","name":"serde","version":"1.0.0","purl":"pkg:cargo/serde@1.0.0"}]}"#,
+    )
+    .unwrap();
+    sbom
+}
+
+// Regression (0.3.8): `--db` was accepted and ignored; the scan always read
+// ~/.bomscan/vuln.db.
+#[test]
+fn offline_scan_reads_the_database_given_with_db() {
+    let env = Env::new();
+    // The default database exists but knows nothing about serde.
+    legacy_db(&env.db());
+    rusqlite::Connection::open(env.db())
+        .unwrap()
+        .execute_batch("DELETE FROM vulnerabilities;")
+        .unwrap();
+    let other = env.path("other.db");
+    legacy_db(&other);
+
+    let out = env
+        .bomscan()
+        .args(["scan", "--offline", "--format", "json", "--db"])
+        .arg(&other)
+        .arg(serde_sbom(&env))
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8(out.stdout).unwrap();
+    assert!(stdout.contains("SERDE-1"), "{stdout}");
+}
+
+// The 30-day limit is checked on the database that is read.
+#[test]
+fn offline_scan_checks_the_age_of_the_db_database() {
+    let env = Env::new();
+    legacy_db(&env.db());
+    let old = env.path("old.db");
+    legacy_db(&old);
+    rusqlite::Connection::open(&old)
+        .unwrap()
+        .execute_batch("UPDATE metadata SET value = '2020-01-01' WHERE key = 'last_updated';")
+        .unwrap();
+
+    env.bomscan()
+        .args(["scan", "--offline", "--db"])
+        .arg(&old)
+        .arg(serde_sbom(&env))
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("days old"));
+}
+
+// Without --offline no database is read, so --db is a usage error, not a no-op.
+#[test]
+fn db_without_offline_is_rejected() {
+    let env = Env::new();
+    env.bomscan()
+        .args(["scan", "--db"])
+        .arg(env.path("any.db"))
+        .arg(serde_sbom(&env))
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("--offline"));
+}
