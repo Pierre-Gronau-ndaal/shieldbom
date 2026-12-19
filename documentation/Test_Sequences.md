@@ -17,7 +17,7 @@ request. The slow and deep layers at the top run every night or by hand.
 
 | §   | Layer                     | Tool                      | Inventory                      | Runs in CI                         |
 | --- | ------------------------- | ------------------------- | ------------------------------ | ---------------------------------- |
-| §1  | Unit and integration      | `cargo test`              | 601 tests                      | `ci.yml`, job `test`               |
+| §1  | Unit and integration      | `cargo test`              | 604 tests                      | `ci.yml`, job `test`               |
 | §2  | Property-based            | proptest                  | 26 properties in 3 files       | `ci.yml`; `deep-testing.yml` sweep |
 | §3  | Live known-answer         | `cargo test -- --ignored` | 4 tests                        | no                                 |
 | §4  | Benchmarks                | criterion                 | 3 groups in 1 file             | no                                 |
@@ -78,7 +78,7 @@ ignored count is 6: the 4 live tests of §3 and the 2 live self-update tests in
 | `bomscan-core`   | `src/` modules                                                                                                    | 445   |
 | `bomscan-core`   | `tests/capfs_boundary.rs`, `tests/db_home.rs`, `tests/test_path_security.rs`                                      | 64    |
 | `bomscan` (CLI)  | `src/` (library and binary)                                                                                       | 45    |
-| `bomscan` (CLI)  | `tests/capfs_cli.rs`, `offline_db_cli.rs`, `self_update_is_mandatory.rs`, `update_cli.rs`, `updater_transport.rs` | 39    |
+| `bomscan` (CLI)  | `tests/capfs_cli.rs`, `offline_db_cli.rs`, `self_update_is_mandatory.rs`, `update_cli.rs`, `updater_transport.rs` | 42    |
 | `bomscan-server` | `src/`                                                                                                            | 8     |
 
 The 445 tests in the modules of `bomscan-core` include 8 tests that the

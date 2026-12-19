@@ -7,7 +7,7 @@ paths:
   - crates/bomscan-cli/src/main.rs
   - crates/bomscan-cli/tests/offline_db_cli.rs
 status: current
-verified_commit: 07aacbb
+verified_commit: f5af823
 created: 2026-12-19
 updated: 2026-12-19
 tags: [offline, air-gap, db]
@@ -20,8 +20,11 @@ locale, per gli host senza accesso alla rete.
 
 ## Come lo usa questo progetto
 
-- `commands::scan` chiama `vuln::match_offline`, che chiama `db::lookup_offline`
-  ([local-database](../entities/local-database.md)).
+- `commands::scan` chiama `vuln::match_offline_with_path`, che chiama
+  `db::lookup_offline_with_path`
+  ([local-database](../entities/local-database.md)). Il database è `--db PATH`,
+  oppure `~/.bomscan/vuln.db` senza l'opzione; il controllo dell'età legge lo
+  stesso file.
 - Non viene inviata alcuna richiesta a OSV, NVD o CISA KEV, quindi `in_kev` non
   viene mai impostato.
 - Il percorso offline non registra lacune dell'analisi. Un componente per cui

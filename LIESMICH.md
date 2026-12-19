@@ -492,8 +492,6 @@ gibt es keine Warnung, kann der Scanner diese Art von Komponente nicht sehen.
   nicht unterstützt.
 - CRA-Metadaten werden bei jedem Aufruf übergeben; ein gespeichertes
   Produktprofil gibt es nicht.
-- `scan --db <path>` wird akzeptiert, aber noch nicht verwendet: Scans nutzen
-  immer `~/.bomscan/vuln.db`.
 - Ein Offline-Scan ohne lokale Datenbank bricht mit einem Fehler und Exit-Code 1
   ab, demselben Code wie bei Befunden. `bomscan db info` zeigt, ob die Datenbank
   vorhanden ist.

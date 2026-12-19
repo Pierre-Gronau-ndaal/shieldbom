@@ -7,7 +7,7 @@ paths:
   - crates/bomscan-cli/src/main.rs
   - crates/bomscan-cli/tests/offline_db_cli.rs
 status: current
-verified_commit: 07aacbb
+verified_commit: f5af823
 created: 2026-12-19
 updated: 2026-12-19
 tags: [offline, air-gap, db]
@@ -20,8 +20,10 @@ l'instantané SQLite local, pour les hôtes sans accès au réseau.
 
 ## Utilisation dans ce projet
 
-- `commands::scan` appelle `vuln::match_offline`, qui appelle
-  `db::lookup_offline` ([local-database](../entities/local-database.md)).
+- `commands::scan` appelle `vuln::match_offline_with_path`, qui appelle
+  `db::lookup_offline_with_path`
+  ([local-database](../entities/local-database.md)). La base est `--db PATH`, ou
+  `~/.bomscan/vuln.db` sans l'option ; le contrôle d'âge lit le même fichier.
 - Aucune requête OSV, NVD ou CISA KEV n'est envoyée, donc `in_kev` n'est jamais
   défini.
 - Le chemin hors ligne n'enregistre aucune lacune d'analyse. Un composant pour

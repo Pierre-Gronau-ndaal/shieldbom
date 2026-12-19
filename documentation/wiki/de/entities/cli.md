@@ -8,7 +8,7 @@ paths:
   - crates/bomscan-cli/src/lib.rs
   - crates/bomscan-cli/Cargo.toml
 status: current
-verified_commit: 07aacbb
+verified_commit: f5af823
 created: 2026-12-19
 updated: 2026-12-19
 tags: [cli, clap, scan, init]
@@ -41,14 +41,16 @@ Das Binärprogramm `bomscan`: das Parsen der Argumente, die Befehle `scan`,
 ### `scan`
 
 1. `--sync` ohne API-Schlüssel ist ein Fehler.
-2. Mit `--offline`: Eine Datenbank, die 30 Tage oder älter ist, bricht den Scan
-   mit Exit-Code 2 ab, außer mit `--allow-stale`; ab 7 Tagen gibt es eine
-   Warnung.
+2. Mit `--offline`: Die Datenbank ist `--db PATH`, ohne die Option
+   `db::default_db_path()`. Eine Datenbank, die 30 Tage oder älter ist, bricht
+   den Scan mit Exit-Code 2 ab, außer mit `--allow-stale`; ab 7 Tagen gibt es
+   eine Warnung (`db::staleness_days_of`). `--db` ohne `--offline` ist ein
+   clap-Bedienungsfehler (`requires = "offline"`).
 3. `parser::parse_sbom`; ein Parse-Fehler oder null Komponenten beenden mit
    Exit-Code 2.
 4. Online: `vuln::match_vulnerabilities(components, --nvd)`. Offline:
-   `vuln::match_offline`. Lücken werden auf stderr als "SCAN INCOMPLETE"
-   ausgegeben.
+   `vuln::match_offline_with_path` auf derselben Datenbank. Lücken werden auf
+   stderr als "SCAN INCOMPLETE" ausgegeben.
 5. `license::check`, dann `AnalysisReport::new(...)` mit den Lücken, dem
    Offline-Kennzeichen und der Liste der ungeprüften Komponenten.
 6. `report::render_with_product` im gewählten `--format`. Für `cra` nennt eine
@@ -74,10 +76,8 @@ Das Binärprogramm `bomscan`: das Parsen der Argumente, die Befehle `scan`,
 
 ## Vorbehalte
 
-- TODO: `ScanArgs` deklariert `--db <path>` ("Path to local vulnerability
-  database"), aber `commands::scan` in `main.rs` liest `args.db` bei Commit
-  07aacbb nicht; die Offline-Abfrage nutzt immer `db::default_db_path`. Vor dem
-  Dokumentieren der Option als funktionierend klären, ob das beabsichtigt ist.
+- `--db` wurde bis f5af823 geparst, aber nie gelesen (arc42-Schuld D1); die
+  Tests in `crates/bomscan-cli/tests/offline_db_cli.rs` decken es jetzt ab.
 
 ## Wie erweitern
 

@@ -451,8 +451,10 @@ Ubuntu-PURLs den Qualifier `upstream` schreibt, zum Beispiel
 
 `bomscan scan --offline` verwendet die lokale SQLite-Datenbank
 `~/.bomscan/vuln.db`. Das Verzeichnis ergibt sich aus der Umgebungsvariablen
-`HOME`. Die Option `--db` von `scan` wird akzeptiert, hat in dieser Version aber
-keine Wirkung: der Offline-Scan verwendet immer `~/.bomscan/vuln.db`.
+`HOME`. Um eine andere Datenbankdatei zu lesen, übergeben Sie sie mit `--db`,
+zum Beispiel `bomscan scan --offline --db /srv/bomscan/vuln.db sbom.json`. Die
+folgenden Prüfungen gelten dann für diese Datei. `--db` ohne `--offline` ist ein
+Bedienungsfehler (Exit-Code 2).
 
 ### Die Datenbank existiert nicht
 

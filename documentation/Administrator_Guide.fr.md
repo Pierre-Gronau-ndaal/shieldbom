@@ -700,17 +700,16 @@ Appliquer ces règles aux deux clés :
 
 ## Limites connues
 
-| Limite                                                       | Conséquence pour l'exploitation                                 |
-| ------------------------------------------------------------ | --------------------------------------------------------------- |
-| Adresse, port et chemin de la base fixés dans le code source | Utiliser un pare-feu, un proxy et le répertoire de travail      |
-| HTTP simple uniquement                                       | Utiliser un proxy inverse TLS                                   |
-| Inscription ouverte, sans limitation de débit                | Limiter l'accès dans le proxy ou le pare-feu                    |
-| Aucune API pour révoquer ou renouveler les clés              | Révoquer les clés à la main avec `sqlite3`                      |
-| Aucune migration de schéma                                   | Restaurer les sauvegardes uniquement dans la même version       |
-| Une seule connexion à la base pour toutes les requêtes       | Le serveur traite les requêtes l'une après l'autre              |
-| Une panique arrête le processus du serveur                   | Utiliser un gestionnaire de services qui redémarre le serveur   |
-| Aucune archive de publication pour le serveur                | Compiler le serveur depuis les sources                          |
-| `scan --db` n'est pas lu                                     | Les analyses hors ligne utilisent toujours `~/.bomscan/vuln.db` |
+| Limite                                                       | Conséquence pour l'exploitation                               |
+| ------------------------------------------------------------ | ------------------------------------------------------------- |
+| Adresse, port et chemin de la base fixés dans le code source | Utiliser un pare-feu, un proxy et le répertoire de travail    |
+| HTTP simple uniquement                                       | Utiliser un proxy inverse TLS                                 |
+| Inscription ouverte, sans limitation de débit                | Limiter l'accès dans le proxy ou le pare-feu                  |
+| Aucune API pour révoquer ou renouveler les clés              | Révoquer les clés à la main avec `sqlite3`                    |
+| Aucune migration de schéma                                   | Restaurer les sauvegardes uniquement dans la même version     |
+| Une seule connexion à la base pour toutes les requêtes       | Le serveur traite les requêtes l'une après l'autre            |
+| Une panique arrête le processus du serveur                   | Utiliser un gestionnaire de services qui redémarre le serveur |
+| Aucune archive de publication pour le serveur                | Compiler le serveur depuis les sources                        |
 
 La liste complète des risques figure dans
 [Risques et dette technique](arc42/en/11-risks-and-technical-debt.md).

@@ -20,7 +20,7 @@ nuit ou à la main.
 
 | §   | Couche                              | Outil                     | Inventaire                        | Exécution en CI                     |
 | --- | ----------------------------------- | ------------------------- | --------------------------------- | ----------------------------------- |
-| §1  | Unitaires et d'intégration          | `cargo test`              | 601 tests                         | `ci.yml`, tâche `test`              |
+| §1  | Unitaires et d'intégration          | `cargo test`              | 604 tests                         | `ci.yml`, tâche `test`              |
 | §2  | Basés sur les propriétés            | proptest                  | 26 propriétés dans 3 fichiers     | `ci.yml` ; passe `deep-testing.yml` |
 | §3  | Known-answer en direct              | `cargo test -- --ignored` | 4 tests                           | non                                 |
 | §4  | Bancs d'essai                       | criterion                 | 3 groupes dans 1 fichier          | non                                 |
@@ -83,7 +83,7 @@ la §3 et les 2 tests en direct de la mise à jour automatique dans
 | `bomscan-core`   | modules de `src/`                                                                                                 | 445   |
 | `bomscan-core`   | `tests/capfs_boundary.rs`, `tests/db_home.rs`, `tests/test_path_security.rs`                                      | 64    |
 | `bomscan` (CLI)  | `src/` (bibliothèque et binaire)                                                                                  | 45    |
-| `bomscan` (CLI)  | `tests/capfs_cli.rs`, `offline_db_cli.rs`, `self_update_is_mandatory.rs`, `update_cli.rs`, `updater_transport.rs` | 39    |
+| `bomscan` (CLI)  | `tests/capfs_cli.rs`, `offline_db_cli.rs`, `self_update_is_mandatory.rs`, `update_cli.rs`, `updater_transport.rs` | 42    |
 | `bomscan-server` | `src/`                                                                                                            | 8     |
 
 Les 445 tests des modules de `bomscan-core` incluent 8 tests que l'attribut

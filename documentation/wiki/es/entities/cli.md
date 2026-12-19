@@ -8,7 +8,7 @@ paths:
   - crates/bomscan-cli/src/lib.rs
   - crates/bomscan-cli/Cargo.toml
 status: current
-verified_commit: 07aacbb
+verified_commit: f5af823
 created: 2026-12-19
 updated: 2026-12-19
 tags: [cli, clap, scan, init]
@@ -41,14 +41,16 @@ El binario `bomscan`: el análisis de argumentos, las órdenes `scan`, `validate
 ### `scan`
 
 1. `--sync` sin clave de API es un error.
-2. Con `--offline`: una base de datos de 30 días o más detiene el análisis con
-   el código de salida 2, salvo que se indique `--allow-stale`; con 7 días o más
-   se emite una advertencia.
+2. Con `--offline`: la base de datos es `--db PATH`, o `db::default_db_path()`
+   sin la opción. Una base de datos de 30 días o más detiene el análisis con el
+   código de salida 2, salvo que se indique `--allow-stale`; con 7 días o más se
+   emite una advertencia (`db::staleness_days_of`). `--db` sin `--offline` es un
+   error de uso de clap (`requires = "offline"`).
 3. `parser::parse_sbom`; un error de análisis sintáctico o cero componentes
    termina con el código 2.
 4. En línea: `vuln::match_vulnerabilities(components, --nvd)`. Sin conexión:
-   `vuln::match_offline`. Las lagunas se muestran en stderr como "SCAN
-   INCOMPLETE".
+   `vuln::match_offline_with_path` sobre la misma base de datos. Las lagunas se
+   muestran en stderr como "SCAN INCOMPLETE".
 5. `license::check` y después `AnalysisReport::new(...)` con las lagunas, el
    indicador sin conexión y la lista de no verificados.
 6. `report::render_with_product` en el `--format` elegido. Para `cra`, una
@@ -74,10 +76,8 @@ El binario `bomscan`: el análisis de argumentos, las órdenes `scan`, `validate
 
 ## Advertencias
 
-- TODO: `ScanArgs` declara `--db <path>` ("Path to local vulnerability
-  database"), pero `commands::scan` en `main.rs` no lee `args.db` en el commit
-  07aacbb; la consulta sin conexión usa siempre `db::default_db_path`. Hay que
-  confirmar si es intencionado antes de documentar la opción como funcional.
+- `--db` se analizaba pero nunca se leía hasta f5af823 (deuda arc42 D1); las
+  pruebas de `crates/bomscan-cli/tests/offline_db_cli.rs` lo cubren ahora.
 
 ## Cómo ampliarlo
 

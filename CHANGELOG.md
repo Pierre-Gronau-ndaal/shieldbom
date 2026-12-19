@@ -10,6 +10,10 @@ and this project adheres to
 
 ### Fixed
 
+- `scan --offline --db PATH` reads PATH. The flag was accepted and ignored, so
+  an offline scan always read `~/.bomscan/vuln.db` (arc42 debt D1). The 30-day
+  age check reads the same file. `--db` without `--offline` is now a usage error
+  (exit code 2).
 - `db update` no longer reports an incomplete update as a success (threat model
   FIND-19, arc42 R5). Each seed package is fetched to its last OSV result page
   (at most 10). `last_updated` moves only when every package was fetched

@@ -20,7 +20,7 @@ mano.
 
 | §   | Capa                              | Herramienta               | Inventario                          | Se ejecuta en CI                       |
 | --- | --------------------------------- | ------------------------- | ----------------------------------- | -------------------------------------- |
-| §1  | Unitarias y de integración        | `cargo test`              | 601 pruebas                         | `ci.yml`, tarea `test`                 |
+| §1  | Unitarias y de integración        | `cargo test`              | 604 pruebas                         | `ci.yml`, tarea `test`                 |
 | §2  | Basadas en propiedades            | proptest                  | 26 propiedades en 3 archivos        | `ci.yml`; pasada de `deep-testing.yml` |
 | §3  | Known-answer en vivo              | `cargo test -- --ignored` | 4 pruebas                           | no                                     |
 | §4  | Bancos de pruebas                 | criterion                 | 3 grupos en 1 archivo               | no                                     |
@@ -82,7 +82,7 @@ y las 2 pruebas en vivo de autoactualización de
 | `bomscan-core`   | módulos de `src/`                                                                                                 | 445     |
 | `bomscan-core`   | `tests/capfs_boundary.rs`, `tests/db_home.rs`, `tests/test_path_security.rs`                                      | 64      |
 | `bomscan` (CLI)  | `src/` (biblioteca y binario)                                                                                     | 45      |
-| `bomscan` (CLI)  | `tests/capfs_cli.rs`, `offline_db_cli.rs`, `self_update_is_mandatory.rs`, `update_cli.rs`, `updater_transport.rs` | 39      |
+| `bomscan` (CLI)  | `tests/capfs_cli.rs`, `offline_db_cli.rs`, `self_update_is_mandatory.rs`, `update_cli.rs`, `updater_transport.rs` | 42      |
 | `bomscan-server` | `src/`                                                                                                            | 8       |
 
 Las 445 pruebas de los módulos de `bomscan-core` incluyen 8 pruebas que el

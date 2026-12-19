@@ -8,7 +8,7 @@ paths:
   - crates/bomscan-cli/src/lib.rs
   - crates/bomscan-cli/Cargo.toml
 status: current
-verified_commit: 07aacbb
+verified_commit: f5af823
 created: 2026-12-19
 updated: 2026-12-19
 tags: [cli, clap, scan, init]
@@ -41,14 +41,16 @@ Il binario `bomscan`: l'analisi degli argomenti, i comandi `scan`, `validate`,
 ### `scan`
 
 1. `--sync` senza chiave API è un errore.
-2. Con `--offline`: un database di 30 giorni o più ferma l'analisi con il codice
+2. Con `--offline`: il database è `--db PATH`, oppure `db::default_db_path()`
+   senza l'opzione. Un database di 30 giorni o più ferma l'analisi con il codice
    di uscita 2, a meno che sia indicato `--allow-stale`; a 7 giorni o più
-   compare un avviso.
+   compare un avviso (`db::staleness_days_of`). `--db` senza `--offline` è un
+   errore di utilizzo di clap (`requires = "offline"`).
 3. `parser::parse_sbom`; un errore di analisi o zero componenti terminano con il
    codice 2.
 4. Online: `vuln::match_vulnerabilities(components, --nvd)`. Offline:
-   `vuln::match_offline`. Le lacune vengono stampate sullo stderr come "SCAN
-   INCOMPLETE".
+   `vuln::match_offline_with_path` sullo stesso database. Le lacune vengono
+   stampate sullo stderr come "SCAN INCOMPLETE".
 5. `license::check`, poi `AnalysisReport::new(...)` con le lacune, l'indicatore
    offline e l'elenco dei componenti non verificati.
 6. `report::render_with_product` nel `--format` scelto. Per `cra` un avviso
@@ -74,10 +76,8 @@ Il binario `bomscan`: l'analisi degli argomenti, i comandi `scan`, `validate`,
 
 ## Avvertenze
 
-- TODO: `ScanArgs` dichiara `--db <path>` ("Path to local vulnerability
-  database"), ma `commands::scan` in `main.rs` non legge `args.db` al commit
-  07aacbb; la ricerca offline usa sempre `db::default_db_path`. Verificare se è
-  voluto prima di documentare l'opzione come funzionante.
+- `--db` veniva analizzato ma mai letto fino a f5af823 (debito arc42 D1); i test
+  in `crates/bomscan-cli/tests/offline_db_cli.rs` ora lo coprono.
 
 ## Come estenderlo
 

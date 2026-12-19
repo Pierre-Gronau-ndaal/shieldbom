@@ -7,7 +7,7 @@ paths:
   - crates/bomscan-cli/src/main.rs
   - crates/bomscan-cli/tests/offline_db_cli.rs
 status: current
-verified_commit: 07aacbb
+verified_commit: f5af823
 created: 2026-12-19
 updated: 2026-12-19
 tags: [offline, air-gap, db]
@@ -20,8 +20,11 @@ only, for hosts without network access.
 
 ## How this project uses it
 
-- `commands::scan` calls `vuln::match_offline`, which calls `db::lookup_offline`
-  ([local-database](../entities/local-database.md)).
+- `commands::scan` calls `vuln::match_offline_with_path`, which calls
+  `db::lookup_offline_with_path`
+  ([local-database](../entities/local-database.md)). The database is
+  `--db PATH`, or `~/.bomscan/vuln.db` without it; the age check reads the same
+  file.
 - No OSV, NVD or CISA KEV request is made, so `in_kev` is never set.
 - The offline path records no scan gaps. A component the snapshot has no data
   for is not flagged. The exit code is therefore not 2 for an offline scan by

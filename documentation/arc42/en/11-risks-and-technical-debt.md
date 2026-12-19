@@ -22,7 +22,7 @@ the authors of this document.
 
 | ID  | Debt                                                                                                          | Evidence                                                    |
 | --- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| D1  | `scan --db PATH` is parsed but never read. Offline scans always use `~/.bomscan/vuln.db`.                     | `ScanArgs::db` in `cli.rs`; `commands::scan`                |
+| D1  | Resolved in 0.3.9: `scan --db PATH` was parsed but never read. `scan --offline --db PATH` now reads PATH.     | `ScanArgs::db` in `cli.rs`; `commands::scan`                |
 | D2  | API keys cannot be revoked or rotated through the API. The column `revoked_at` exists, but no code writes it. | `crates/bomscan-server/src/db.rs`                           |
 | D3  | The server has no schema migration. `CREATE TABLE IF NOT EXISTS` does not change existing tables.             | `db::init` in the server                                    |
 | D4  | The server address, port and database path are hard-coded.                                                    | `crates/bomscan-server/src/main.rs`                         |

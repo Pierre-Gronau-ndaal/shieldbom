@@ -20,7 +20,7 @@ Hand.
 
 | §   | Ebene                        | Werkzeug                  | Bestand                          | Läuft in CI                       |
 | --- | ---------------------------- | ------------------------- | -------------------------------- | --------------------------------- |
-| §1  | Unit und Integration         | `cargo test`              | 601 Tests                        | `ci.yml`, Job `test`              |
+| §1  | Unit und Integration         | `cargo test`              | 604 Tests                        | `ci.yml`, Job `test`              |
 | §2  | Eigenschaftsbasiert          | proptest                  | 26 Eigenschaften in 3 Dateien    | `ci.yml`; `deep-testing.yml`-Lauf |
 | §3  | Live-Known-Answer            | `cargo test -- --ignored` | 4 Tests                          | nein                              |
 | §4  | Benchmarks                   | criterion                 | 3 Gruppen in 1 Datei             | nein                              |
@@ -81,7 +81,7 @@ Live-Selbstaktualisierungstests in `crates/bomscan-cli/tests/updater_live.rs`.
 | `bomscan-core`   | Module in `src/`                                                                                                  | 445   |
 | `bomscan-core`   | `tests/capfs_boundary.rs`, `tests/db_home.rs`, `tests/test_path_security.rs`                                      | 64    |
 | `bomscan` (CLI)  | `src/` (Bibliothek und Binärprogramm)                                                                             | 45    |
-| `bomscan` (CLI)  | `tests/capfs_cli.rs`, `offline_db_cli.rs`, `self_update_is_mandatory.rs`, `update_cli.rs`, `updater_transport.rs` | 39    |
+| `bomscan` (CLI)  | `tests/capfs_cli.rs`, `offline_db_cli.rs`, `self_update_is_mandatory.rs`, `update_cli.rs`, `updater_transport.rs` | 42    |
 | `bomscan-server` | `src/`                                                                                                            | 8     |
 
 Die 445 Tests in den Modulen von `bomscan-core` enthalten 8 Tests, die das

@@ -450,9 +450,11 @@ peut répondre « aucune vulnérabilité ».
 ## Défaillances de la base hors ligne
 
 `bomscan scan --offline` utilise la base SQLite locale `~/.bomscan/vuln.db`. Le
-répertoire vient de la variable d'environnement `HOME`. L'option `--db` de
-`scan` est acceptée, mais n'a aucun effet dans cette version : l'analyse hors
-ligne utilise toujours `~/.bomscan/vuln.db`.
+répertoire vient de la variable d'environnement `HOME`. Pour lire un autre
+fichier de base, passez-le avec `--db`, par exemple
+`bomscan scan --offline --db /srv/bomscan/vuln.db sbom.json`. Les vérifications
+ci-dessous s'appliquent alors à ce fichier. `--db` sans `--offline` est une
+erreur d'utilisation (code de sortie 2).
 
 ### La base n'existe pas
 

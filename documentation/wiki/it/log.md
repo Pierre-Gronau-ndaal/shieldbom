@@ -1,5 +1,14 @@
 # Registro delle attività
 
+## 2026-12-19: aggiornamento a f5af823
+
+- Intervallo di commit: 07aacbb..f5af823.
+- `scan --offline --db PATH` ora legge PATH (prima veniva analizzato e
+  ignorato).
+- Aggiornate: [cli](entities/cli.md) (flusso della scansione, TODO risolto) e
+  [offline-mode](concepts/offline-mode.md); `verified_commit` è f5af823 in
+  entrambe.
+
 ## 2026-12-19: creazione iniziale
 
 - Create 16 pagine (13 entità, 3 concetti) e le pagine di gestione `codemap.md`,
@@ -18,9 +27,6 @@
   ripetuta, perché rumdl e markdownlint (MD025) contano il titolo del
   frontmatter come intestazione di primo livello. Pandoc usa lo stesso campo
   come titolo del documento nei formati office.
-- TODO aperto: `scan --db` è dichiarato in `crates/bomscan-cli/src/cli.rs` ma
-  non viene letto in `crates/bomscan-cli/src/main.rs`; vedere
-  [cli](entities/cli.md).
 - Non ancora coperti da una pagina propria:
   `crates/bomscan-core/src/license/mod.rs` (descritto in
   [parser](entities/parser.md)), gli script di release in `release/` e gli

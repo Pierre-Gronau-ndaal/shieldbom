@@ -82,5 +82,5 @@ sync with the `.drawio`, `.svg` and `.png` siblings.
 - Open registration, no rate limit
 - Default --server is an external host
 - Narrow offline DB coverage
-- --db flag unused; no key revocation API
+- No key revocation API
 - Slow NVD scans without an API key

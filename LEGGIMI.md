@@ -488,8 +488,6 @@ non vede quel tipo di componente.
   personalizzate non sono supportate.
 - I metadati del rapporto CRA vengono passati a ogni invocazione; non esiste un
   profilo di prodotto salvato.
-- `scan --db <path>` è accettato ma non ancora usato: le analisi usano sempre
-  `~/.bomscan/vuln.db`.
 - Un'analisi offline senza database locale si interrompe con un errore e il
   codice di uscita 1, lo stesso dei risultati. `bomscan db info` mostra se il
   database esiste.

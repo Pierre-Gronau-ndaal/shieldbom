@@ -440,9 +440,11 @@ in Debian and Ubuntu PURLs, for example
 ## Offline database failures
 
 `bomscan scan --offline` uses the local SQLite database `~/.bomscan/vuln.db`.
-The directory comes from the `HOME` environment variable. The `--db` option of
-`scan` is accepted, but it has no effect in this version: the offline scan
-always uses `~/.bomscan/vuln.db`.
+The directory comes from the `HOME` environment variable. To read another
+database file, pass it with `--db`, for example
+`bomscan scan --offline --db /srv/bomscan/vuln.db sbom.json`. The checks below
+then apply to that file. `--db` without `--offline` is a usage error (exit code
+2).
 
 ### The database does not exist
 

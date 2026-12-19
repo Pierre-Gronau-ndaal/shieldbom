@@ -683,7 +683,6 @@ Follow these rules for the two keys:
 | One database connection for all requests                     | The server processes requests one after the other |
 | A panic stops the server process                             | Use a service manager that restarts the server    |
 | No release archive for the server                            | Build the server from source                      |
-| `scan --db` is not read                                      | Offline scans always use `~/.bomscan/vuln.db`     |
 
 For the complete list of risks, see
 [Risks and technical debt](arc42/en/11-risks-and-technical-debt.md).

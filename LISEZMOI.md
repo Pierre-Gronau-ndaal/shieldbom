@@ -496,8 +496,6 @@ n'est émis, l'analyseur ne voit pas ce type de composant.
   personnalisées ne sont pas prises en charge.
 - Les métadonnées du rapport CRA sont passées à chaque appel ; il n'existe pas
   de profil de produit enregistré.
-- `scan --db <path>` est accepté mais pas encore utilisé : les analyses
-  utilisent toujours `~/.bomscan/vuln.db`.
 - Une analyse hors ligne sans base locale s'arrête sur une erreur avec le code
   de sortie 1, le même que pour des résultats. `bomscan db info` indique si la
   base existe.

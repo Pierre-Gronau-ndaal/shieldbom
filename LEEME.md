@@ -496,8 +496,6 @@ analizador no ve ese tipo de componente.
   políticas propias.
 - Los metadatos del informe CRA se pasan en cada invocación; no existe un perfil
   de producto guardado.
-- `scan --db <path>` se acepta pero aún no se usa: los análisis siempre usan
-  `~/.bomscan/vuln.db`.
 - Un análisis sin conexión sin base de datos local se detiene con un error y el
   código de salida 1, el mismo que para los hallazgos. `bomscan db info` muestra
   si la base de datos existe.

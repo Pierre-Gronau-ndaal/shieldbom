@@ -451,9 +451,11 @@ OSV.dev può rispondere «nessuna vulnerabilità».
 ## Errori del database offline
 
 `bomscan scan --offline` usa il database SQLite locale `~/.bomscan/vuln.db`. La
-directory deriva dalla variabile d'ambiente `HOME`. L'opzione `--db` di `scan`
-viene accettata, ma in questa versione non ha effetto: l'analisi offline usa
-sempre `~/.bomscan/vuln.db`.
+directory deriva dalla variabile d'ambiente `HOME`. Per leggere un altro file di
+database, passarlo con `--db`, ad esempio
+`bomscan scan --offline --db /srv/bomscan/vuln.db sbom.json`. I controlli
+seguenti si applicano allora a quel file. `--db` senza `--offline` è un errore
+di utilizzo (codice di uscita 2).
 
 ### Il database non esiste
 

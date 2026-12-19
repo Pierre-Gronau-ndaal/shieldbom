@@ -8,7 +8,7 @@ paths:
   - crates/bomscan-cli/src/lib.rs
   - crates/bomscan-cli/Cargo.toml
 status: current
-verified_commit: 07aacbb
+verified_commit: f5af823
 created: 2026-12-19
 updated: 2026-12-19
 tags: [cli, clap, scan, init]
@@ -41,11 +41,15 @@ The `bomscan` binary: argument parsing, the `scan`, `validate`, `db`, `init` and
 ### `scan`
 
 1. `--sync` without an API key is an error.
-2. With `--offline`: a database 30 days or older stops the scan with exit code 2
-   unless `--allow-stale` is given; 7 days or older gives a warning.
+2. With `--offline`: the database is `--db PATH`, or `db::default_db_path()`
+   without it. A database 30 days or older stops the scan with exit code 2
+   unless `--allow-stale` is given; 7 days or older gives a warning
+   (`db::staleness_days_of`). `--db` without `--offline` is a clap usage error
+   (`requires = "offline"`).
 3. `parser::parse_sbom`; a parse error or zero components exits with code 2.
 4. Online: `vuln::match_vulnerabilities(components, --nvd)`. Offline:
-   `vuln::match_offline`. Gaps are printed to stderr as "SCAN INCOMPLETE".
+   `vuln::match_offline_with_path` on the same database. Gaps are printed to
+   stderr as "SCAN INCOMPLETE".
 5. `license::check`, then `AnalysisReport::new(...)` with gaps, the offline flag
    and the unverified list.
 6. `report::render_with_product` in the chosen `--format`. For `cra` a warning
@@ -70,10 +74,8 @@ The `bomscan` binary: argument parsing, the `scan`, `validate`, `db`, `init` and
 
 ## Caveats
 
-- TODO: `ScanArgs` declares `--db <path>` ("Path to local vulnerability
-  database"), but `commands::scan` in `main.rs` does not read `args.db` at
-  commit 07aacbb; the offline lookup always uses `db::default_db_path`. Confirm
-  whether this is intended before documenting the flag as working.
+- `--db` was parsed but never read until f5af823 (arc42 debt D1); the tests in
+  `crates/bomscan-cli/tests/offline_db_cli.rs` now cover it.
 
 ## How to extend
 

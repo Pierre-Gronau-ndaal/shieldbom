@@ -693,17 +693,16 @@ Für die beiden Schlüssel gelten diese Regeln:
 
 ## Bekannte Einschränkungen
 
-| Einschränkung                                                | Folge für den Betrieb                              |
-| ------------------------------------------------------------ | -------------------------------------------------- |
-| Adresse, Port und Datenbankpfad sind im Quellcode festgelegt | Firewall, Proxy und Arbeitsverzeichnis verwenden   |
-| Nur reines HTTP                                              | Einen TLS-Reverse-Proxy verwenden                  |
-| Offene Registrierung, keine Ratenbegrenzung                  | Zugriff im Proxy oder in der Firewall begrenzen    |
-| Keine API zum Widerrufen oder Austauschen von Schlüsseln     | Schlüssel von Hand mit `sqlite3` widerrufen        |
-| Keine Schemamigration                                        | Sicherungen nur in dieselbe Version zurückspielen  |
-| Eine Datenbankverbindung für alle Anfragen                   | Der Server bearbeitet Anfragen nacheinander        |
-| Ein Panic beendet den Serverprozess                          | Einen Dienstmanager mit Neustart verwenden         |
-| Kein Release-Archiv für den Server                           | Den Server aus dem Quellcode bauen                 |
-| `scan --db` wird nicht gelesen                               | Offline-Scans verwenden immer `~/.bomscan/vuln.db` |
+| Einschränkung                                                | Folge für den Betrieb                             |
+| ------------------------------------------------------------ | ------------------------------------------------- |
+| Adresse, Port und Datenbankpfad sind im Quellcode festgelegt | Firewall, Proxy und Arbeitsverzeichnis verwenden  |
+| Nur reines HTTP                                              | Einen TLS-Reverse-Proxy verwenden                 |
+| Offene Registrierung, keine Ratenbegrenzung                  | Zugriff im Proxy oder in der Firewall begrenzen   |
+| Keine API zum Widerrufen oder Austauschen von Schlüsseln     | Schlüssel von Hand mit `sqlite3` widerrufen       |
+| Keine Schemamigration                                        | Sicherungen nur in dieselbe Version zurückspielen |
+| Eine Datenbankverbindung für alle Anfragen                   | Der Server bearbeitet Anfragen nacheinander       |
+| Ein Panic beendet den Serverprozess                          | Einen Dienstmanager mit Neustart verwenden        |
+| Kein Release-Archiv für den Server                           | Den Server aus dem Quellcode bauen                |
 
 Die vollständige Liste der Risiken steht unter
 [Risiken und technische Schulden](arc42/en/11-risks-and-technical-debt.md).

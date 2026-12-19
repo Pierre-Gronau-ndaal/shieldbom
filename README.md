@@ -466,8 +466,6 @@ warning, the scanner cannot see that kind of component.
 - License conflict rules are a built-in set; custom policies are not supported.
 - CRA report metadata is passed per invocation; there is no stored product
   profile.
-- `scan --db <path>` is accepted but not used yet: scans always use
-  `~/.bomscan/vuln.db`.
 - An offline scan without a local database stops with an error and exit code 1,
   the same code as for findings. `bomscan db info` shows whether the database
   exists.

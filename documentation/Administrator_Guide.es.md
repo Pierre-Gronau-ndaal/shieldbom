@@ -700,17 +700,16 @@ Aplicar estas reglas a las dos claves:
 
 ## Limitaciones conocidas
 
-| Limitación                                                      | Consecuencia para la operación                              |
-| --------------------------------------------------------------- | ----------------------------------------------------------- |
-| Dirección, puerto y ruta de la base fijados en el código fuente | Usar un cortafuegos, un proxy y el directorio de trabajo    |
-| Solo HTTP simple                                                | Usar un proxy inverso TLS                                   |
-| Registro abierto, sin límite de peticiones                      | Limitar el acceso en el proxy o en el cortafuegos           |
-| No hay API para revocar o renovar claves                        | Revocar las claves a mano con `sqlite3`                     |
-| No hay migración de esquema                                     | Restaurar copias solo en la misma versión                   |
-| Una sola conexión a la base para todas las peticiones           | El servidor procesa las peticiones una tras otra            |
-| Un pánico detiene el proceso del servidor                       | Usar un gestor de servicios que reinicie el servidor        |
-| No hay archivo de publicación para el servidor                  | Compilar el servidor desde el código fuente                 |
-| `scan --db` no se lee                                           | Los análisis sin conexión usan siempre `~/.bomscan/vuln.db` |
+| Limitación                                                      | Consecuencia para la operación                           |
+| --------------------------------------------------------------- | -------------------------------------------------------- |
+| Dirección, puerto y ruta de la base fijados en el código fuente | Usar un cortafuegos, un proxy y el directorio de trabajo |
+| Solo HTTP simple                                                | Usar un proxy inverso TLS                                |
+| Registro abierto, sin límite de peticiones                      | Limitar el acceso en el proxy o en el cortafuegos        |
+| No hay API para revocar o renovar claves                        | Revocar las claves a mano con `sqlite3`                  |
+| No hay migración de esquema                                     | Restaurar copias solo en la misma versión                |
+| Una sola conexión a la base para todas las peticiones           | El servidor procesa las peticiones una tras otra         |
+| Un pánico detiene el proceso del servidor                       | Usar un gestor de servicios que reinicie el servidor     |
+| No hay archivo de publicación para el servidor                  | Compilar el servidor desde el código fuente              |
 
 La lista completa de riesgos está en
 [Riesgos y deuda técnica](arc42/en/11-risks-and-technical-debt.md).

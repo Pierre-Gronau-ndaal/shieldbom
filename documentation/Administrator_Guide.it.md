@@ -697,7 +697,6 @@ Applicare queste regole alle due chiavi:
 | Una sola connessione al database per tutte le richieste              | Il server elabora le richieste una dopo l'altra      |
 | Un panic arresta il processo del server                              | Usare un gestore di servizi che riavvia il server    |
 | Nessun archivio di rilascio per il server                            | Compilare il server dal codice sorgente              |
-| `scan --db` non viene letto                                          | Le analisi offline usano sempre `~/.bomscan/vuln.db` |
 
 L'elenco completo dei rischi è in
 [Rischi e debito tecnico](arc42/en/11-risks-and-technical-debt.md).

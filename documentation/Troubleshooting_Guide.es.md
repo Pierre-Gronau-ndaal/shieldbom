@@ -453,9 +453,11 @@ puede responder «sin vulnerabilidades».
 ## Fallos de la base de datos sin conexión
 
 `bomscan scan --offline` usa la base de datos SQLite local `~/.bomscan/vuln.db`.
-El directorio procede de la variable de entorno `HOME`. La opción `--db` de
-`scan` se acepta, pero no tiene efecto en esta versión: el análisis sin conexión
-usa siempre `~/.bomscan/vuln.db`.
+El directorio procede de la variable de entorno `HOME`. Para leer otro archivo
+de base de datos, páselo con `--db`, por ejemplo
+`bomscan scan --offline --db /srv/bomscan/vuln.db sbom.json`. Las comprobaciones
+siguientes se aplican entonces a ese archivo. `--db` sin `--offline` es un error
+de uso (código de salida 2).
 
 ### La base de datos no existe
 

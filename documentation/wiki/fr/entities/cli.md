@@ -8,7 +8,7 @@ paths:
   - crates/bomscan-cli/src/lib.rs
   - crates/bomscan-cli/Cargo.toml
 status: current
-verified_commit: 07aacbb
+verified_commit: f5af823
 created: 2026-12-19
 updated: 2026-12-19
 tags: [cli, clap, scan, init]
@@ -41,14 +41,16 @@ Le binaire `bomscan` : l'analyse des arguments, les commandes `scan`,
 ### `scan`
 
 1. `--sync` sans clé d'API est une erreur.
-2. Avec `--offline` : une base de 30 jours ou plus arrête l'analyse avec le code
-   de sortie 2, sauf si `--allow-stale` est donné ; à partir de 7 jours, un
-   avertissement est affiché.
+2. Avec `--offline` : la base est `--db PATH`, ou `db::default_db_path()` sans
+   l'option. Une base de 30 jours ou plus arrête l'analyse avec le code de
+   sortie 2, sauf si `--allow-stale` est donné ; à partir de 7 jours, un
+   avertissement est affiché (`db::staleness_days_of`). `--db` sans `--offline`
+   est une erreur d'utilisation de clap (`requires = "offline"`).
 3. `parser::parse_sbom` ; une erreur d'analyse ou zéro composant termine le
    programme avec le code 2.
 4. En ligne : `vuln::match_vulnerabilities(components, --nvd)`. Hors ligne :
-   `vuln::match_offline`. Les lacunes sont affichées sur stderr sous la forme
-   « SCAN INCOMPLETE ».
+   `vuln::match_offline_with_path` sur la même base. Les lacunes sont affichées
+   sur stderr sous la forme « SCAN INCOMPLETE ».
 5. `license::check`, puis `AnalysisReport::new(...)` avec les lacunes,
    l'indicateur hors ligne et la liste des composants non vérifiés.
 6. `report::render_with_product` dans le `--format` choisi. Pour `cra`, un
@@ -74,11 +76,8 @@ Le binaire `bomscan` : l'analyse des arguments, les commandes `scan`,
 
 ## Mises en garde
 
-- TODO : `ScanArgs` déclare `--db <path>` (« Path to local vulnerability
-  database »), mais `commands::scan` dans `main.rs` ne lit pas `args.db` au
-  commit 07aacbb ; la recherche hors ligne utilise toujours
-  `db::default_db_path`. Confirmer que c'est voulu avant de documenter l'option
-  comme fonctionnelle.
+- `--db` était analysé mais jamais lu jusqu'à f5af823 (dette arc42 D1) ; les
+  tests de `crates/bomscan-cli/tests/offline_db_cli.rs` le couvrent désormais.
 
 ## Comment étendre
 
