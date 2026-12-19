@@ -2543,4 +2543,31 @@ mod tests {
             rusqlite::version()
         );
     }
+
+    #[test]
+    fn test_row_severity_labels() {
+        let comp = component("serde", "1.0.0", Some("pkg:cargo/serde@1.0.0"));
+        for (label, want) in [
+            ("CRITICAL", Severity::Critical),
+            ("HIGH", Severity::High),
+            ("MEDIUM", Severity::Medium),
+            ("LOW", Severity::Low),
+            ("NONE", Severity::None),
+            ("UNKNOWN", Severity::Unknown),
+            ("bogus", Severity::Unknown),
+        ] {
+            let row = VulnRow {
+                id: "GHSA-1".to_string(),
+                aliases: "GHSA-2,CVE-2099-0001".to_string(),
+                summary: String::new(),
+                severity: label.to_string(),
+                score: None,
+                affected_versions: String::new(),
+                ranges: String::new(),
+            };
+            let m = vuln_row_to_match(&row, &comp);
+            assert_eq!(m.severity, want, "{label}");
+            assert_eq!(m.cve_id, "CVE-2099-0001");
+        }
+    }
 }

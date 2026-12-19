@@ -5,6 +5,8 @@ mod sarif;
 
 pub use badge::write_badge;
 
+use std::io::Write;
+
 use anyhow::Result;
 use colored::Colorize;
 
@@ -207,18 +209,38 @@ pub fn render_with_product(
     format: OutputFormat,
     product: &ProductMetadata,
 ) -> Result<()> {
+    let stdout = std::io::stdout();
+    let stderr = std::io::stderr();
+    write_report(
+        &mut stdout.lock(),
+        &mut stderr.lock(),
+        report,
+        format,
+        product,
+    )
+}
+
+/// Writes the report to `out` and the disclaimer to `err`. [`render_with_product`]
+/// passes stdout and stderr; tests pass buffers.
+pub(crate) fn write_report(
+    out: &mut impl Write,
+    err: &mut impl Write,
+    report: &AnalysisReport,
+    format: OutputFormat,
+    product: &ProductMetadata,
+) -> Result<()> {
     match format {
-        OutputFormat::Table => render_table(report),
-        OutputFormat::Json => render_json(report),
-        OutputFormat::Sarif => sarif::render_sarif(report),
+        OutputFormat::Table => render_table(out, err, report),
+        OutputFormat::Json => render_json(out, report),
+        OutputFormat::Sarif => sarif::render_sarif(out, report),
         OutputFormat::Html => {
             let output = html::render_html(report)?;
-            println!("{output}");
+            writeln!(out, "{output}")?;
             Ok(())
         }
         OutputFormat::Cra => {
             let output = cra::render_cra(report, product)?;
-            println!("{output}");
+            writeln!(out, "{output}")?;
             Ok(())
         }
     }?;
@@ -229,61 +251,66 @@ pub fn render_with_product(
     // For HTML/CRA, the disclaimer is embedded in the template footer AND printed to stderr.
     match format {
         OutputFormat::Table => {} // already printed inside render_table
-        _ => eprintln!("\n{}", report.disclaimer),
+        _ => writeln!(err, "\n{}", report.disclaimer)?,
     }
 
     Ok(())
 }
 
-fn render_table(report: &AnalysisReport) -> Result<()> {
-    println!();
-    println!("{}", "bomscan Scan Results".bold().underline());
-    println!("File: {}", report.sbom_file.display());
-    println!("Format: {}", report.format_detected);
-    println!("Components: {}", report.stats.total_components);
-    println!();
+fn render_table(out: &mut impl Write, err: &mut impl Write, report: &AnalysisReport) -> Result<()> {
+    writeln!(out)?;
+    writeln!(out, "{}", "bomscan Scan Results".bold().underline())?;
+    writeln!(out, "File: {}", report.sbom_file.display())?;
+    writeln!(out, "Format: {}", report.format_detected)?;
+    writeln!(out, "Components: {}", report.stats.total_components)?;
+    writeln!(out)?;
 
     // Summary bar
-    println!(
+    writeln!(
+        out,
         "  {} Critical  {} High  {} Medium  {} Low",
         format_severity_count(report.stats.critical, Severity::Critical),
         format_severity_count(report.stats.high, Severity::High),
         format_severity_count(report.stats.medium, Severity::Medium),
         format_severity_count(report.stats.low, Severity::Low),
-    );
+    )?;
     if report.stats.unconfirmed > 0 {
-        println!(
+        writeln!(
+            out,
             "  {}",
             unconfirmed_summary(report.stats.unconfirmed, report.stats.total_vulns)
-        );
+        )?;
     }
-    println!();
+    writeln!(out)?;
 
     let banner = incomplete_banner_lines(report);
     if let Some((headline, rest)) = banner.split_first() {
-        println!("{}", headline.red().bold());
+        writeln!(out, "{}", headline.red().bold())?;
         for line in rest {
-            println!("{line}");
+            writeln!(out, "{line}")?;
         }
-        println!();
+        writeln!(out)?;
     }
     if report.offline {
-        println!("Offline scan: only the local database snapshot was consulted.");
-        println!();
+        writeln!(
+            out,
+            "Offline scan: only the local database snapshot was consulted."
+        )?;
+        writeln!(out)?;
     }
     if !report.unverified.is_empty() {
-        println!(
+        writeln!(out,
             "Unverified: {} Debian/Ubuntu component(s) without source package information had no findings; vulnerabilities may have been missed: {}",
             report.unverified.len(),
             summarize_names(&report.unverified)
-        );
-        println!();
+        )?;
+        writeln!(out)?;
     }
 
     // Vulnerabilities
     if !report.vulnerabilities.is_empty() {
-        println!("{}", "Vulnerabilities".bold());
-        println!("{:-<80}", "");
+        writeln!(out, "{}", "Vulnerabilities".bold())?;
+        writeln!(out, "{:-<80}", "")?;
         for vuln in &report.vulnerabilities {
             let severity_str = match vuln.severity {
                 Severity::Critical => vuln.severity.to_string().red().bold(),
@@ -295,17 +322,18 @@ fn render_table(report: &AnalysisReport) -> Result<()> {
 
             let safe_name = strip_ansi(&vuln.component_name);
             let safe_version = strip_ansi(&vuln.component_version);
-            println!(
+            writeln!(
+                out,
                 "  [{severity_str}] {} {} @ {}",
                 vuln.cve_id, safe_name, safe_version
-            );
+            )?;
             if !vuln.description.is_empty() {
                 // Truncate long descriptions, strip ANSI from untrusted input
                 let desc = truncate_str(&strip_ansi(&vuln.description), 100);
-                println!("    {}", desc.dimmed());
+                writeln!(out, "    {}", desc.dimmed())?;
             }
             if vuln.unconfirmed {
-                println!("    {}", UNCONFIRMED_LABEL.yellow());
+                writeln!(out, "    {}", UNCONFIRMED_LABEL.yellow())?;
             }
             if vuln.in_kev {
                 let kev_label = if let Some(due) = vuln.kev_due_date {
@@ -313,36 +341,37 @@ fn render_table(report: &AnalysisReport) -> Result<()> {
                 } else {
                     "    ⚠ CISA KEV — actively exploited in the wild".to_string()
                 };
-                println!("{}", kev_label.red().bold());
+                writeln!(out, "{}", kev_label.red().bold())?;
             }
             if let Some(fixed) = &vuln.fixed_version {
-                println!("    Fix: upgrade to {}", fixed.green());
+                writeln!(out, "    Fix: upgrade to {}", fixed.green())?;
             }
         }
-        println!();
+        writeln!(out)?;
     }
 
     // License issues
     if !report.license_issues.is_empty() {
-        println!("{}", "License Issues".bold());
-        println!("{:-<80}", "");
+        writeln!(out, "{}", "License Issues".bold())?;
+        writeln!(out, "{:-<80}", "")?;
         for issue in &report.license_issues {
-            println!(
+            writeln!(
+                out,
                 "  [{}] {} @ {} - {}",
                 issue.issue_type.to_string().yellow(),
                 strip_ansi(&issue.component_name),
                 strip_ansi(&issue.component_version),
                 strip_ansi(&issue.description)
-            );
+            )?;
         }
-        println!();
+        writeln!(out)?;
     }
 
     if can_claim_no_issues(report) {
-        println!("{}", "No issues found.".green().bold());
+        writeln!(out, "{}", "No issues found.".green().bold())?;
     }
 
-    eprintln!("\n{DISCLAIMER}");
+    writeln!(err, "\n{DISCLAIMER}")?;
 
     Ok(())
 }
@@ -358,9 +387,9 @@ fn format_severity_count(count: usize, severity: Severity) -> String {
     }
 }
 
-fn render_json(report: &AnalysisReport) -> Result<()> {
+fn render_json(out: &mut impl Write, report: &AnalysisReport) -> Result<()> {
     let json = serde_json::to_string_pretty(report)?;
-    println!("{json}");
+    writeln!(out, "{json}")?;
     Ok(())
 }
 
@@ -472,6 +501,9 @@ mod tests {
     /// style the terminal report uses stay byte-for-byte the same.
     #[test]
     fn colour_escape_codes_are_stable() {
+        let _colour = COLOUR
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         colored::control::set_override(true);
         let got = [
             format_severity_count(3, Severity::Critical),
@@ -505,5 +537,182 @@ mod tests {
         for s in &got[5..] {
             assert_eq!(strip_ansi(s), "x");
         }
+    }
+
+    /// `colored`'s override is process-wide: tests that set it take this lock.
+    static COLOUR: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    use crate::models::{
+        AffectedVersions, Component, LicenseIssue, LicenseIssueType, SourceFormat, VulnMatch,
+        VulnSource,
+    };
+
+    fn vuln(cve: &str, severity: Severity) -> VulnMatch {
+        VulnMatch {
+            component_name: "openssl".to_string(),
+            component_version: "3.0.8".to_string(),
+            cve_id: cve.to_string(),
+            severity,
+            cvss_score: None,
+            source: VulnSource::Nvd,
+            affected_versions: AffectedVersions::default(),
+            fixed_version: None,
+            description: String::new(),
+            in_kev: false,
+            kev_due_date: None,
+            unconfirmed: false,
+        }
+    }
+
+    fn report(vulns: Vec<VulnMatch>, license_issues: Vec<LicenseIssue>) -> AnalysisReport {
+        AnalysisReport::new(
+            std::path::PathBuf::from("x.json"),
+            SourceFormat::Unknown,
+            Vec::<Component>::new(),
+            vulns,
+            license_issues,
+        )
+    }
+
+    /// Runs `write_report` without colour and returns (stdout, stderr).
+    fn written(report: &AnalysisReport, format: OutputFormat) -> (String, String) {
+        let _colour = COLOUR
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        colored::control::set_override(false);
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let result = write_report(
+            &mut out,
+            &mut err,
+            report,
+            format,
+            &ProductMetadata::default(),
+        );
+        colored::control::unset_override();
+        result.unwrap();
+        (
+            String::from_utf8(out).unwrap(),
+            String::from_utf8(err).unwrap(),
+        )
+    }
+
+    #[test]
+    fn test_table_clean_scan_claims_no_issues() {
+        let (out, err) = written(&report(vec![], vec![]), OutputFormat::Table);
+        assert!(out.contains("bomscan Scan Results"));
+        assert!(out.contains("No issues found."));
+        assert!(!out.contains("Vulnerabilities"));
+        assert!(!out.contains("License Issues"));
+        assert!(!out.contains("unconfirmed"));
+        assert!(!out.contains("Unverified:"));
+        assert!(!out.contains("Offline scan"));
+        assert!(err.contains("DISCLAIMER"));
+        assert!(!out.contains("DISCLAIMER"));
+    }
+
+    #[test]
+    fn test_table_lists_findings_and_their_details() {
+        let mut detailed = vuln("CVE-2024-0001", Severity::High);
+        detailed.description = "Buffer overflow".to_string();
+        detailed.unconfirmed = true;
+        detailed.in_kev = true;
+        detailed.fixed_version = Some("3.0.9".to_string());
+        let plain = vuln("CVE-2024-0002", Severity::Low);
+        let issue = LicenseIssue {
+            component_name: "gpl-lib".to_string(),
+            component_version: "1.0".to_string(),
+            issue_type: LicenseIssueType::CopyleftDetected,
+            description: "GPL-3.0-only".to_string(),
+        };
+        let r = report(vec![detailed, plain], vec![issue])
+            .with_unverified(vec!["zlib1g@1".to_string()])
+            .with_offline(true);
+        let (out, _) = written(&r, OutputFormat::Table);
+        assert!(out.contains("1 of the 2 findings are unconfirmed"));
+        assert!(out.contains("Unverified: 1 Debian/Ubuntu component(s)"));
+        assert!(out.contains("Offline scan: only the local database"));
+        assert!(out.contains("[HIGH] CVE-2024-0001 openssl @ 3.0.8"));
+        assert!(out.contains("[LOW] CVE-2024-0002 openssl @ 3.0.8"));
+        assert_eq!(out.matches("Buffer overflow").count(), 1);
+        assert_eq!(out.matches(UNCONFIRMED_LABEL).count(), 1);
+        assert_eq!(out.matches("CISA KEV").count(), 1);
+        assert!(out.contains("Fix: upgrade to 3.0.9"));
+        assert!(out.contains("License Issues"));
+        assert!(out.contains("gpl-lib @ 1.0 - GPL-3.0-only"));
+        assert!(!out.contains("No issues found."));
+    }
+
+    // Each severity has its own colour in the finding line.
+    #[test]
+    fn test_table_colours_each_severity() {
+        let r = report(
+            vec![
+                vuln("CVE-1", Severity::Critical),
+                vuln("CVE-2", Severity::High),
+                vuln("CVE-3", Severity::Medium),
+                vuln("CVE-4", Severity::Low),
+                vuln("CVE-5", Severity::Unknown),
+            ],
+            vec![],
+        );
+        let _colour = COLOUR
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        colored::control::set_override(true);
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let result = render_table(&mut out, &mut err, &r);
+        colored::control::unset_override();
+        result.unwrap();
+        let out = String::from_utf8(out).unwrap();
+        for line in [
+            "[\u{1b}[1;31mCRITICAL\u{1b}[0m] CVE-1",
+            "[\u{1b}[31mHIGH\u{1b}[0m] CVE-2",
+            "[\u{1b}[33mMEDIUM\u{1b}[0m] CVE-3",
+            "[\u{1b}[34mLOW\u{1b}[0m] CVE-4",
+            "[UNKNOWN] CVE-5",
+        ] {
+            assert!(out.contains(line), "missing {line:?}");
+        }
+    }
+
+    #[test]
+    fn test_structured_formats_keep_the_disclaimer_off_stdout() {
+        let r = report(vec![vuln("CVE-2024-0001", Severity::High)], vec![]);
+        let (json, err) = written(&r, OutputFormat::Json);
+        let value: serde_json::Value = serde_json::from_str(&json).unwrap();
+        assert_eq!(value["vulnerabilities"][0]["cve_id"], "CVE-2024-0001");
+        assert!(err.contains("DISCLAIMER"));
+
+        let (sarif, err) = written(&r, OutputFormat::Sarif);
+        let value: serde_json::Value = serde_json::from_str(&sarif).unwrap();
+        assert_eq!(value["version"], "2.1.0");
+        assert!(sarif.contains("CVE-2024-0001"));
+        assert!(err.contains("DISCLAIMER"));
+
+        for format in [OutputFormat::Html, OutputFormat::Cra] {
+            let (out, err) = written(&r, format);
+            assert!(out.contains("CVE-2024-0001"));
+            assert!(err.contains("DISCLAIMER"));
+        }
+    }
+
+    #[test]
+    fn test_unconfirmed_summary_names_both_counts() {
+        assert_eq!(
+            unconfirmed_summary(2, 5),
+            "2 of the 5 findings are unconfirmed (it could not be confirmed from NVD's data whether this version is affected); check whether they apply."
+        );
+    }
+
+    #[test]
+    fn test_summarize_names_caps_at_ten() {
+        let names = |n: usize| (0..n).map(|i| format!("n{i}")).collect::<Vec<_>>();
+        assert_eq!(summarize_names(&names(2)), "n0, n1");
+        let ten = summarize_names(&names(10));
+        assert!(ten.ends_with("n9"));
+        assert!(!ten.contains("more"));
+        let eleven = summarize_names(&names(11));
+        assert!(eleven.ends_with("n9, and 1 more"));
+        assert!(!eleven.contains("n10"));
     }
 }

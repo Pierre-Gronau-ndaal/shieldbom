@@ -78,7 +78,7 @@ jobs:
         run: cargo build
       - name: AFL++ targets build
         working-directory: crates/bomscan-core/afl
-        run: cargo afl config --build && cargo afl build
+        run: cargo afl config --build --force && cargo afl build
       - name: test-fuzz corpus capture and a short run per wrapper
         run: |
           cargo test -p bomscan-core --lib parser::tests::test_fuzz_wrappers

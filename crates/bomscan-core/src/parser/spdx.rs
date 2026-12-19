@@ -575,4 +575,74 @@ ExternalRef: PACKAGE-MANAGER purl pkg:generic/u-boot@2023.07
             Some("NOASSERTION")
         );
     }
+
+    const LIMIT: usize = 50 * 1024 * 1024;
+
+    /// `doc` padded with trailing spaces to exactly `len` bytes.
+    fn padded(doc: &str, len: usize) -> String {
+        let mut s = String::with_capacity(len);
+        s.push_str(doc);
+        s.push_str(&" ".repeat(len - doc.len()));
+        s
+    }
+
+    fn is_size_error(e: &anyhow::Error) -> bool {
+        e.to_string().contains("exceeds maximum size")
+    }
+
+    // The limit is 50 MiB: a document of exactly that size passes the size
+    // check (and then fails on its first byte, which keeps the test fast).
+    #[test]
+    fn test_size_limit_is_exactly_50_mib() {
+        let at_limit = padded("x", LIMIT);
+        assert!(!is_size_error(&parse_json(&at_limit).unwrap_err()));
+        // Not whitespace, so the line is not trimmed byte by byte.
+        let tag_value_at_limit = "a".repeat(LIMIT);
+        if let Err(e) = parse_tag_value(&tag_value_at_limit) {
+            assert!(!is_size_error(&e));
+        }
+        let over = padded("x", LIMIT + 1);
+        assert!(is_size_error(&parse_json(&over).unwrap_err()));
+        assert!(is_size_error(&parse_tag_value(&over).unwrap_err()));
+    }
+
+    // Each reference type is taken from its own entry, whatever the order.
+    #[test]
+    fn test_json_external_refs_picked_by_type() {
+        let json = r#"{"spdxVersion":"SPDX-2.3","packages":[{"name":"zlib","versionInfo":"1.2.13",
+            "externalRefs":[
+              {"referenceCategory":"PACKAGE-MANAGER","referenceType":"purl","referenceLocator":"pkg:generic/zlib@1.2.13"},
+              {"referenceCategory":"SECURITY","referenceType":"cpe23Type","referenceLocator":"cpe:2.3:a:zlib:zlib:1.2.13:*:*:*:*:*:*:*"}
+            ]}]}"#;
+        let c = &parse_json(json).unwrap().components[0];
+        assert_eq!(c.purl.as_deref(), Some("pkg:generic/zlib@1.2.13"));
+        assert_eq!(
+            c.cpe.as_deref(),
+            Some("cpe:2.3:a:zlib:zlib:1.2.13:*:*:*:*:*:*:*")
+        );
+    }
+
+    #[test]
+    fn test_json_licenses_skip_placeholders_and_duplicates() {
+        let lic = |concluded: &str, declared: &str| {
+            let json = format!(
+                r#"{{"spdxVersion":"SPDX-2.3","packages":[{{"name":"p","licenseConcluded":"{concluded}","licenseDeclared":"{declared}"}}]}}"#
+            );
+            parse_json(&json).unwrap().components[0].licenses.clone()
+        };
+        assert_eq!(lic("MIT", "MIT"), vec!["MIT"]);
+        assert_eq!(lic("MIT", "Apache-2.0"), vec!["MIT", "Apache-2.0"]);
+        assert_eq!(lic("NOASSERTION", "Apache-2.0"), vec!["Apache-2.0"]);
+        assert_eq!(lic("NONE", "Zlib"), vec!["Zlib"]);
+        assert_eq!(lic("NOASSERTION", "NONE"), Vec::<String>::new());
+    }
+
+    // A comment line is ignored even when it looks like a tag.
+    #[test]
+    fn test_tag_value_comment_lines_are_ignored() {
+        let doc = "SPDXVersion: SPDX-2.3\n# PackageName: evil\nPackageName: zlib\nPackageVersion: 1.2.13\n";
+        let parsed = parse_tag_value(doc).unwrap();
+        assert_eq!(parsed.components.len(), 1);
+        assert_eq!(parsed.components[0].name, "zlib");
+    }
 }

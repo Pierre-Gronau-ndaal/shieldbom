@@ -42,6 +42,14 @@ and this project adheres to
   seed packages that failed.
 - Database connections wait up to 30 seconds for a lock held by another bomscan
   process instead of failing at once.
+- The report renderers write to any `io::Write`: a closed standard output (for
+  example `bomscan scan ... | head`) is now an error instead of a panic.
+- Deep testing: the AFL++ job rebuilds its LLVM runtime for the current nightly
+  (`cargo afl config --build --force`); it failed since 16 December. New tests
+  for the OSV, NVD and CISA KEV clients (against a local HTTP server), the
+  report formats, CVSS bands, SPDX and CycloneDX parsing and the `$HOME`-based
+  database commands target the mutants the nightly `cargo-mutants` job missed
+  (score 76% against a 90% floor).
 
 ## [0.3.8] - 2026-12-17
 

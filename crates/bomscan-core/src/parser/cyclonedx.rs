@@ -555,4 +555,26 @@ mod tests {
         let sbom = parse_xml(&xml).unwrap();
         assert_eq!(sbom.components.len(), 1);
     }
+
+    /// `doc` padded with trailing spaces to exactly `len` bytes.
+    fn padded(doc: &str, len: usize) -> String {
+        let mut s = String::with_capacity(len);
+        s.push_str(doc);
+        s.push_str(&" ".repeat(len - doc.len()));
+        s
+    }
+
+    // The limit is 50 MiB: a document of exactly that size passes the size
+    // check (and then fails on its first byte, which keeps the test fast).
+    #[test]
+    fn test_size_limit_is_exactly_50_mib() {
+        const LIMIT: usize = 50 * 1024 * 1024;
+        let size_error = |e: anyhow::Error| e.to_string().contains("exceeds maximum size");
+        assert!(!size_error(parse_json(&padded("x", LIMIT)).unwrap_err()));
+        assert!(size_error(parse_json(&padded("x", LIMIT + 1)).unwrap_err()));
+        assert!(!size_error(
+            parse_xml(&padded("<!DOCTYPE", LIMIT)).unwrap_err()
+        ));
+        assert!(size_error(parse_xml(&padded("x", LIMIT + 1)).unwrap_err()));
+    }
 }

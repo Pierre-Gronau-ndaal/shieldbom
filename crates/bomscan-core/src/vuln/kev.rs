@@ -33,6 +33,11 @@ struct KevEntry {
 /// Returns `Err` when the catalog cannot be fetched or parsed. The caller
 /// decides whether that makes the scan incomplete.
 pub async fn fetch_kev_lookup() -> Result<HashMap<String, Option<NaiveDate>>> {
+    fetch_kev_lookup_at(KEV_URL).await
+}
+
+/// [`fetch_kev_lookup`] against `url`; tests pass a local server.
+async fn fetch_kev_lookup_at(url: &str) -> Result<HashMap<String, Option<NaiveDate>>> {
     // Identify the client honestly; some servers refuse requests with no User-Agent.
     let client = crate::http::client_builder()?
         .user_agent(concat!("bomscan/", env!("CARGO_PKG_VERSION")))
@@ -41,7 +46,7 @@ pub async fn fetch_kev_lookup() -> Result<HashMap<String, Option<NaiveDate>>> {
         .build()?;
 
     let catalog: KevCatalog = client
-        .get(KEV_URL)
+        .get(url)
         .send()
         .await?
         .error_for_status()?
@@ -122,5 +127,25 @@ mod tests {
         // test_build_lookup_keeps_entries_with_bad_due_date.
         let bad = NaiveDate::parse_from_str("Dec 24, 2021", "%Y-%m-%d");
         assert!(bad.is_err());
+    }
+
+    use crate::vuln::test_http::{block_on, response, serve};
+
+    #[test]
+    fn test_fetch_kev_lookup_reads_the_catalogue() {
+        let body = r#"{"vulnerabilities":[
+            {"cveID":"CVE-2021-44228","dueDate":"2021-12-24"},
+            {"cveID":"CVE-2014-0160","dueDate":"soon"}]}"#;
+        let url = serve(vec![response(200, body)]);
+        let map = block_on(fetch_kev_lookup_at(&url)).unwrap();
+        assert_eq!(map.len(), 2);
+        assert_eq!(map["CVE-2021-44228"], NaiveDate::from_ymd_opt(2021, 12, 24));
+        assert_eq!(map["CVE-2014-0160"], None);
+    }
+
+    #[test]
+    fn test_fetch_kev_lookup_fails_on_an_error_status() {
+        let url = serve(vec![response(503, "")]);
+        assert!(block_on(fetch_kev_lookup_at(&url)).is_err());
     }
 }

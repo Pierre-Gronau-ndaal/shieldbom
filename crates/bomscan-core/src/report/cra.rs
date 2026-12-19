@@ -1027,6 +1027,31 @@ mod tests {
     }
 
     #[test]
+    fn test_license_breakdown_counts_components_without_a_license() {
+        let unlicensed = |name: &str| Component {
+            name: name.to_string(),
+            version: "1.0".to_string(),
+            supplier: None,
+            cpe: None,
+            purl: None,
+            licenses: vec![],
+            hashes: vec![],
+            source_format: SourceFormat::Spdx23Json,
+        };
+        let report = AnalysisReport::new(
+            PathBuf::from("test.json"),
+            SourceFormat::Spdx23Json,
+            vec![unlicensed("a"), unlicensed("b"), unlicensed("c")],
+            vec![],
+            vec![],
+        );
+        let breakdown = compute_license_breakdown(&report);
+        assert_eq!(breakdown.len(), 1);
+        assert_eq!(breakdown[0].name, "No license specified");
+        assert_eq!(breakdown[0].count, 3);
+    }
+
+    #[test]
     fn test_checklist_all_pass_clean_report() {
         let report = clean_report();
         let checklist = build_checklist(&report, &ProductMetadata::default());

@@ -128,26 +128,45 @@ pub async fn query_batch(components: &[&Component]) -> Result<(Vec<VulnMatch>, V
     // A key that cannot be sent as a header is treated as no key, loudly:
     // sending nothing at the with-key rate would only produce HTTP 429s.
     let mut headers = reqwest::header::HeaderMap::new();
-    let mut has_key = false;
     if let Ok(key) = env::var("BOMSCAN_NVD_API_KEY") {
-        match reqwest::header::HeaderValue::from_str(key.trim()) {
-            Ok(mut val) if !key.trim().is_empty() => {
-                val.set_sensitive(true);
+        match api_key_header(&key) {
+            Some(val) => {
                 headers.insert("apiKey", val);
-                has_key = true;
             }
-            _ => eprintln!(
+            None => eprintln!(
                 "Warning: BOMSCAN_NVD_API_KEY is empty or contains invalid characters; \
                  querying NVD without an API key."
             ),
         }
     }
-    let delay = if has_key {
-        DELAY_WITH_KEY
-    } else {
+    let delay = if headers.is_empty() {
         DELAY_WITHOUT_KEY
+    } else {
+        DELAY_WITH_KEY
     };
+    query_batch_at(NVD_API_URL, headers, delay, components).await
+}
 
+/// The `apiKey` header value for `key`, or `None` when the key is blank or
+/// cannot be sent as a header. The value is marked sensitive.
+fn api_key_header(key: &str) -> Option<reqwest::header::HeaderValue> {
+    let key = key.trim();
+    if key.is_empty() {
+        return None;
+    }
+    let mut val = reqwest::header::HeaderValue::from_str(key).ok()?;
+    val.set_sensitive(true);
+    Some(val)
+}
+
+/// [`query_batch`] against `url`, with `delay` between requests; tests pass a
+/// local server and a short delay.
+async fn query_batch_at(
+    url: &str,
+    headers: reqwest::header::HeaderMap,
+    delay: Duration,
+    components: &[&Component],
+) -> Result<(Vec<VulnMatch>, Vec<ScanGap>)> {
     let client = crate::http::client_builder()?
         .default_headers(headers)
         .connect_timeout(Duration::from_secs(10))
@@ -190,7 +209,7 @@ pub async fn query_batch(components: &[&Component]) -> Result<(Vec<VulnMatch>, V
             Some(cpe) => ("cpeName", cpe.as_str()),
             None => ("keywordSearch", component.name.as_str()),
         };
-        let (vulns, failure) = fetch_and_convert(&client, param, component, delay).await;
+        let (vulns, failure) = fetch_and_convert(&client, url, param, component, delay).await;
         results.extend(vulns);
         streak.record(failure.as_ref().map(|e| {
             e.downcast_ref::<reqwest::Error>()
@@ -260,12 +279,13 @@ fn is_retryable(e: &anyhow::Error) -> bool {
 /// Fetches one result page, without retrying.
 async fn fetch_page(
     client: &reqwest::Client,
+    url: &str,
     param: (&str, &str),
     start_index: usize,
 ) -> Result<NvdResponse> {
     let start = start_index.to_string();
     let resp = client
-        .get(NVD_API_URL)
+        .get(url)
         .query(&[param, ("startIndex", start.as_str())])
         .send()
         .await?;
@@ -301,6 +321,7 @@ fn next_step(total: usize, fetched: usize, page_len: usize, pages_done: usize) -
 /// known-exploited CVE behind a mere "incomplete".
 async fn fetch_and_convert(
     client: &reqwest::Client,
+    url: &str,
     param: (&str, &str),
     component: &Component,
     delay: Duration,
@@ -313,7 +334,7 @@ async fn fetch_and_convert(
     loop {
         let mut attempt = 1;
         let nvd_resp = loop {
-            match fetch_page(client, param, start_index).await {
+            match fetch_page(client, url, param, start_index).await {
                 Ok(page) => break page,
                 Err(e) if attempt < MAX_ATTEMPTS && is_retryable(&e) => {
                     attempt += 1;
@@ -1348,5 +1369,240 @@ mod tests {
             .map(|v| v.cve_id)
             .collect();
         assert_eq!(ids, vec!["CVE-2099-0001".to_string()]);
+    }
+
+    use crate::vuln::test_http::{block_on, response, serve};
+
+    #[test]
+    fn test_api_key_header() {
+        assert!(api_key_header("").is_none());
+        assert!(api_key_header("   ").is_none());
+        assert!(api_key_header("bad\nkey").is_none());
+        let val = api_key_header("  key-1  ").unwrap();
+        assert_eq!(val.to_str().unwrap(), "key-1");
+        assert!(val.is_sensitive());
+    }
+
+    /// One NVD result page with the given CVE ids and `totalResults`.
+    fn nvd_page(total: usize, ids: &[&str]) -> String {
+        let vulns: Vec<_> = ids
+            .iter()
+            .map(|id| serde_json::json!({"cve": {"id": id}}))
+            .collect();
+        let body = serde_json::json!({"totalResults": total, "vulnerabilities": vulns});
+        response(200, &body.to_string())
+    }
+
+    fn status(code: u16) -> String {
+        response(code, "")
+    }
+
+    /// Runs `query_batch_at` against `responses` and returns (CVE ids, gap reasons).
+    fn run(
+        responses: Vec<String>,
+        components: &[Component],
+        delay: Duration,
+    ) -> (Vec<String>, Vec<String>) {
+        let url = serve(responses);
+        let refs: Vec<&Component> = components.iter().collect();
+        let (vulns, gaps) = block_on(query_batch_at(
+            &url,
+            reqwest::header::HeaderMap::new(),
+            delay,
+            &refs,
+        ))
+        .unwrap();
+        (
+            vulns.into_iter().map(|v| v.cve_id).collect(),
+            gaps.into_iter().map(|g| g.reason).collect(),
+        )
+    }
+
+    fn zlib() -> Component {
+        make_component("zlib", "1.2.13", None)
+    }
+
+    #[test]
+    fn test_retries_a_server_error_twice() {
+        let (ids, gaps) = run(
+            vec![status(503), status(503), nvd_page(1, &["CVE-1"])],
+            &[zlib()],
+            Duration::ZERO,
+        );
+        assert_eq!(ids, ["CVE-1"]);
+        assert!(gaps.is_empty(), "{gaps:?}");
+    }
+
+    #[test]
+    fn test_gives_up_after_three_attempts() {
+        let (ids, gaps) = run(
+            vec![
+                status(503),
+                status(503),
+                status(503),
+                nvd_page(1, &["CVE-1"]),
+            ],
+            &[zlib()],
+            Duration::ZERO,
+        );
+        assert!(ids.is_empty());
+        assert_eq!(gaps, ["HTTP 503"]);
+    }
+
+    #[test]
+    fn test_client_errors_are_not_retried() {
+        let (ids, gaps) = run(
+            vec![status(404), nvd_page(1, &["CVE-1"])],
+            &[zlib()],
+            Duration::ZERO,
+        );
+        assert!(ids.is_empty());
+        assert_eq!(gaps, ["HTTP 404"]);
+    }
+
+    #[test]
+    fn test_unreadable_page_is_not_retried() {
+        let (ids, gaps) = run(
+            vec![response(200, "not json"), nvd_page(1, &["CVE-1"])],
+            &[zlib()],
+            Duration::ZERO,
+        );
+        assert!(ids.is_empty());
+        assert_eq!(gaps, ["unreadable response"]);
+    }
+
+    #[test]
+    fn test_connection_failures_are_retried_then_reported() {
+        // Nothing listens: every attempt fails to connect.
+        let (ids, gaps) = run(vec![], &[zlib()], Duration::ZERO);
+        assert!(ids.is_empty());
+        assert_eq!(gaps, ["could not connect"]);
+    }
+
+    #[test]
+    fn test_reads_pages_until_total_is_reached() {
+        let (ids, gaps) = run(
+            vec![
+                nvd_page(3, &["CVE-1", "CVE-2"]),
+                nvd_page(3, &["CVE-3"]),
+                nvd_page(3, &["CVE-EXTRA"]),
+            ],
+            &[zlib()],
+            Duration::ZERO,
+        );
+        assert_eq!(ids, ["CVE-1", "CVE-2", "CVE-3"]);
+        assert!(gaps.is_empty(), "{gaps:?}");
+    }
+
+    #[test]
+    fn test_page_cap_reports_truncation() {
+        let mut responses: Vec<String> = (0..MAX_PAGES)
+            .map(|i| nvd_page(1000, &[&format!("CVE-{i}")]))
+            .collect();
+        responses.push(nvd_page(1000, &["CVE-EXTRA"]));
+        let (ids, gaps) = run(responses, &[zlib()], Duration::ZERO);
+        assert_eq!(ids.len(), MAX_PAGES);
+        assert_eq!(gaps.len(), 1);
+        assert!(
+            gaps[0].starts_with("results truncated (5 of 1000"),
+            "{gaps:?}"
+        );
+    }
+
+    #[test]
+    fn test_component_without_version_is_not_queried() {
+        let (ids, gaps) = run(vec![], &[make_component("zlib", "", None)], Duration::ZERO);
+        assert!(ids.is_empty());
+        assert_eq!(gaps, ["no version in SBOM; not queried"]);
+    }
+
+    // The rate-limit delay is waited between requests, never before the first.
+    #[test]
+    fn test_delay_only_between_requests() {
+        let delay = Duration::from_millis(1500);
+        let start = std::time::Instant::now();
+        run(vec![nvd_page(0, &[])], &[zlib()], delay);
+        assert!(start.elapsed() < delay, "waited before the first request");
+
+        let start = std::time::Instant::now();
+        run(
+            vec![nvd_page(0, &[]), nvd_page(0, &[])],
+            &[zlib(), make_component("curl", "8.0.0", None)],
+            delay,
+        );
+        assert!(start.elapsed() >= delay, "no wait between requests");
+    }
+
+    #[test]
+    fn test_describe_error_omits_urls() {
+        assert_eq!(describe_error(&StatusError(404).into()), "HTTP 404");
+        assert_eq!(
+            describe_error(&anyhow::anyhow!("results truncated")),
+            "results truncated"
+        );
+    }
+
+    fn cve_json(json: serde_json::Value) -> NvdCve {
+        serde_json::from_value(json).unwrap()
+    }
+
+    #[test]
+    fn test_extract_description_prefers_english() {
+        let both = cve_json(serde_json::json!({"id": "CVE-1", "descriptions": [
+            {"lang": "es", "value": "hola"}, {"lang": "en", "value": "hello"}]}));
+        assert_eq!(extract_description(&both), "hello");
+        let spanish = cve_json(serde_json::json!({"id": "CVE-1", "descriptions": [
+            {"lang": "es", "value": "hola"}]}));
+        assert_eq!(extract_description(&spanish), "hola");
+        let none = cve_json(serde_json::json!({"id": "CVE-1"}));
+        assert_eq!(extract_description(&none), "");
+    }
+
+    #[test]
+    fn test_version_info_skips_entries_that_are_not_vulnerable() {
+        let mut cve = openssl_cve(
+            "cpe:2.3:a:openssl:openssl:*:*:*:*:*:*:*:*",
+            Some("3.0.0"),
+            Some("3.0.9"),
+        );
+        cve.configurations[0].nodes[0].cpe_match[0].vulnerable = false;
+        let (affected, fixed) =
+            extract_version_info(&cve, &make_component("openssl", "3.0.8", None));
+        assert!(affected.ranges.is_empty());
+        assert_eq!(fixed, None);
+    }
+
+    // A single range that cannot be compared may still be ours: its fix is named.
+    #[test]
+    fn test_version_info_names_the_fix_of_a_lone_uncomparable_range() {
+        let cve = openssl_cve(
+            "cpe:2.3:a:openssl:openssl:*:*:*:*:*:*:*:*",
+            Some("1.0.1"),
+            Some("2.4.x"),
+        );
+        let (_, fixed) = extract_version_info(&cve, &make_component("openssl", "3.0.8", None));
+        assert_eq!(fixed.as_deref(), Some("2.4.x"));
+    }
+
+    // With its own CPE, a component needs both vendor and product to match.
+    #[test]
+    fn test_component_cpe_needs_vendor_and_product() {
+        let comp = make_component(
+            "openssl",
+            "3.0.8",
+            Some("cpe:2.3:a:openssl:openssl:3.0.8:*:*:*:*:*:*:*"),
+        );
+        assert_eq!(
+            cpe_matches_component("cpe:2.3:a:openssl:libressl:*:*:*:*:*:*:*:*", &comp),
+            CpeMatch::None
+        );
+        assert_eq!(
+            cpe_matches_component("cpe:2.3:a:other_vendor:openssl:*:*:*:*:*:*:*:*", &comp),
+            CpeMatch::None
+        );
+        assert_eq!(
+            cpe_matches_component("cpe:2.3:a:openssl:openssl:*:*:*:*:*:*:*:*", &comp),
+            CpeMatch::Exact
+        );
     }
 }
