@@ -606,7 +606,7 @@ mod tests {
         assert!(!out.contains("unconfirmed"));
         assert!(!out.contains("Unverified:"));
         assert!(!out.contains("Offline scan"));
-        assert!(err.contains("DISCLAIMER"));
+        assert_eq!(err.matches("DISCLAIMER").count(), 1, "printed once");
         assert!(!out.contains("DISCLAIMER"));
     }
 

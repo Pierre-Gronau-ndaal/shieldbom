@@ -1605,4 +1605,26 @@ mod tests {
             CpeMatch::Exact
         );
     }
+
+    // A wildcard CPE version with no range covers every version of the product.
+    #[test]
+    fn test_wildcard_cpe_without_range_is_confirmed() {
+        let cve = openssl_cve("cpe:2.3:a:openssl:openssl:*:*:*:*:*:*:*:*", None, None);
+        let comp = make_component("openssl", "3.0.8", None);
+        assert_eq!(affects_component(&cve, &comp), Applicability::Confirmed);
+    }
+
+    #[test]
+    fn test_version_info_shows_the_affected_range() {
+        let cve = openssl_cve(
+            "cpe:2.3:a:openssl:openssl:*:*:*:*:*:*:*:*",
+            Some("3.0.0"),
+            Some("3.0.9"),
+        );
+        let (affected, fixed) =
+            extract_version_info(&cve, &make_component("openssl", "3.0.8", None));
+        assert!(affected.display.contains("3.0.0"), "{}", affected.display);
+        assert!(affected.display.contains("3.0.9"), "{}", affected.display);
+        assert_eq!(fixed.as_deref(), Some("3.0.9"));
+    }
 }
