@@ -1,6 +1,6 @@
 # Guida alla risoluzione dei problemi di bomscan
 
-Questa guida aiuta a trovare e correggere i guasti di bomscan 0.3.8: lo
+Questa guida aiuta a trovare e correggere i guasti di bomscan 0.3.9: lo
 strumento da riga di comando `bomscan` e l'API HTTP `bomscan-server`. Ogni voce
 indica il sintomo (il messaggio visibile), la causa e il rimedio. I messaggi
 sono copiati dal codice sorgente.
@@ -513,26 +513,27 @@ database vecchio non contiene le nuove vulnerabilità.
 3. Usare `--allow-stale` solo se si accetta che le nuove vulnerabilità manchino
    dal risultato. Documentare questa decisione.
 
-### L'aggiornamento segnala errori per alcune fonti
+### L'aggiornamento è incompleto
 
-**Sintomo:** `bomscan db update` mostra righe come `network error: <detail>`,
-`HTTP <code>`, `parse error: <detail>` o
-`skipped (response too large or parse error)`, ma termina con
-`Database updated successfully.`
+**Sintomo:** `bomscan db update` mostra righe come `FAILED: request timed out`,
+`FAILED: HTTP <code>` o `FAILED: results truncated (more than 10 result pages)`,
+poi `Warning: UPDATE INCOMPLETE` con l'elenco dei pacchetti non riusciti, e
+termina con il codice di uscita 2.
 
-**Causa:** L'aggiornamento invia una serie di interrogazioni a OSV.dev. Se
-un'interrogazione non riesce, bomscan mostra l'errore e passa alla successiva.
-Alla fine scrive l'ora attuale in `last_updated`, anche se alcune interrogazioni
-non sono riuscite. Un database appena aggiornato può quindi essere incompleto.
+**Causa:** Almeno un pacchetto iniziale non è stato scaricato fino all'ultima
+pagina dei risultati. bomscan conserva gli avvisi letti, ma non modifica
+`last_updated`: `bomscan db info` mostra la data precedente in `Last updated` e
+i pacchetti non riusciti in `Seed packages`. Una rete lenta può causare timeout:
+ogni richiesta ha 30 secondi.
 
 **Rimedio:**
 
-1. Leggere tutte le righe dell'output dell'aggiornamento.
-2. Se una riga indica `network error` o `HTTP`, correggere il problema di rete
-   (vedere
+1. Leggere l'elenco dei pacchetti non riusciti.
+2. Se un motivo è `could not connect`, `request timed out` o `HTTP`, correggere
+   il problema di rete (vedere
    [OSV.dev o NVD non è raggiungibile](#osvdev-o-nvd-non-%C3%A8-raggiungibile)).
 3. Eseguire di nuovo `bomscan db update`.
-4. Verificare che `bomscan db info` indichi un numero di record maggiore di 0.
+4. Verificare che `bomscan db info` mostri `(complete)` dopo `Last attempt`.
 
 > **AVVISO:** Il database offline copre meno di un'analisi online. I componenti
 > che non sono nel database non danno risultati. Un risultato offline pulito non

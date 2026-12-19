@@ -80,12 +80,14 @@ The PlantUML rendering of the same view is
 ## Scenario 4: air-gapped transfer
 
 1. On a host with internet access, `bomscan db update` queries OSV.dev for a
-   fixed list of seed packages and ecosystems and writes `vuln.db`.
+   fixed list of seed packages, follows every result page and writes `vuln.db`
+   in one transaction. It moves `last_updated` only when every package was
+   fetched completely, and exits with code 2 otherwise.
 2. `bomscan db export OUTPUT` copies the database and prints record counts.
 3. The file is moved to the air-gapped host.
 4. `bomscan db import FILE` checks that the file is a SQLite database with the
-   `vulnerabilities` and `metadata` tables, then copies it to
-   `~/.bomscan/vuln.db`.
+   `vulnerabilities` and `metadata` tables and a schema version it can read,
+   then copies it to `~/.bomscan/vuln.db`.
 5. `bomscan scan FILE --offline` uses the imported database (scenario 2).
 
 ## References

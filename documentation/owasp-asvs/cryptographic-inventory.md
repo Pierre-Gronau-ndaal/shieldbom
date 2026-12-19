@@ -7,7 +7,7 @@ and its clients only.
 > updated: 2026-12-16T05:00:00Z · Owner: bomscan maintainers · Source state:
 > commit `d22ef42`, `Cargo.lock` of that commit.
 
-This inventory lists every place where bomscan 0.3.8 uses cryptography or
+This inventory lists every place where bomscan 0.3.9 uses cryptography or
 cryptographic randomness. It is derived from the source code and `Cargo.lock`,
 not from documentation. bomscan itself implements no cryptographic algorithm; it
 uses the crates named below.

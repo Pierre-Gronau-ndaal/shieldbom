@@ -4,7 +4,7 @@ English, [Deutsch](Administrator_Guide.de.md),
 [Français](Administrator_Guide.fr.md), [Español](Administrator_Guide.es.md),
 [Italiano](Administrator_Guide.it.md)
 
-This guide shows how to build, install, configure and operate bomscan 0.3.8. It
+This guide shows how to build, install, configure and operate bomscan 0.3.9. It
 covers the `bomscan` command and the `bomscan-server` HTTP API. It also covers
 backup, recovery and the management of API keys.
 
@@ -97,7 +97,7 @@ environment variable. If `HOME` is not set, these commands fail. On Windows, set
    ./target/release/bomscan --version
    ```
 
-4. Make sure that the output is `bomscan 0.3.8`.
+4. Make sure that the output is `bomscan 0.3.9`.
 
 5. Optional: install the binary in `$HOME/.cargo/bin`:
 
@@ -145,7 +145,7 @@ To download and verify the prebuilt binary:
 1. Set the version and the target triple of the host:
 
    ```bash
-   version=0.3.8
+   version=0.3.9
    target=x86_64-unknown-linux-musl
    base="https://gitlab.com/vPierre/ndaal_public_bomscan/-/releases/v${version}/downloads"
    ```
@@ -244,7 +244,7 @@ To change the address or the port, you must change the source code.
 
 ### Configuration files
 
-`bomscan init` writes `bomscan.toml`. In version 0.3.8, `bomscan` does not read
+`bomscan init` writes `bomscan.toml`. In version 0.3.9, `bomscan` does not read
 this file. All settings come from options and environment variables.
 
 ### Default server of the command
@@ -468,11 +468,13 @@ Do these steps on a host with a network connection to `api.osv.dev`:
    bomscan db info
    ```
 
-3. Make sure that the line `Last updated:` shows the current date.
+3. Make sure that the line `Last updated:` shows the current date and that the
+   line `Last attempt:` ends with `(complete)`.
 
-`db update` writes the date of the update also if some queries fail. Read the
-errors on stderr after each update. For a schedule, run `db update` at least one
-time each week.
+`db update` changes `Last updated:` only when every seed package was fetched
+completely. Otherwise it lists the failed packages on stderr and exits with code
+2, so a scheduled job can detect it. For a schedule, run `db update` at least
+one time each week.
 
 ### Move the vulnerability data to an isolated host
 

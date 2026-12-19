@@ -108,7 +108,7 @@ Download the binary for your target and the checksum list, verify the binary and
 run it:
 
 ```bash
-version=0.3.8
+version=0.3.9
 target=x86_64-unknown-linux-musl
 base="https://gitlab.com/vPierre/ndaal_public_bomscan/-/releases/v${version}/downloads"
 curl -fLO "${base}/bomscan-${version}-${target}"
@@ -381,9 +381,10 @@ the badge say so instead of showing a clean result. Treat a clean offline result
 as "nothing found in the snapshot", not as a complete scan.
 
 `bomscan db update` fills `~/.bomscan/vuln.db` from OSV.dev with a fixed list of
-seed packages and ecosystem queries. It is not a full copy of OSV.dev or NVD. An
-offline scan refuses a database that is 30 days old or older unless you pass
-`--allow-stale`.
+seed packages. It is not a full copy of OSV.dev or NVD. If a package cannot be
+fetched completely, the update lists it, exits with code 2 and keeps the date of
+the last complete update. An offline scan refuses a database that is 30 days old
+or older unless you pass `--allow-stale`.
 
 ```bash
 bomscan db update

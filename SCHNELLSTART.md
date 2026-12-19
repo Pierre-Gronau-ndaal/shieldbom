@@ -55,7 +55,7 @@ statt `./target/release/bomscan` ausführen.
 
 - Das vorgefertigte Binärprogramm aus dem GitLab-Release herunterladen und mit
   `sha256sum -c` (Linux) oder `shasum -a 256 -c` (macOS) gegen
-  `bomscan-0.3.8-SHA256SUMS.txt` prüfen. Der Abschnitt Installation im LIESMICH
+  `bomscan-0.3.9-SHA256SUMS.txt` prüfen. Der Abschnitt Installation im LIESMICH
   zeigt die Befehle.
 
 ## Installation prüfen
@@ -66,7 +66,7 @@ Die Version anzeigen:
 ./target/release/bomscan --version
 ```
 
-Der Befehl gibt den Namen und die Version aus, zum Beispiel `bomscan 0.3.8`.
+Der Befehl gibt den Namen und die Version aus, zum Beispiel `bomscan 0.3.9`.
 
 ## Erste Schritte
 

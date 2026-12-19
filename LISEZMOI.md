@@ -116,7 +116,7 @@ Télécharger le binaire de la cible et la liste des sommes, vérifier le binair
 puis l'exécuter :
 
 ```bash
-version=0.3.8
+version=0.3.9
 target=x86_64-unknown-linux-musl
 base="https://gitlab.com/vPierre/ndaal_public_bomscan/-/releases/v${version}/downloads"
 curl -fLO "${base}/bomscan-${version}-${target}"
@@ -405,9 +405,11 @@ résultat propre. Un résultat hors ligne propre signifie « rien trouvé dans
 l'instantané », pas « analyse complète ».
 
 `bomscan db update` remplit `~/.bomscan/vuln.db` depuis OSV.dev avec une liste
-fixe de paquets de départ et de requêtes par écosystème. Ce n'est pas une copie
-complète d'OSV.dev ni de NVD. Une analyse hors ligne refuse une base âgée de 30
-jours ou plus, sauf avec `--allow-stale`.
+fixe de paquets de départ. Ce n'est pas une copie complète d'OSV.dev ni de NVD.
+Si un paquet ne peut pas être récupéré en entier, la mise à jour le signale, se
+termine avec le code de sortie 2 et garde la date de la dernière mise à jour
+complète. Une analyse hors ligne refuse une base âgée de 30 jours ou plus, sauf
+avec `--allow-stale`.
 
 ```bash
 bomscan db update

@@ -5,7 +5,7 @@ Français, [Español](Administrator_Guide.es.md),
 [Italiano](Administrator_Guide.it.md)
 
 Ce guide décrit la compilation, l'installation, la configuration et
-l'exploitation de bomscan 0.3.8. Il couvre la commande `bomscan` et l'API HTTP
+l'exploitation de bomscan 0.3.9. Il couvre la commande `bomscan` et l'API HTTP
 `bomscan-server`. Il couvre aussi la sauvegarde, la restauration et la gestion
 des clés d'API.
 
@@ -102,7 +102,7 @@ Windows, définir `HOME` avant de les utiliser.
    ./target/release/bomscan --version
    ```
 
-4. Vérifier que la sortie est `bomscan 0.3.8`.
+4. Vérifier que la sortie est `bomscan 0.3.9`.
 
 5. Facultatif : installer le binaire dans `$HOME/.cargo/bin` :
 
@@ -150,7 +150,7 @@ Pour télécharger et vérifier le binaire précompilé :
 1. Définir la version et le triplet cible de l'hôte :
 
    ```bash
-   version=0.3.8
+   version=0.3.9
    target=x86_64-unknown-linux-musl
    base="https://gitlab.com/vPierre/ndaal_public_bomscan/-/releases/v${version}/downloads"
    ```
@@ -251,7 +251,7 @@ Pour changer l'adresse ou le port, il faut modifier le code source.
 
 ### Fichiers de configuration
 
-`bomscan init` écrit `bomscan.toml`. En version 0.3.8, `bomscan` ne lit pas ce
+`bomscan init` écrit `bomscan.toml`. En version 0.3.9, `bomscan` ne lit pas ce
 fichier. Tous les réglages viennent des options et des variables
 d'environnement.
 
@@ -486,11 +486,13 @@ Effectuer ces étapes sur un hôte avec une connexion réseau vers `api.osv.dev`
    bomscan db info
    ```
 
-3. Vérifier que la ligne `Last updated:` affiche la date du jour.
+3. Vérifier que la ligne `Last updated:` affiche la date du jour et que la ligne
+   `Last attempt:` se termine par `(complete)`.
 
-`db update` écrit la date de mise à jour même si certaines requêtes échouent.
-Lire les erreurs sur stderr après chaque mise à jour. Comme calendrier, lancer
-`db update` au moins une fois par semaine.
+`db update` ne modifie `Last updated:` que si chaque paquet de départ a été
+récupéré en entier. Sinon, il liste les paquets en échec sur stderr et se
+termine avec le code de sortie 2, ce qu'une tâche planifiée peut détecter. Comme
+calendrier, lancer `db update` au moins une fois par semaine.
 
 ### Transférer les données de vulnérabilités vers un hôte isolé
 

@@ -8,6 +8,41 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Fixed
+
+- `db update` no longer reports an incomplete update as a success (threat model
+  FIND-19, arc42 R5). Each seed package is fetched to its last OSV result page
+  (at most 10). `last_updated` moves only when every package was fetched
+  completely; otherwise the command lists the failed packages and exits with
+  code 2, and the 30-day check of `scan --offline` still sees the earlier date.
+  All results are written in one transaction.
+- `db update` no longer sends the nine per-ecosystem queries: OSV.dev answers
+  them with `HTTP 400 invalid query`, so they never added data.
+- Offline findings get a severity again: OSV gives `CVSS_V3` as a vector string,
+  which was parsed as a number and always gave `UNKNOWN`.
+- The offline lookup matches a PURL to its own package only (arc42 R6): the
+  `LIKE 'prefix%'` match made `pkg:cargo/serde` return `serde_json` advisories.
+  Only components without a PURL are matched by name, so npm `requests` no
+  longer matches PyPI `requests`. The match ignores ASCII case, and PyPI names
+  are compared in their PEP 503 form (`typing_extensions` matches OSV's
+  `typing-extensions`).
+- The offline lookup evaluates OSV version ranges. Advisories without a version
+  list (most crates.io and Go entries) matched every version before. A version
+  outside all `SEMVER` ranges is now not reported; `ECOSYSTEM` ranges only add
+  findings, and missing or unreadable range data still reports the advisory.
+
+### Changed
+
+- Bump the workspace version to 0.3.9.
+- The local database has a schema version (`PRAGMA user_version`, now 2). It
+  adds the `ranges` column and a `coverage` table per seed package. `db update`
+  migrates an older database in place; `scan --offline`, `db info` and
+  `db import` read an older one as it is and refuse a newer one.
+- `db info` shows the schema version, the last attempt with its result and the
+  seed packages that failed.
+- Database connections wait up to 30 seconds for a lock held by another bomscan
+  process instead of failing at once.
+
 ## [0.3.8] - 2026-12-17
 
 Writes every file through a cap-std directory capability: `init`, `--badge`,

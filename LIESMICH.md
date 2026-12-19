@@ -116,7 +116,7 @@ Das Binärprogramm für das eigene Ziel und die Prüfsummenliste herunterladen, 
 Binärprogramm prüfen und starten:
 
 ```bash
-version=0.3.8
+version=0.3.9
 target=x86_64-unknown-linux-musl
 base="https://gitlab.com/vPierre/ndaal_public_bomscan/-/releases/v${version}/downloads"
 curl -fLO "${base}/bomscan-${version}-${target}"
@@ -403,9 +403,11 @@ zu zeigen. Ein sauberes Offline-Ergebnis bedeutet „nichts im Snapshot gefunden
 nicht „vollständiger Scan“.
 
 `bomscan db update` füllt `~/.bomscan/vuln.db` aus OSV.dev mit einer festen
-Liste von Startpaketen und Ökosystem-Abfragen. Es ist keine vollständige Kopie
-von OSV.dev oder NVD. Ein Offline-Scan lehnt eine Datenbank ab, die 30 Tage oder
-älter ist, außer mit `--allow-stale`.
+Liste von Startpaketen. Es ist keine vollständige Kopie von OSV.dev oder NVD.
+Kann ein Paket nicht vollständig abgerufen werden, nennt die Aktualisierung es,
+endet mit Exit-Code 2 und behält das Datum der letzten vollständigen
+Aktualisierung. Ein Offline-Scan lehnt eine Datenbank ab, die 30 Tage oder älter
+ist, außer mit `--allow-stale`.
 
 ```bash
 bomscan db update

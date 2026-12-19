@@ -113,7 +113,7 @@ Scaricare il binario per il proprio target e l'elenco dei checksum, verificare
 il binario ed eseguirlo:
 
 ```bash
-version=0.3.8
+version=0.3.9
 target=x86_64-unknown-linux-musl
 base="https://gitlab.com/vPierre/ndaal_public_bomscan/-/releases/v${version}/downloads"
 curl -fLO "${base}/bomscan-${version}-${target}"
@@ -398,9 +398,11 @@ badge lo indicano invece di mostrare un risultato pulito. Un risultato offline
 pulito significa «nulla trovato nell'istantanea», non «analisi completa».
 
 `bomscan db update` riempie `~/.bomscan/vuln.db` da OSV.dev con un elenco fisso
-di pacchetti iniziali e di richieste per ecosistema. Non è una copia completa di
-OSV.dev né di NVD. Un'analisi offline rifiuta un database vecchio di 30 giorni o
-più, salvo con `--allow-stale`.
+di pacchetti iniziali. Non è una copia completa di OSV.dev né di NVD. Se un
+pacchetto non può essere scaricato per intero, l'aggiornamento lo segnala,
+termina con il codice di uscita 2 e mantiene la data dell'ultimo aggiornamento
+completo. Un'analisi offline rifiuta un database vecchio di 30 giorni o più,
+salvo con `--allow-stale`.
 
 ```bash
 bomscan db update

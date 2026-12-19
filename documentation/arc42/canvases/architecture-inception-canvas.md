@@ -5,7 +5,7 @@ The framing of bomscan on one page. Template:
 content is reconstructed from the existing code, not from an inception workshop.
 Keep this file in sync with the `.drawio`, `.svg` and `.png` siblings.
 
-> System: bomscan · Version: 0.3.8 · Date: 2026-12-16
+> System: bomscan · Version: 0.3.9 · Date: 2026-12-16
 
 ## Goals
 

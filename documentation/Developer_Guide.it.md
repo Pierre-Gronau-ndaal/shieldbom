@@ -8,7 +8,7 @@ per eseguirli.
 ## Panoramica dell'architettura
 
 bomscan è un workspace Rust con tre crate membri. Il file `Cargo.toml` nella
-radice fissa la versione comune (0.3.8), l'edizione (2021), la licenza e tutte
+radice fissa la versione comune (0.3.9), l'edizione (2021), la licenza e tutte
 le versioni delle dipendenze in `[workspace.dependencies]`. I crate membri le
 ereditano con `workspace = true`.
 

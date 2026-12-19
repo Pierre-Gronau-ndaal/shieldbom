@@ -1,6 +1,6 @@
 # bomscan-Handbuch zur Fehlerbehebung
 
-Dieses Handbuch hilft beim Finden und Beheben von Fehlern in bomscan 0.3.8: dem
+Dieses Handbuch hilft beim Finden und Beheben von Fehlern in bomscan 0.3.9: dem
 Kommandozeilenwerkzeug `bomscan` und der HTTP-API `bomscan-server`. Jeder
 Eintrag nennt das Symptom (die sichtbare Meldung), die Ursache und die Abhilfe.
 Die Meldungen stammen wörtlich aus dem Quellcode.
@@ -512,27 +512,30 @@ der Vergangenheit. Eine alte Datenbank enthält keine neuen Schwachstellen.
 3. `--allow-stale` nur verwenden, wenn akzeptiert ist, dass neue Schwachstellen
    im Ergebnis fehlen. Diese Entscheidung dokumentieren.
 
-### Die Aktualisierung meldet Fehler für einige Quellen
+### Die Aktualisierung ist unvollständig
 
-**Symptom:** `bomscan db update` zeigt Zeilen wie `network error: <detail>`,
-`HTTP <code>`, `parse error: <detail>` oder
-`skipped (response too large or parse error)`, endet aber mit
-`Database updated successfully.`
+**Symptom:** `bomscan db update` zeigt Zeilen wie `FAILED: request timed out`,
+`FAILED: HTTP <code>` oder
+`FAILED: results truncated (more than 10 result pages)`, danach
+`Warning: UPDATE INCOMPLETE` mit der Liste der fehlgeschlagenen Pakete, und
+endet mit Exit-Code 2.
 
-**Ursache:** Die Aktualisierung sendet eine Reihe von Abfragen an OSV.dev.
-Scheitert eine Abfrage, zeigt bomscan den Fehler und fährt mit der nächsten
-Abfrage fort. Am Ende schreibt es die aktuelle Zeit als `last_updated`, auch
-wenn Abfragen gescheitert sind. Eine neue Datenbank kann daher unvollständig
-sein.
+**Ursache:** Mindestens ein Startpaket konnte nicht bis zur letzten
+Ergebnisseite abgerufen werden. bomscan behält die gelesenen Meldungen, ändert
+aber `last_updated` nicht: `bomscan db info` zeigt unter `Last updated` das
+frühere Datum und unter `Seed packages` die fehlgeschlagenen Pakete. Ein
+langsames Netzwerk kann Zeitüberschreitungen verursachen: Jede Anfrage hat 30
+Sekunden.
 
 **Abhilfe:**
 
-1. Alle Zeilen der Ausgabe der Aktualisierung lesen.
-2. Zeigt eine Zeile `network error` oder `HTTP`, das Netzwerkproblem beheben
-   (siehe
+1. Die Liste der fehlgeschlagenen Pakete lesen.
+2. Ist ein Grund `could not connect`, `request timed out` oder `HTTP`, das
+   Netzwerkproblem beheben (siehe
    [OSV.dev oder NVD ist nicht erreichbar](#osvdev-oder-nvd-ist-nicht-erreichbar)).
 3. `bomscan db update` erneut ausführen.
-4. Prüfen, dass die Anzahl der Datensätze in `bomscan db info` nicht 0 ist.
+4. Prüfen, dass `bomscan db info` nach `Last attempt` den Wert `(complete)`
+   zeigt.
 
 > **HINWEIS:** Die Offline-Datenbank deckt weniger ab als ein Online-Scan.
 > Komponenten, die nicht in der Datenbank stehen, ergeben keine Befunde. Ein

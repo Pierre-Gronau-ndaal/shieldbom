@@ -123,7 +123,7 @@ dependencies = [
 
 [[package]]
 name = "bomscan"
-version = "0.3.8"
+version = "0.3.9"
 dependencies = [
  "anyhow",
  "bomscan-core",
@@ -151,7 +151,7 @@ dependencies = [
 
 [[package]]
 name = "bomscan-core"
-version = "0.3.8"
+version = "0.3.9"
 dependencies = [
  "anyhow",
  "cap-std",
