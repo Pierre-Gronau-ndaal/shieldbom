@@ -8,6 +8,10 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Changed
+
+- Bump the workspace version to 0.3.9.
+
 ## [0.3.8] - 2026-12-17
 
 Writes every file through a cap-std directory capability: `init`, `--badge`,

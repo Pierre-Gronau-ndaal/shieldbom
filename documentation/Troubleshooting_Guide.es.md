@@ -1,6 +1,6 @@
 # Guía de solución de problemas de bomscan
 
-Esta guía ayuda a encontrar y corregir fallos de bomscan 0.3.8: la herramienta
+Esta guía ayuda a encontrar y corregir fallos de bomscan 0.3.9: la herramienta
 de línea de comandos `bomscan` y la API HTTP `bomscan-server`. Cada entrada
 indica el síntoma (el mensaje visible), la causa y el remedio. Los mensajes
 están copiados del código fuente.

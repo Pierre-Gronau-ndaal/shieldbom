@@ -5,7 +5,7 @@
 Italiano
 
 Questa guida descrive la compilazione, l'installazione, la configurazione e
-l'esercizio di bomscan 0.3.8. Copre il comando `bomscan` e l'API HTTP
+l'esercizio di bomscan 0.3.9. Copre il comando `bomscan` e l'API HTTP
 `bomscan-server`. Copre anche il backup, il ripristino e la gestione delle
 chiavi API.
 
@@ -101,7 +101,7 @@ impostare `HOME` prima di usarli.
    ./target/release/bomscan --version
    ```
 
-4. Verificare che l'output sia `bomscan 0.3.8`.
+4. Verificare che l'output sia `bomscan 0.3.9`.
 
 5. Facoltativo: installare il binario in `$HOME/.cargo/bin`:
 
@@ -149,7 +149,7 @@ Per scaricare e verificare il binario precompilato:
 1. Impostare la versione e la tripletta di destinazione dell'host:
 
    ```bash
-   version=0.3.8
+   version=0.3.9
    target=x86_64-unknown-linux-musl
    base="https://gitlab.com/vPierre/ndaal_public_bomscan/-/releases/v${version}/downloads"
    ```
@@ -249,7 +249,7 @@ Per cambiare l'indirizzo o la porta bisogna modificare il codice sorgente.
 
 ### File di configurazione
 
-`bomscan init` scrive `bomscan.toml`. Nella versione 0.3.8, `bomscan` non legge
+`bomscan init` scrive `bomscan.toml`. Nella versione 0.3.9, `bomscan` non legge
 questo file. Tutte le impostazioni vengono dalle opzioni e dalle variabili
 d'ambiente.
 

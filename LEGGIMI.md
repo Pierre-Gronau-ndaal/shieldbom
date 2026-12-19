@@ -113,7 +113,7 @@ Scaricare il binario per il proprio target e l'elenco dei checksum, verificare
 il binario ed eseguirlo:
 
 ```bash
-version=0.3.8
+version=0.3.9
 target=x86_64-unknown-linux-musl
 base="https://gitlab.com/vPierre/ndaal_public_bomscan/-/releases/v${version}/downloads"
 curl -fLO "${base}/bomscan-${version}-${target}"

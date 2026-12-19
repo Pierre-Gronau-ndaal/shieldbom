@@ -5,7 +5,7 @@ English | [Deutsch](User_Guide.de.md) | [Français](User_Guide.fr.md) |
 
 This guide shows how to scan an SBOM with the `bomscan` command and how to read
 the results. It also shows how to stop a CI pipeline with the exit code and how
-to send scans to a `bomscan-server`. The guide applies to bomscan 0.3.8.
+to send scans to a `bomscan-server`. The guide applies to bomscan 0.3.9.
 
 For every option, default value and API field, see the
 [reference](../REFERENCE.md). To install and operate the server, see the
@@ -73,7 +73,7 @@ CISA KEV catalog.
    The output is similar to:
 
    ```text
-   bomscan 0.3.8
+   bomscan 0.3.9
    ```
 
 ## Validate an SBOM file
@@ -402,7 +402,7 @@ current directory.
 If a file exists, `init` stops with an error. To replace the file, add
 `--force`.
 
-> **NOTICE:** In bomscan 0.3.8, the `scan` command does not read `bomscan.toml`.
+> **NOTICE:** In bomscan 0.3.9, the `scan` command does not read `bomscan.toml`.
 > Give the options on the command line.
 
 ## Use the server API
