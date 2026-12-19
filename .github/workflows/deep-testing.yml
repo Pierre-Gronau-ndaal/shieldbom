@@ -80,10 +80,17 @@ jobs:
         working-directory: crates/bomscan-core/afl
         run: cargo afl config --build --force && cargo afl build
       - name: test-fuzz corpus capture and a short run per wrapper
+        # cargo-test-fuzz 8 takes the target as a positional argument (no
+        # --target); --exit-code turns off the UI and exits 0 when the time
+        # limit is reached. The runner has no CPU governor and no core_pattern
+        # AFL++ would accept, so those checks are skipped.
+        env:
+          AFL_SKIP_CPUFREQ: "1"
+          AFL_I_DONT_CARE_ABOUT_MISSING_CRASHES: "1"
         run: |
           cargo test -p bomscan-core --lib parser::tests::test_fuzz_wrappers
           for t in tf_cyclonedx_json tf_cyclonedx_xml tf_spdx_json tf_spdx_tag_value; do
-            cargo test-fuzz -p bomscan-core --exact --target "$t" --max-total-time 60
+            cargo test-fuzz -p bomscan-core --exact --exit-code --max-total-time 60 "parser::fuzz_drive::$t"
           done
 
   kani:
