@@ -17,14 +17,14 @@ request. The slow and deep layers at the top run every night or by hand.
 
 | §   | Layer                     | Tool                      | Inventory                      | Runs in CI                         |
 | --- | ------------------------- | ------------------------- | ------------------------------ | ---------------------------------- |
-| §1  | Unit and integration      | `cargo test`              | 341 tests                      | `ci.yml`, job `test`               |
+| §1  | Unit and integration      | `cargo test`              | 601 tests                      | `ci.yml`, job `test`               |
 | §2  | Property-based            | proptest                  | 26 properties in 3 files       | `ci.yml`; `deep-testing.yml` sweep |
 | §3  | Live known-answer         | `cargo test -- --ignored` | 4 tests                        | no                                 |
 | §4  | Benchmarks                | criterion                 | 3 groups in 1 file             | no                                 |
 | §5  | Fuzzing                   | 4 engines                 | 4 targets per engine           | `deep-testing.yml`                 |
 | §6  | Model checking            | Kani 0.68.0               | 4 proofs                       | `deep-testing.yml`, job `kani`     |
 | §7  | Undefined behavior        | Miri                      | 3 pure modules                 | `deep-testing.yml`, job `miri`     |
-| §8  | Mutation testing          | cargo-mutants             | `bomscan-core`, score 99 %     | `deep-testing.yml`, job `mutants`  |
+| §8  | Mutation testing          | cargo-mutants             | `bomscan-core`, floor 90 %     | `deep-testing.yml`, job `mutants`  |
 | §9  | HTTP API contract         | Bruno                     | 32 requests, 100 assertions    | `ci.yml`, job `bruno`              |
 | §10 | Report rendering and a11y | Playwright with axe-core  | 30 tests in 3 browsers         | `ci.yml`, job `playwright`         |
 | §11 | Shell scripts             | bash -n, ShellCheck, bats | 3 scripts, 183 bats tests      | `ci.yml`, job `shell`              |
@@ -64,7 +64,8 @@ run offline.
 ### Pass criterion
 
 Both commands exit with code 0. Each `test result:` line shows `0 failed`. The
-ignored count is 4: these are the live tests of §3.
+ignored count is 6: the 4 live tests of §3 and the 2 live self-update tests in
+`crates/bomscan-cli/tests/updater_live.rs`.
 
 ### CI
 
@@ -72,14 +73,19 @@ ignored count is 4: these are the live tests of §3.
 
 ### Inventory
 
-| Crate            | Location                    | Tests |
-| ---------------- | --------------------------- | ----- |
-| `bomscan-core`   | `src/` modules              | 325   |
-| `bomscan` (CLI)  | `src/cli.rs`, `src/init.rs` | 8     |
-| `bomscan-server` | `src/`                      | 8     |
+| Crate            | Location                                                                                                          | Tests |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------- | ----- |
+| `bomscan-core`   | `src/` modules                                                                                                    | 445   |
+| `bomscan-core`   | `tests/capfs_boundary.rs`, `tests/db_home.rs`, `tests/test_path_security.rs`                                      | 64    |
+| `bomscan` (CLI)  | `src/` (library and binary)                                                                                       | 45    |
+| `bomscan` (CLI)  | `tests/capfs_cli.rs`, `offline_db_cli.rs`, `self_update_is_mandatory.rs`, `update_cli.rs`, `updater_transport.rs` | 39    |
+| `bomscan-server` | `src/`                                                                                                            | 8     |
 
-The 325 tests of `bomscan-core` include 8 tests that the `test_fuzz` attribute
-generates for the 4 test-fuzz wrappers of §5.4.
+The 445 tests in the modules of `bomscan-core` include 8 tests that the
+`test_fuzz` attribute generates for the 4 test-fuzz wrappers of §5.4. The
+OSV.dev, NVD and CISA KEV client tests answer from a local HTTP server
+(`vuln::test_http`), so they also run offline. The 26 proptest properties of §2
+and the ignored live tests of §3 are not in this table.
 
 The workspace has no documentation tests yet. The `--doc` pass runs and reports
 0 tests. Keep the pass, so that a new documentation example is tested.
@@ -360,7 +366,7 @@ cargo-fuzz writes a crash input to `crates/bomscan-core/fuzz/artifacts/`.
 1. Install cargo-afl.
 
    ```bash
-   cargo install cargo-afl --locked
+   cargo install cargo-afl --version 0.18.2 --locked
    ```
 
 2. Go to the AFL++ workspace.
@@ -372,7 +378,7 @@ cargo-fuzz writes a crash input to `crates/bomscan-core/fuzz/artifacts/`.
 3. Build AFL++ and the targets. This is the step that the nightly job does.
 
    ```bash
-   cargo afl config --build && cargo afl build
+   cargo afl config --build --force && cargo afl build
    ```
 
 4. Fuzz one target from the shared seed corpus. Stop the run with Ctrl+C.
@@ -405,7 +411,7 @@ dev-dependency (8.1.1).
 3. Fuzz each wrapper for 60 seconds, as the nightly job does.
 
    ```bash
-   for t in tf_cyclonedx_json tf_cyclonedx_xml tf_spdx_json tf_spdx_tag_value; do cargo test-fuzz -p bomscan-core --exact --target "$t" --max-total-time 60; done
+   for t in tf_cyclonedx_json tf_cyclonedx_xml tf_spdx_json tf_spdx_tag_value; do cargo test-fuzz -p bomscan-core --exact --exit-code --max-total-time 60 "parser::fuzz_drive::$t"; done
    ```
 
 ## §6 Model checking with Kani
@@ -579,10 +585,20 @@ and fails below 90 %. The job uploads `mutants.out/` as the artifact
 - the Kani proofs (`proofs::`), because only `cargo kani` runs them;
 - the fuzz bodies (`fuzz_drive::`), because their only check is "no panic".
 
-The last measured score is 99 % on `version.rs`, `parser/mod.rs` and
-`license/mod.rs` of `bomscan-core`: 109 mutants, 98 caught, 0 missed, 1 timeout
-and 10 unviable. The timeout mutant makes a loop run forever, so the tests hang
-on it. This counts as detection.
+The nightly run of 2026-12-19 on commit `7fd92fb` measured 76 % on the whole of
+`bomscan-core`: 787 mutants, 538 caught, 167 missed, 3 timeouts and 79 unviable.
+That is below the floor, so the job failed. Most missed mutants were in the
+OSV.dev, NVD and CISA KEV clients, the report writers and the `$HOME` based
+database functions; the tests added after that run target them. An earlier
+partial run measured 99 % on `version.rs`, `parser/mod.rs` and `license/mod.rs`
+alone (109 mutants, 98 caught, 0 missed, 1 timeout, 10 unviable).
+
+The run on commit `224ccfa`, with those tests, measured 96.9 %: 858 mutants, 742
+caught, 18 missed, 6 timeouts and 92 unviable. 13 of the 18 missed mutants are
+in functions that only pass the real OSV.dev, NVD or CISA KEV address, or the
+real standard output, to a tested function (`query_batch`, `fetch_kev_lookup`,
+`match_vulnerabilities`, `render`). 2 cannot change behavior. Tests for the
+other 3 were added after that run.
 
 ## §9 HTTP API contract with Bruno
 

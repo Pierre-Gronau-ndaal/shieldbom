@@ -580,6 +580,10 @@ disponibles, mais elles ne sont pas testées.
   et outils.
 - [Architecture (arc42)](documentation/arc42/en/) : la documentation
   d'architecture.
+- [Wiki du code](documentation/wiki/en/overview.md) : où se trouve chaque partie
+  du code et comment les parties s'articulent ; la
+  [carte du code](documentation/wiki/en/codemap.md) parcourt le dépôt répertoire
+  par répertoire.
 - [REFERENCE.md](REFERENCE.md) : commandes, options, points d'accès de l'API et
   codes de sortie.
 - [structure.md](structure.md) : l'organisation du dépôt.
@@ -602,8 +606,11 @@ recherche, rapports), `crates/bomscan-cli` (le binaire `bomscan`) et
 d'intégration, le dépôt contient des tests de propriétés, des cibles de fuzzing,
 des preuves Kani, des exécutions Miri, des tests de mutation, des bancs d'essai,
 une suite d'API Bruno (`test/bruno`) et une suite de rapports Playwright
-(`test/playwright`). Le [guide du développeur](documentation/Developer_Guide.md)
-explique comment les exécuter.
+(`test/playwright`). Les fuzzers, Kani, Miri et les tests de mutation
+s'exécutent chaque nuit dans `.github/workflows/deep-testing.yml` ; le score de
+mutation de `bomscan-core` doit être d'au moins 90 %. Le
+[guide du développeur](documentation/Developer_Guide.md) explique comment les
+exécuter.
 
 ## Contribuer
 

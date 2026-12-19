@@ -16,11 +16,11 @@ const SARIF_VERSION: &str = "2.1.0";
 const TOOL_NAME: &str = "bomscan";
 const TOOL_URI: &str = "https://github.com/kazu11max17/shieldbom";
 
-/// Render an `AnalysisReport` as SARIF 2.1.0 JSON to stdout.
-pub(super) fn render_sarif(report: &AnalysisReport) -> Result<()> {
+/// Write an `AnalysisReport` as SARIF 2.1.0 JSON to `out`.
+pub(super) fn render_sarif(out: &mut impl std::io::Write, report: &AnalysisReport) -> Result<()> {
     let sarif = SarifLog::from_analysis(report);
     let json = serde_json::to_string_pretty(&sarif)?;
-    println!("{json}");
+    writeln!(out, "{json}")?;
     Ok(())
 }
 

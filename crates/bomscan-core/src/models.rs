@@ -502,4 +502,68 @@ mod tests {
         assert!(!report.vulnerabilities[0].unconfirmed);
         assert_eq!(report.stats.unconfirmed, 0);
     }
+
+    // Each band starts at its lower bound; 0.0 and below are "None".
+    #[test]
+    fn test_severity_from_cvss_band_boundaries() {
+        let cases = [
+            (10.0, Severity::Critical),
+            (9.0, Severity::Critical),
+            (8.9, Severity::High),
+            (7.0, Severity::High),
+            (6.9, Severity::Medium),
+            (4.0, Severity::Medium),
+            (3.9, Severity::Low),
+            (0.1, Severity::Low),
+            (0.0, Severity::None),
+            (-1.0, Severity::None),
+        ];
+        for (score, want) in cases {
+            assert_eq!(Severity::from_cvss(score), want, "score {score}");
+        }
+    }
+
+    #[test]
+    fn test_affected_versions_is_empty_needs_both_parts_empty() {
+        assert!(AffectedVersions::default().is_empty());
+        let display_only = AffectedVersions {
+            display: "<2.0.0".to_string(),
+            ranges: vec![],
+        };
+        assert!(!display_only.is_empty());
+        let ranges_only = AffectedVersions {
+            display: String::new(),
+            ranges: vec![VersionRangeInfo {
+                introduced: None,
+                fixed: Some("2.0.0".to_string()),
+            }],
+        };
+        assert!(!ranges_only.is_empty());
+    }
+
+    #[test]
+    fn test_stats_count_each_severity_once() {
+        let report = AnalysisReport::new(
+            PathBuf::from("x.json"),
+            SourceFormat::Unknown,
+            vec![],
+            vec![
+                finding(Severity::Critical),
+                finding(Severity::High),
+                finding(Severity::High),
+                finding(Severity::Medium),
+                finding(Severity::Medium),
+                finding(Severity::Medium),
+                finding(Severity::Low),
+                finding(Severity::Unknown),
+            ],
+            vec![],
+        );
+        assert_eq!(report.stats.total_vulns, 8);
+        assert_eq!(report.stats.critical, 1);
+        assert_eq!(report.stats.high, 2);
+        assert_eq!(report.stats.medium, 3);
+        assert_eq!(report.stats.low, 1);
+        assert_eq!(report.stats.components_with_vulns, 1);
+    }
 }

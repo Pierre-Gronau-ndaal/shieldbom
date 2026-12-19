@@ -39,6 +39,8 @@ These errors give exit code 1 and start with `Error:`:
 - A missing offline database during `bomscan scan --offline`.
 - All errors of `--sync`.
 - Errors of `bomscan init`.
+- A standard output that closes before the report is written, for example in
+  `bomscan scan ... | head`: `Error: Broken pipe (os error 32)`.
 
 `bomscan validate` gives exit code 2 and the message `Validation failed:` if the
 file is not a valid SBOM.
@@ -823,6 +825,29 @@ for all later requests.
 | 500    | `{"error":"<message>"}`                    | A database error                                          | Read the server log. Do a check of the database file.                    |
 
 For the full API description, refer to [REFERENCE.md](../REFERENCE.md).
+
+## Output failures
+
+### The report ends with `Broken pipe`
+
+**Symptom:** `bomscan scan` stops with `Error: Broken pipe (os error 32)` and
+exit code 1. The report is cut short.
+
+**Cause:** The program that reads the output closed it before bomscan finished
+writing, for example `head`, `less` that was quit early, or a CI step that
+stopped reading. bomscan 0.3.8 and older stopped with a panic
+(`failed printing to stdout`) and exit code 101 in this case.
+
+**Remedy:**
+
+1. Write the report to a file and read the file:
+
+   ```bash
+   bomscan scan sbom.json --format json > report.json
+   ```
+
+2. If a pipeline must use the exit code, do not decide on it when standard error
+   shows `Broken pipe`: the scan result is not complete.
 
 ## Project setup failures
 

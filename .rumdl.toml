@@ -317,3 +317,23 @@ names = [
 
 # MD002 — deprecated (superseded by MD041)
 # MD006 — deprecated (superseded by MD007)
+
+# ---------------------------------------------------------------------------
+# Emoji (skills/documentation-emoji, Rule 6)
+# ---------------------------------------------------------------------------
+# MD061 bans the glyphs this repository must not use: a redundant U+FE0F after
+# a character that is already emoji by default, the non-canon duplicates of
+# the canon glyphs, and glyphs above the Unicode 9.0 floor. It cannot find a
+# missing U+FE0F after ⚠ or ℹ; the Perl checks in the skill do that.
+# skills/ is excluded above, so the skill's own examples of both forms pass.
+[MD061]
+terms = [
+    "✅️", "❌️", "🚨️", "⛔️", "❗️", "⏳️", "🔄️", "💡️", "📝️",
+    "🚫", "🛑", "✔️", "☑️", "✖️", "‼️", "⌛",
+    "🟢", "🟡", "🟠", "🟧", "🧪", "🧠", "🧰", "🧭", "🧱", "🧩",
+]
+case-sensitive = true
+
+[per-file-ignores]
+# A dated record: the threat model snapshot is kept as it was written.
+"documentation/threat-model/threat-model-20261216-022542/**" = ["MD061"]

@@ -1,4 +1,4 @@
-# 🐧 Trouble Shooting Linux
+# Trouble Shooting Linux
 
 > A practical Linux troubleshooting and performance field guide, with example
 > terminal output for every command. Reference systems: **Debian 12/13**,
@@ -66,29 +66,18 @@ perl -CSD -ne 'print "$ARGV:$.: $_" if /[\x{2139}\x{23F1}\x{2699}\x{26A0}\x{1F3D
 | 📝     | Note / distro-specific detail                                         |
 | ℹ️     | Background                                                            |
 
-Emoji appearing *inside* output blocks (`🖴` from `hostnamectl`, `😨`/`🙂` from
-`systemd-analyze security`) are the tools' own output, reproduced as captured —
-which is why `🖴` is not from the set above and may render as tofu in your
-terminal exactly as it may in ours.
-
-> 📝 **Unicode floor: 12.0, accepted deliberately.** The risk scale below uses
-> `🟢` U+1F7E2 and `🟡` U+1F7E1, which are Unicode **12.0** (2019), alongside `🔴`
-> U+1F534 and `⚪` U+26AA from 6.0. On a font stack older than 12.0 the red and
-> white circles render while the green and yellow become tofu — a *partial*
-> failure, which reads worse than none. The four-level scale is kept because no
-> green or yellow circle exists below 12.0, so the alternative would be
-> abandoning the colour metaphor entirely. If you render this guide into a
-> locked-down image, check those two glyphs first; the text label beside each
-> one (`READ-ONLY`, `CHANGE`) carries the meaning on its own if they fail.
+The tools' own glyphs in captured output (a drive symbol after the chassis type
+in `hostnamectl`, a face after each verdict in `systemd-analyze security`) are
+left out of the output blocks, so every block stays plain text.
 
 **Command risk classes used in this guide:**
 
 | Class          | Meaning                                                                        | Examples                                                                      |
 | -------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| 🟢 READ-ONLY   | Observes state, changes nothing                                                | `ss`, `df`, `journalctl`, `perf stat`                                         |
-| ⚪ LOW-RISK    | Writes only its own scratch data                                               | `logger`, `ncdu -o file`, creating a test file                                |
-| 🟡 CHANGE      | Alters config or runtime state, reversible via a defined step                  | `sysctl -w`, `systemctl reload`, `nft add rule`                               |
-| 🔴 DISRUPTIVE  | Interrupts service or evicts processes/users even when it works                | `systemctl restart`, `pkill`, `umount -f`, `fuser -k`                         |
+| READ-ONLY      | Observes state, changes nothing                                                | `ss`, `df`, `journalctl`, `perf stat`                                         |
+| LOW-RISK       | Writes only its own scratch data                                               | `logger`, `ncdu -o file`, creating a test file                                |
+| ⚠️ CHANGE      | Alters config or runtime state, reversible via a defined step                  | `sysctl -w`, `systemctl reload`, `nft add rule`                               |
+| 🚨 DISRUPTIVE  | Interrupts service or evicts processes/users even when it works                | `systemctl restart`, `pkill`, `umount -f`, `fuser -k`                         |
 | ⛔ DESTRUCTIVE | Can lose data or make the system unbootable — needs backup + prepared rollback | `fsck -fy`, `xfs_repair -L`, `mkfs`, `chmod -R`, benchmarks on shared storage |
 
 Unmarked commands here are READ-ONLY or LOW-RISK; the ⚠️ markers flag CHANGE and
@@ -408,8 +397,8 @@ bash scripts/test_troubleshooting_claims.sh --only almalinux-10
 It boots each image under Podman and runs three gates per image: `os-release`
 (the minor matches what this section names), `pkg-names` (every package listed
 above resolves **in the default repos**, and every name called absent really is
-absent), and `bare-image` (the 💡 claim above — that minimal images ship almost
-none of these tools).
+absent), and `bare-image` (the tip above — that minimal images ship almost none
+of these tools).
 
 | Label                 | Image               | Measured       | Gate      |
 | --------------------- | ------------------- | -------------- | --------- |
@@ -620,7 +609,7 @@ Hostname, machine ID, virtualisation, OS and kernel in one view.
 ```text
  Static hostname: web01
        Icon name: computer-vm
-         Chassis: vm 🖴
+         Chassis: vm
       Machine ID: 4d1c0a1f9f2c4d8fa0c6e0a1b2c3d4e5
          Boot ID: 9f1e2d3c4b5a6978a1b2c3d4e5f60718
   Virtualization: kvm
@@ -653,7 +642,7 @@ System clock synchronized: yes
 > Add `chronyc sources -v` or `timedatectl show-timesync --all` when
 > synchronisation is `no`.
 
-### `who -r` ⚠️ legacy
+### `who -r` — legacy
 
 Prints the SysV runlevel from `utmp`.
 
@@ -682,7 +671,7 @@ alice    pts/0    10.0.3.17        18:02    1:12m  0.04s  0.04s -bash
 bob      pts/1    10.0.3.42        19:38    2.00s  0.11s  0.02s w
 ```
 
-### `last reboot` ⚠️ increasingly unreliable
+### `last reboot` — increasingly unreliable
 
 Reboot history from `/var/log/wtmp`.
 
@@ -1182,7 +1171,7 @@ filesystem's own accounting, consistency model and repair story — including wh
 interchangeable.
 
 ```bash
-# ⚠️ These take a btrfs MOUNT POINT.  `/` is right only where the root itself is
+# [!] These take a btrfs MOUNT POINT.  `/` is right only where the root itself is
 # btrfs — the SLES/openSUSE default — and exits 1 with "not a btrfs filesystem"
 # on a Debian/Ubuntu/EL root.  Substitute your btrfs mount point.
 sudo btrfs filesystem usage /               # the honest view: data vs metadata vs unallocated
@@ -1632,8 +1621,8 @@ systemd-analyze security nginx | tail -6  # every check for one unit
 
 ```text
 UNIT                        EXPOSURE PREDICATE HAPPY
-nginx.service                    9.2 UNSAFE    😨
-systemd-journald.service         1.3 OK        🙂
+nginx.service                    9.2 UNSAFE
+systemd-journald.service         1.3 OK
 ```
 
 > ℹ️ It scores **sandboxing directives**, not vulnerabilities — `9.2 UNSAFE`
@@ -1804,7 +1793,7 @@ Aug 19 19:12:44 web01 nginx[4102]: nginx: [emerg] bind() to 0.0.0.0:443 failed
 Aug 19 19:12:45 web01 systemd[1]: nginx.service: Failed with result 'exit-code'.
 ```
 
-### `tail -f /var/log/syslog` (Debian/Ubuntu, rsyslog) ⚠️ not always present
+### `tail -f /var/log/syslog` (Debian/Ubuntu, rsyslog) — not always present
 
 ```text
 Aug 19 19:12:44 web01 CRON[4300]: (root) CMD (/usr/local/bin/backup.sh)
@@ -2054,7 +2043,7 @@ dig example.com MX +noall +answer
 > `SERVER:` tells you **which** resolver answered — the key line when name
 > resolution differs between hosts.
 
-### `nslookup <domain>` ⚠️ legacy
+### `nslookup <domain>` — legacy
 
 Works, but `dig`/`host` give more precise output and clearer failure modes. Keep
 `nslookup` for cross-platform habits only.
@@ -2104,7 +2093,7 @@ traceroute to 93.184.216.34 (93.184.216.34), 30 hops max, 60 byte packets
 > traces with TCP, which firewalls tend to allow. `mtr` combines traceroute and
 > ping and is far better at showing intermittent loss.
 
-### `netstat -tulnp` ⚠️ deprecated
+### `netstat -tulnp` — deprecated
 
 Same intent as `ss -tulnp`, but from the unmaintained `net-tools` package, which
 is **not installed by default** on Debian 12/13, Ubuntu 22.04+ or RHEL 9
@@ -2214,7 +2203,7 @@ uid=1001(alice) gid=1001(alice) groups=1001(alice),27(sudo),999(docker)
 > shell still shows the old groups. That explains most "I was added to the group
 > and it still fails" tickets. `sudo -l` lists what the user may actually run.
 
-### `chmod` — ⚠️ do not blindly use `chmod -R 755`
+### `chmod` — do not blindly use `chmod -R 755`
 
 `chmod -R 755 /path` marks **every file** executable and is a common source of
 security findings and broken web roots.
@@ -2389,15 +2378,15 @@ touch: cannot touch 't.txt': Operation not permitted
 
 > That pair is the whole signature: `ls -l` shows normal write permission, you
 > are root, and the operation still fails — because of the `i`. `a`
-> (append-only) produces the same error for any 🚨 **`chattr` is a CHANGE that
-> outlives you.** `+i` and `+a` survive reboots, are invisible to `ls -l`, and
-> are why a root `rm` can fail with "Operation not permitted". Setting `+i` on a
-> file a service rewrites (`/etc/resolv.conf`, a state file) makes that service
-> fail in ways its own logs will not explain; `+a` on an actively written log
-> breaks any rotation that renames or truncates. Never apply either recursively
-> to a tree you have not audited — package upgrades, backups and config
-> management then fail silently. Record what you set: only `lsattr` will ever
-> tell you.
+> (append-only) produces the same error for any write that is not an append. 🚨
+> **`chattr` is a CHANGE that outlives you.** `+i` and `+a` survive reboots, are
+> invisible to `ls -l`, and are why a root `rm` can fail with "Operation not
+> permitted". Setting `+i` on a file a service rewrites (`/etc/resolv.conf`, a
+> state file) makes that service fail in ways its own logs will not explain;
+> `+a` on an actively written log breaks any rotation that renames or truncates.
+> Never apply either recursively to a tree you have not audited — package
+> upgrades, backups and config management then fail silently. Record what you
+> set: only `lsattr` will ever tell you.
 >
 > write that is not an append. Both are cleared only with `chattr`, and both
 > need `CAP_LINUX_IMMUTABLE`.
@@ -2424,7 +2413,7 @@ public (active)
   ports: 443/tcp
 ```
 
-### `iptables -L -nv` ⚠️ increasingly misleading
+### `iptables -L -nv` — increasingly misleading
 
 Still works via the `iptables-nft` shim, but on Debian 12/13, Ubuntu 22.04+ and
 RHEL 9 the kernel backend is **nftables**. Rules created with `nft` are
@@ -2732,7 +2721,7 @@ dpkg --list 'linux-image-*' | grep ^ii       # which kernels are installed
 sudo apt autoremove --purge                  # remove obsolete kernels (Debian/Ubuntu)
 ```
 
-### `fsck -fy <device>` ⚠️ dangerous as written
+### `fsck -fy <device>` — dangerous as written
 
 Never run `fsck` on a **mounted** filesystem — it can destroy it. A bare
 `fsck -fy` is only safe from a rescue/live system or in single-user mode with
@@ -2763,7 +2752,7 @@ tools are different:
 sudo xfs_repair -n /dev/vdb1     # dry run, reports only — filesystem must be UNMOUNTED
 sudo xfs_metadump /dev/vdb1 /root/vdb1.metadump   # metadata snapshot BEFORE any real repair
 sudo xfs_repair /dev/vdb1        # repair
-sudo xfs_repair -L /dev/vdb1     # ⚠️ DESTRUCTIVE: zeroes the log — every transaction still in
+sudo xfs_repair -L /dev/vdb1     # [!] DESTRUCTIVE: zeroes the log — every transaction still in
                                  #   it is thrown away (recent writes lost); absolute last resort
 xfs_db -r -c "sb 0" -c print /dev/vdb1
 sudo xfs_info /mnt/data          # geometry of a MOUNTED xfs
@@ -2873,7 +2862,7 @@ echo 1 | sudo tee /proc/sys/kernel/sysrq
 > `1` means everything is allowed.
 
 ```bash
-# ⚠️ requires a real root shell: `sudo echo s > ...` fails, the shell redirects as your user
+# [!] requires a real root shell: `sudo echo s > ...` fails, the shell redirects as your user
 echo s | sudo tee /proc/sysrq-trigger    # Sync — flush filesystems
 echo u | sudo tee /proc/sysrq-trigger    # Unmount — remount everything read-only
 echo b | sudo tee /proc/sysrq-trigger    # Boot — immediate reset, no shutdown
@@ -2993,7 +2982,7 @@ sudo systemctl enable debug-shell.service
 | **Disk full**                               | `df -h`, **`df -i`**, `du -xh --max-depth=1 / \| sort -h`, `sudo lsof +L1`                               | `journalctl --vacuum-time=3d`, `apt autoremove --purge`, truncate deleted-but-open files via `/proc/<pid>/fd/<n>`                                                   |
 | **Inodes full, bytes free**                 | `df -i`, `find /var -xdev -type f \| wc -l`                                                              | Delete the small-file flood (session/cache dirs). ext4 fixes the inode count at mkfs (recreate to raise it); XFS grows inodes dynamically, Btrfs has no fixed table |
 | **Service will not start**                  | `systemctl status <u>`, `journalctl -u <u> -xe`, `systemd-analyze verify <u>.service`, `<binary> -t`     | Fix the config error the log names, then `systemctl restart <u>`                                                                                                    |
-| **Port already in use**                     | `sudo ss -tulnp \| grep :443`                                                                            | `systemctl stop <conflicting-service>`; 🔴 `fuser -k 443/tcp` **only** if no unit owns it — SIGKILL, no graceful stop, no restart                                   |
+| **Port already in use**                     | `sudo ss -tulnp \| grep :443`                                                                            | `systemctl stop <conflicting-service>`; 🚨 `fuser -k 443/tcp` **only** if no unit owns it — SIGKILL, no graceful stop, no restart                                   |
 | **Service starts nowhere, no clear error**  | `systemctl is-enabled <u>` (`masked`?), `systemctl list-unit-files --state=masked`                       | `systemctl unmask <u> && systemctl enable --now <u>`                                                                                                                |
 | **Config change must not drop connections** | `<binary> -t && systemctl reload <u>`, `systemctl show <u> -p ExecReload`                                | `reload`, never `restart`; `reload-or-restart` when `ExecReload` is absent                                                                                          |
 | **Cannot connect (client side)**            | `ip -br a`, `ip r get <ip>`, `getent hosts <name>`, `nc -zv <host> <port>`, `mtr -rwc 10 <host>`         | Whichever step failed: bring the link up, add the route, fix DNS, open the path                                                                                     |
@@ -3043,7 +3032,7 @@ sudo lsof -nP /var/log/nginx/access.log
 sudo fuser -v 443/tcp
 ```
 
-> 🔴 **DISRUPTIVE: `fuser -k` kills, it does not stop.** It sends SIGKILL to
+> 🚨 **DISRUPTIVE: `fuser -k` kills, it does not stop.** It sends SIGKILL to
 > every process holding the resource — no graceful shutdown, no flush, no
 > supervisor restart — and on a mountpoint (`fuser -km /mnt`) that can be every
 > session with a shell open there. If a systemd unit owns the port,
@@ -3448,7 +3437,7 @@ Reading them together:
 
 ## 17. Further observability tools
 
-### `strace -ttT -p <PID>` ⚠️ extreme overhead
+### `strace -ttT -p <PID>` — extreme overhead
 
 System-call tracer. `-tt` microsecond timestamps, `-T` time spent in each call,
 `-f` follow children, `-c` summary counts instead of a firehose.
@@ -3990,7 +3979,7 @@ Current active profile: virtual-guest
 # CPU / scheduler
 nice -n 10 <cmd>; renice -n 10 -p <PID>
 taskset -pc 0-3 <PID>            # pin to CPUs
-chrt -f -p 50 <PID>              # ⚠️ SCHED_FIFO: see warning below
+chrt -f -p 50 <PID>              # [!] SCHED_FIFO: see warning below
 ulimit -a
 
 # Storage
@@ -4123,7 +4112,7 @@ sudo btrfs filesystem df /srv/btrfs         # allocation by chunk type
 sudo btrfs device stats /srv/btrfs          # per-device error counters, online
 sudo btrfs scrub start -B /srv/btrfs        # verify every checksum (foreground)
 sudo btrfs scrub status /srv/btrfs
-sudo btrfs balance start -dusage=50 /srv/btrfs   # ⚠️ CHANGE: rewrites chunks, heavy I/O
+sudo btrfs balance start -dusage=50 /srv/btrfs   # [!] CHANGE: rewrites chunks, heavy I/O
 ```
 
 > ⚠️ **`scrub`, `balance` and `check` are three different things, and only one
@@ -4136,7 +4125,7 @@ sudo btrfs balance start -dusage=50 /srv/btrfs   # ⚠️ CHANGE: rewrites chunk
 
 <!-- -->
 
-> 🦎 **On SLES and openSUSE this is your root filesystem.** Snapper takes
+> 📝 **On SLES and openSUSE this is your root filesystem.** Snapper takes
 > automatic snapshots around every `zypper` transaction, so a root filling up is
 > frequently snapshots rather than data: `snapper list` then
 > `snapper delete <n>`. §12's container advice applies too — a container runtime
@@ -4196,7 +4185,7 @@ file is gone and the space is not, because the snapshot pins every freed block �
 
 <!-- -->
 
-> 🟧 **Packaging is the practical constraint.** `zfsutils-linux` is **installable
+> 📝 **Packaging is the practical constraint.** `zfsutils-linux` is **installable
 > on Ubuntu** but is **not in Debian main** — Debian needs contrib plus a DKMS
 > kernel-module build. On the EL family it comes from the OpenZFS repository,
 > not the base repos. Check before you plan a recovery around it.
@@ -4235,7 +4224,7 @@ sudo chcp ss 7              # promote checkpoint 7 to a snapshot (MODE cp -> ss)
 sudo lscp -s                # list snapshots only
 sudo mount -t nilfs2 -r -o cp=7 /dev/vg_data/lv_nilfs /mnt/forensic
 sudo chcp cp 7              # demote it again when done, so space can be reclaimed
-sudo rmcp 7                 # ⚠️ CHANGE: drop it outright
+sudo rmcp 7                 # [!] CHANGE: drop it outright
 ```
 
 ```text

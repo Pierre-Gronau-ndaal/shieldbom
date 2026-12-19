@@ -331,6 +331,46 @@ fn merge_vuln_match(existing: &mut VulnMatch, incoming: &VulnMatch) {
     // Keep whichever source was first (usually OSV since we query it first)
 }
 
+/// A local HTTP server for the OSV and NVD client tests.
+#[cfg(test)]
+pub(crate) mod test_http {
+    /// Runs `f` on a current-thread runtime with time and I/O enabled.
+    pub(crate) fn block_on<F: std::future::Future>(f: F) -> F::Output {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(f)
+    }
+
+    /// An HTTP/1.1 response that closes the connection after `body`.
+    pub(crate) fn response(status: u16, body: &str) -> String {
+        format!(
+            "HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        )
+    }
+
+    /// Serves `responses` one per connection, in order, then stops listening.
+    /// Returns the base URL (`http://127.0.0.1:port/`).
+    pub(crate) fn serve(responses: Vec<String>) -> String {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            use std::io::{Read, Write};
+            for r in responses {
+                let Ok((mut stream, _)) = listener.accept() else {
+                    return;
+                };
+                let mut buf = [0u8; 8192];
+                let _ = stream.read(&mut buf);
+                let _ = stream.write_all(r.as_bytes());
+            }
+        });
+        url
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -699,5 +739,165 @@ mod tests {
         let nvd2 = nvd.clone();
         let result = deduplicate_vulns(vec![nvd, nvd2]);
         assert!(result[0].unconfirmed);
+    }
+
+    fn range(fixed: &str) -> crate::models::VersionRangeInfo {
+        crate::models::VersionRangeInfo {
+            introduced: None,
+            fixed: Some(fixed.to_string()),
+        }
+    }
+
+    fn merged(mut existing: VulnMatch, incoming: &VulnMatch) -> VulnMatch {
+        merge_vuln_match(&mut existing, incoming);
+        existing
+    }
+
+    #[test]
+    fn test_merge_keeps_score_when_incoming_has_none() {
+        let existing = make_vuln("p", "CVE-1", VulnSource::Osv, Some(7.5), None, "");
+        let incoming = make_vuln("p", "CVE-1", VulnSource::Nvd, None, None, "");
+        let m = merged(existing, &incoming);
+        assert_eq!(m.cvss_score, Some(7.5));
+        assert_eq!(m.severity, Severity::High);
+    }
+
+    #[test]
+    fn test_merge_fixed_version_rules() {
+        // An incoming OSV entry without a fix does not erase the known fix.
+        let existing = make_vuln("p", "CVE-1", VulnSource::Nvd, None, Some("1.1"), "");
+        let osv_none = make_vuln("p", "CVE-1", VulnSource::Osv, None, None, "");
+        assert_eq!(
+            merged(existing.clone(), &osv_none).fixed_version.as_deref(),
+            Some("1.1")
+        );
+        // OSV's fix replaces NVD's.
+        let osv_fix = make_vuln("p", "CVE-1", VulnSource::Osv, None, Some("1.2"), "");
+        assert_eq!(
+            merged(existing.clone(), &osv_fix).fixed_version.as_deref(),
+            Some("1.2")
+        );
+        // NVD's fix does not replace an existing one ...
+        let nvd_fix = make_vuln("p", "CVE-1", VulnSource::Nvd, None, Some("1.3"), "");
+        assert_eq!(
+            merged(existing, &nvd_fix).fixed_version.as_deref(),
+            Some("1.1")
+        );
+        // ... but fills a missing one.
+        let without = make_vuln("p", "CVE-1", VulnSource::Osv, None, None, "");
+        assert_eq!(
+            merged(without, &nvd_fix).fixed_version.as_deref(),
+            Some("1.3")
+        );
+    }
+
+    #[test]
+    fn test_merge_description_replaced_only_by_a_longer_one() {
+        let existing = make_vuln("p", "CVE-1", VulnSource::Osv, None, None, "aaa");
+        let same = make_vuln("p", "CVE-1", VulnSource::Nvd, None, None, "bbb");
+        assert_eq!(merged(existing.clone(), &same).description, "aaa");
+        let longer = make_vuln("p", "CVE-1", VulnSource::Nvd, None, None, "bbbb");
+        assert_eq!(merged(existing, &longer).description, "bbbb");
+    }
+
+    #[test]
+    fn test_merge_affected_versions_rules() {
+        let with = |display: &str, ranges: Vec<crate::models::VersionRangeInfo>| {
+            let mut v = make_vuln("p", "CVE-1", VulnSource::Osv, None, None, "");
+            v.affected_versions = AffectedVersions {
+                display: display.to_string(),
+                ranges,
+            };
+            v
+        };
+        // Empty existing data takes all of the incoming data.
+        let m = merged(with("", vec![]), &with("<2", vec![range("2")]));
+        assert_eq!(m.affected_versions.display, "<2");
+        assert_eq!(m.affected_versions.ranges, vec![range("2")]);
+        // A display alone is not replaced by another display.
+        let m = merged(with("<1", vec![]), &with("<2", vec![]));
+        assert_eq!(m.affected_versions.display, "<1");
+        // Missing ranges are filled in, the display is kept.
+        let m = merged(with("<1", vec![]), &with("<2", vec![range("2")]));
+        assert_eq!(m.affected_versions.display, "<1");
+        assert_eq!(m.affected_versions.ranges, vec![range("2")]);
+        // Existing ranges are kept.
+        let m = merged(with("<1", vec![range("1")]), &with("<2", vec![range("2")]));
+        assert_eq!(m.affected_versions.ranges, vec![range("1")]);
+    }
+
+    fn block_on<F: std::future::Future>(f: F) -> F::Output {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(f)
+    }
+
+    /// A local server that accepts one connection and answers with `response`,
+    /// or never answers when `response` is `None`.
+    fn local_server(response: Option<&'static str>) -> String {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            if let Ok((mut stream, _)) = listener.accept() {
+                use std::io::{Read, Write};
+                let mut buf = [0u8; 4096];
+                let _ = stream.read(&mut buf);
+                match response {
+                    Some(r) => {
+                        let _ = stream.write_all(r.as_bytes());
+                    }
+                    None => std::thread::sleep(std::time::Duration::from_secs(5)),
+                }
+            }
+        });
+        format!("http://{addr}/")
+    }
+
+    fn request_error(url: &str, decode: bool) -> reqwest::Error {
+        block_on(async {
+            let client = crate::http::client_builder()
+                .unwrap()
+                .timeout(std::time::Duration::from_millis(300))
+                .build()
+                .unwrap();
+            let response = client.get(url).send().await?;
+            if decode {
+                response.json::<serde_json::Value>().await.map(|_| ())
+            } else {
+                Ok(())
+            }
+        })
+        .unwrap_err()
+    }
+
+    #[test]
+    fn test_describe_request_error_and_unreachable() {
+        // Nothing listens on a port that was bound and released.
+        let closed = {
+            let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            format!("http://{}/", l.local_addr().unwrap())
+        };
+        let refused = request_error(&closed, false);
+        assert_eq!(describe_request_error(&refused), "could not connect");
+        assert!(is_unreachable(&refused));
+
+        let silent = request_error(&local_server(None), false);
+        assert_eq!(describe_request_error(&silent), "request timed out");
+        assert!(is_unreachable(&silent));
+
+        let garbage = request_error(
+            &local_server(Some(
+                "HTTP/1.1 200 OK\r\nContent-Length: 3\r\nConnection: close\r\n\r\n{{{",
+            )),
+            true,
+        );
+        assert_eq!(describe_request_error(&garbage), "unreadable response");
+        assert!(!is_unreachable(&garbage));
+
+        let bad_url = request_error("http://[::1", false);
+        assert_eq!(describe_request_error(&bad_url), "request failed");
+        assert!(!is_unreachable(&bad_url));
     }
 }

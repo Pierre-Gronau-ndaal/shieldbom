@@ -41,6 +41,8 @@ Questi errori danno il codice di uscita 1 e iniziano con `Error:`:
 - Un database offline mancante durante `bomscan scan --offline`.
 - Tutti gli errori di `--sync`.
 - Gli errori di `bomscan init`.
+- Uno standard output che si chiude prima che il rapporto sia scritto, per
+  esempio in `bomscan scan ... | head`: `Error: Broken pipe (os error 32)`.
 
 `bomscan validate` dà il codice di uscita 2 e il messaggio `Validation failed:`
 se il file non è uno SBOM valido.
@@ -839,6 +841,31 @@ lock diventa inutilizzabile per tutte le richieste successive.
 | 500   | `{"error":"<message>"}`                    | Un errore del database                               | Leggere il log del server. Verificare il file di database.                   |
 
 La descrizione completa dell'API si trova in [REFERENCE.md](../REFERENCE.md).
+
+## Errori dell'output
+
+### Il rapporto termina con `Broken pipe`
+
+**Sintomo:** `bomscan scan` si ferma con `Error: Broken pipe (os error 32)` e il
+codice di uscita 1. Il rapporto è troncato.
+
+**Causa:** Il programma che legge l'output lo ha chiuso prima che bomscan
+finisse di scrivere, per esempio `head`, `less` chiuso in anticipo o un passo
+della CI che ha smesso di leggere. bomscan 0.3.8 e le versioni precedenti si
+fermavano in questo caso con un panic (`failed printing to stdout`) e il codice
+di uscita 101.
+
+**Rimedio:**
+
+1. Scrivere il rapporto in un file e leggere il file:
+
+   ```bash
+   bomscan scan sbom.json --format json > report.json
+   ```
+
+2. Se una pipeline deve usare il codice di uscita, non decidere in base a esso
+   quando lo standard error mostra `Broken pipe`: il risultato dell'analisi non
+   è completo.
 
 ## Errori della configurazione del progetto
 

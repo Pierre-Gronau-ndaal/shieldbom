@@ -1,4 +1,4 @@
-# 📜 Operations & Security Guide journalctl
+# Operations & Security Guide journalctl
 
 > The query tool for the systemd journal, with **captured** terminal output for
 > every command. Reference system: **Debian 13 (trixie)**, **systemd 257.13**,

@@ -273,4 +273,13 @@ mod tests {
         assert!(msg.contains("Failed to write the badge"), "{msg}");
         assert_eq!(std::fs::read_to_string(&victim).unwrap(), "keep");
     }
+
+    // Width: 80 for the label plus 6 per message character and 10 of padding.
+    #[test]
+    fn test_badge_geometry_follows_the_message_length() {
+        let svg = render_badge_svg("bomscan", "abcd", "#4c1", "d");
+        assert!(svg.contains(r#"width="114" height="20""#));
+        assert!(svg.contains(r##"<rect x="80" width="34" height="20" fill="#4c1"/>"##));
+        assert!(svg.contains(r#"<text x="97" y="14">abcd</text>"#));
+    }
 }

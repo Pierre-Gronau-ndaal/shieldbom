@@ -18,20 +18,20 @@ Die Ebenen bilden eine Pyramide. Die schnellen Ebenen unten laufen bei jedem
 Pull Request. Die langsamen und tiefen Ebenen oben laufen jede Nacht oder von
 Hand.
 
-| §   | Ebene                        | Werkzeug                  | Bestand                        | Läuft in CI                       |
-| --- | ---------------------------- | ------------------------- | ------------------------------ | --------------------------------- |
-| §1  | Unit und Integration         | `cargo test`              | 341 Tests                      | `ci.yml`, Job `test`              |
-| §2  | Eigenschaftsbasiert          | proptest                  | 26 Eigenschaften in 3 Dateien  | `ci.yml`; `deep-testing.yml`-Lauf |
-| §3  | Live-Known-Answer            | `cargo test -- --ignored` | 4 Tests                        | nein                              |
-| §4  | Benchmarks                   | criterion                 | 3 Gruppen in 1 Datei           | nein                              |
-| §5  | Fuzzing                      | 4 Engines                 | 4 Ziele pro Engine             | `deep-testing.yml`                |
-| §6  | Model Checking               | Kani 0.68.0               | 4 Beweise                      | `deep-testing.yml`, Job `kani`    |
-| §7  | Undefiniertes Verhalten      | Miri                      | 3 reine Module                 | `deep-testing.yml`, Job `miri`    |
-| §8  | Mutationstests               | cargo-mutants             | `bomscan-core`, Score 99 %     | `deep-testing.yml`, Job `mutants` |
-| §9  | HTTP-API-Vertrag             | Bruno                     | 32 Anfragen, 100 Assertions    | `ci.yml`, Job `bruno`             |
-| §10 | Berichtsdarstellung und a11y | Playwright mit axe-core   | 30 Tests in 3 Browsern         | `ci.yml`, Job `playwright`        |
-| §11 | Shell-Skripte                | bash -n, ShellCheck, bats | 3 Skripte, 183 bats-Tests      | `ci.yml`, Job `shell`             |
-| §12 | Binär-Härtung                | `verify_elf_hardening.sh` | 2 Ziele, 4 Prüfungen pro Binär | `ci.yml`, Job `elf-hardening`     |
+| §   | Ebene                        | Werkzeug                  | Bestand                          | Läuft in CI                       |
+| --- | ---------------------------- | ------------------------- | -------------------------------- | --------------------------------- |
+| §1  | Unit und Integration         | `cargo test`              | 601 Tests                        | `ci.yml`, Job `test`              |
+| §2  | Eigenschaftsbasiert          | proptest                  | 26 Eigenschaften in 3 Dateien    | `ci.yml`; `deep-testing.yml`-Lauf |
+| §3  | Live-Known-Answer            | `cargo test -- --ignored` | 4 Tests                          | nein                              |
+| §4  | Benchmarks                   | criterion                 | 3 Gruppen in 1 Datei             | nein                              |
+| §5  | Fuzzing                      | 4 Engines                 | 4 Ziele pro Engine               | `deep-testing.yml`                |
+| §6  | Model Checking               | Kani 0.68.0               | 4 Beweise                        | `deep-testing.yml`, Job `kani`    |
+| §7  | Undefiniertes Verhalten      | Miri                      | 3 reine Module                   | `deep-testing.yml`, Job `miri`    |
+| §8  | Mutationstests               | cargo-mutants             | `bomscan-core`, Untergrenze 90 % | `deep-testing.yml`, Job `mutants` |
+| §9  | HTTP-API-Vertrag             | Bruno                     | 32 Anfragen, 100 Assertions      | `ci.yml`, Job `bruno`             |
+| §10 | Berichtsdarstellung und a11y | Playwright mit axe-core   | 30 Tests in 3 Browsern           | `ci.yml`, Job `playwright`        |
+| §11 | Shell-Skripte                | bash -n, ShellCheck, bats | 3 Skripte, 183 bats-Tests        | `ci.yml`, Job `shell`             |
+| §12 | Binär-Härtung                | `verify_elf_hardening.sh` | 2 Ziele, 4 Prüfungen pro Binär   | `ci.yml`, Job `elf-hardening`     |
 
 `ci.yml` läuft bei jedem Push auf `master` und bei jedem Pull Request.
 `deep-testing.yml` läuft jede Nacht um 02:17 UTC und bei manuellem Start.
@@ -67,7 +67,8 @@ Berichtsgeneratoren, die CLI und den HTTP-Server ab. Sie laufen offline.
 ### Bestehenskriterium
 
 Beide Befehle enden mit Exit-Code 0. Jede Zeile `test result:` zeigt `0 failed`.
-Die Zahl der ignorierten Tests ist 4: Das sind die Live-Tests aus §3.
+Die Zahl der ignorierten Tests ist 6: die 4 Live-Tests aus §3 und die 2
+Live-Selbstaktualisierungstests in `crates/bomscan-cli/tests/updater_live.rs`.
 
 ### CI
 
@@ -75,14 +76,20 @@ Die Zahl der ignorierten Tests ist 4: Das sind die Live-Tests aus §3.
 
 ### Bestand
 
-| Crate            | Ort                         | Tests |
-| ---------------- | --------------------------- | ----- |
-| `bomscan-core`   | Module in `src/`            | 325   |
-| `bomscan` (CLI)  | `src/cli.rs`, `src/init.rs` | 8     |
-| `bomscan-server` | `src/`                      | 8     |
+| Crate            | Ort                                                                                                               | Tests |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------- | ----- |
+| `bomscan-core`   | Module in `src/`                                                                                                  | 445   |
+| `bomscan-core`   | `tests/capfs_boundary.rs`, `tests/db_home.rs`, `tests/test_path_security.rs`                                      | 64    |
+| `bomscan` (CLI)  | `src/` (Bibliothek und Binärprogramm)                                                                             | 45    |
+| `bomscan` (CLI)  | `tests/capfs_cli.rs`, `offline_db_cli.rs`, `self_update_is_mandatory.rs`, `update_cli.rs`, `updater_transport.rs` | 39    |
+| `bomscan-server` | `src/`                                                                                                            | 8     |
 
-Die 325 Tests von `bomscan-core` enthalten 8 Tests, die das Attribut `test_fuzz`
-für die 4 test-fuzz-Wrapper aus §5.4 erzeugt.
+Die 445 Tests in den Modulen von `bomscan-core` enthalten 8 Tests, die das
+Attribut `test_fuzz` für die 4 test-fuzz-Wrapper aus §5.4 erzeugt. Die
+Client-Tests für OSV.dev, NVD und CISA KEV erhalten ihre Antworten von einem
+lokalen HTTP-Server (`vuln::test_http`), daher laufen auch sie offline. Die 26
+Proptest-Eigenschaften aus §2 und die ignorierten Live-Tests aus §3 stehen nicht
+in dieser Tabelle.
 
 Der Workspace hat noch keine Dokumentationstests. Der Lauf mit `--doc` läuft und
 meldet 0 Tests. Den Lauf beibehalten, damit ein neues Dokumentationsbeispiel
@@ -373,7 +380,7 @@ cargo-fuzz schreibt eine Absturzeingabe nach
 1. cargo-afl installieren.
 
    ```bash
-   cargo install cargo-afl --locked
+   cargo install cargo-afl --version 0.18.2 --locked
    ```
 
 2. In den AFL++-Workspace wechseln.
@@ -385,7 +392,7 @@ cargo-fuzz schreibt eine Absturzeingabe nach
 3. AFL++ und die Ziele bauen. Diesen Schritt führt der nächtliche Job aus.
 
    ```bash
-   cargo afl config --build && cargo afl build
+   cargo afl config --build --force && cargo afl build
    ```
 
 4. Ein Ziel mit dem gemeinsamen Seed-Korpus fuzzen. Den Lauf mit Strg+C beenden.
@@ -418,7 +425,7 @@ Dev-Abhängigkeit `test-fuzz` (8.1.1).
 3. Jeden Wrapper 60 Sekunden lang fuzzen, wie der nächtliche Job.
 
    ```bash
-   for t in tf_cyclonedx_json tf_cyclonedx_xml tf_spdx_json tf_spdx_tag_value; do cargo test-fuzz -p bomscan-core --exact --target "$t" --max-total-time 60; done
+   for t in tf_cyclonedx_json tf_cyclonedx_xml tf_spdx_json tf_spdx_tag_value; do cargo test-fuzz -p bomscan-core --exact --exit-code --max-total-time 60 "parser::fuzz_drive::$t"; done
    ```
 
 ## §6 Model Checking mit Kani
@@ -598,11 +605,23 @@ Score und schlägt unter 90 % fehl. Der Job lädt `mutants.out/` als Artefakt
 - die Fuzz-Rümpfe (`fuzz_drive::`), weil ihre einzige Prüfung „keine Panik“
   lautet.
 
-Der zuletzt gemessene Score beträgt 99 % für `version.rs`, `parser/mod.rs` und
-`license/mod.rs` von `bomscan-core`: 109 Mutanten, 98 erkannt, 0 übersehen, 1
-Zeitüberschreitung und 10 nicht lebensfähig. Der Mutant mit Zeitüberschreitung
-lässt eine Schleife endlos laufen, daher hängen die Tests an ihm. Das zählt als
-Erkennung.
+Der nächtliche Lauf vom 19.12.2026 auf Commit `7fd92fb` hat für das gesamte
+`bomscan-core` 76 % gemessen: 787 Mutanten, 538 erkannt, 167 übersehen, 3
+Zeitüberschreitungen und 79 nicht lebensfähig. Das liegt unter der Untergrenze,
+daher ist der Job fehlgeschlagen. Die meisten übersehenen Mutanten lagen in den
+Clients für OSV.dev, NVD und CISA KEV, in den Berichtsschreibern und in den
+Datenbankfunktionen, die auf `$HOME` beruhen; die nach diesem Lauf hinzugefügten
+Tests zielen auf sie. Ein früherer Teillauf hat 99 % allein für `version.rs`,
+`parser/mod.rs` und `license/mod.rs` gemessen (109 Mutanten, 98 erkannt, 0
+übersehen, 1 Zeitüberschreitung, 10 nicht lebensfähig).
+
+Der Lauf auf Commit `224ccfa` mit diesen Tests ergab 96,9 %: 858 Mutanten, 742
+erkannt, 18 nicht erkannt, 6 Timeouts und 92 nicht kompilierbar. 13 der 18 nicht
+erkannten Mutanten liegen in Funktionen, die nur die echte Adresse von OSV.dev,
+NVD oder CISA KEV oder die echte Standardausgabe an eine getestete Funktion
+weitergeben (`query_batch`, `fetch_kev_lookup`, `match_vulnerabilities`,
+`render`). 2 können das Verhalten nicht ändern. Tests für die übrigen 3 kamen
+nach diesem Lauf hinzu.
 
 ## §9 HTTP-API-Vertrag mit Bruno
 

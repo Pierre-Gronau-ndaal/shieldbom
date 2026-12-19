@@ -260,13 +260,14 @@ impl Failure {
 /// failure are still returned: dropping them could hide a known-exploited CVE.
 async fn query_component(
     client: &reqwest::Client,
+    url: &str,
     mut query: OsvQuery,
     component: &Component,
 ) -> (Vec<VulnMatch>, Option<Failure>) {
     let mut results = Vec::new();
 
     for _ in 0..MAX_PAGES {
-        let resp = match client.post(OSV_API_URL).json(&query).send().await {
+        let resp = match client.post(url).json(&query).send().await {
             Ok(resp) => resp,
             Err(e) => return (results, Some(Failure::transport(&e))),
         };
@@ -296,6 +297,14 @@ async fn query_component(
 /// Every lookup that does not yield a complete, parsed answer is returned as a
 /// [`ScanGap`]; an empty vulnerability list alone never means "clean".
 pub async fn query_batch(components: &[&Component]) -> Result<(Vec<VulnMatch>, Vec<ScanGap>)> {
+    query_batch_at(OSV_API_URL, components).await
+}
+
+/// [`query_batch`] against `url`; tests pass a local server.
+async fn query_batch_at(
+    url: &str,
+    components: &[&Component],
+) -> Result<(Vec<VulnMatch>, Vec<ScanGap>)> {
     let client = crate::http::client_builder()?
         .connect_timeout(std::time::Duration::from_secs(10))
         .timeout(std::time::Duration::from_secs(30))
@@ -328,7 +337,7 @@ pub async fn query_batch(components: &[&Component]) -> Result<(Vec<VulnMatch>, V
             continue;
         }
 
-        let (vulns, failure) = query_component(&client, query, component).await;
+        let (vulns, failure) = query_component(&client, url, query, component).await;
         results.extend(vulns);
         streak.record(failure.as_ref().map(|f| f.unreachable));
         if let Some(f) = failure {
@@ -912,5 +921,166 @@ mod tests {
         let (sev, score) = extract_severity(&vuln);
         assert_eq!(score, None);
         assert_eq!(sev, Severity::Unknown);
+    }
+
+    // -- scores for the metric values the other tests leave out --
+
+    #[test]
+    fn test_cvss_v31_reference_scores() {
+        for (vector, want) in [
+            ("CVSS:3.1/AV:A/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H", 8.8),
+            ("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L", 5.3),
+            ("CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:C/C:H/I:H/A:H", 9.1),
+            ("CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H", 8.8),
+        ] {
+            assert_eq!(cvss_v3_base_score(vector), Some(want), "{vector}");
+        }
+    }
+
+    #[test]
+    fn test_upstream_edge_cases() {
+        // "name@" carries no version: the binary package's version is kept.
+        assert_eq!(
+            to_source_package("pkg:deb/debian/libssl3@1?upstream=openssl%40"),
+            "pkg:deb/debian/openssl@1"
+        );
+        // Digits are allowed in source package names.
+        assert_eq!(
+            to_source_package("pkg:deb/debian/libssl3@1?upstream=openssl3"),
+            "pkg:deb/debian/openssl3@1"
+        );
+    }
+
+    fn vuln_from(json: serde_json::Value) -> OsvVuln {
+        serde_json::from_value(json).unwrap()
+    }
+
+    #[test]
+    fn test_affected_and_fixed_versions_from_ranges() {
+        let vuln = vuln_from(serde_json::json!({
+            "id": "GHSA-1",
+            "affected": [{"ranges": [
+                {"type": "SEMVER", "events": [{"introduced": "1.0"}, {"fixed": "1.2"}]},
+                {"type": "SEMVER", "events": [{"fixed": "0.9"}]},
+                {"type": "SEMVER", "events": [{"introduced": "2.0"}]},
+                {"type": "SEMVER", "events": []}
+            ]}]
+        }));
+        let affected = extract_affected_versions(&vuln);
+        assert_eq!(affected.display, ">=1.0, <1.2; <0.9; >=2.0");
+        assert_eq!(affected.ranges.len(), 3);
+        assert_eq!(affected.ranges[1].introduced, None);
+        assert_eq!(affected.ranges[1].fixed.as_deref(), Some("0.9"));
+        assert_eq!(extract_fixed_version(&vuln).as_deref(), Some("1.2"));
+
+        let unfixed = vuln_from(serde_json::json!({
+            "id": "GHSA-2",
+            "affected": [{"ranges": [{"type": "SEMVER", "events": [{"introduced": "0"}]}]}]
+        }));
+        assert_eq!(extract_fixed_version(&unfixed), None);
+    }
+
+    use crate::vuln::test_http::{block_on, response, serve};
+
+    /// Serves one canned OSV answer per request, in order.
+    fn local_osv(bodies: Vec<(u16, String)>) -> String {
+        serve(
+            bodies
+                .iter()
+                .map(|(status, body)| response(*status, body))
+                .collect(),
+        )
+    }
+
+    fn page(ids: &[&str], token: Option<&str>) -> (u16, String) {
+        let vulns: Vec<_> = ids
+            .iter()
+            .map(|id| serde_json::json!({"id": id, "aliases": [format!("CVE-{id}")]}))
+            .collect();
+        let mut body = serde_json::json!({ "vulns": vulns });
+        if let Some(t) = token {
+            body["next_page_token"] = serde_json::json!(t);
+        }
+        (200, body.to_string())
+    }
+
+    fn component(purl: Option<&str>, version: &str) -> Component {
+        Component {
+            name: "lodash".to_string(),
+            version: version.to_string(),
+            supplier: None,
+            cpe: None,
+            purl: purl.map(str::to_string),
+            licenses: vec![],
+            hashes: vec![],
+            source_format: crate::models::SourceFormat::Unknown,
+        }
+    }
+
+    fn batch(url: &str, components: &[Component]) -> (Vec<String>, Vec<String>) {
+        let refs: Vec<&Component> = components.iter().collect();
+        let (vulns, gaps) = block_on(query_batch_at(url, &refs)).unwrap();
+        (
+            vulns.into_iter().map(|v| v.cve_id).collect(),
+            gaps.into_iter().map(|g| g.reason).collect(),
+        )
+    }
+
+    #[test]
+    fn test_query_batch_follows_pages_to_the_end() {
+        let url = local_osv(vec![page(&["1", "2"], Some("t1")), page(&["3"], Some(""))]);
+        let (ids, gaps) = batch(
+            &url,
+            &[component(Some("pkg:npm/lodash@4.17.15"), "4.17.15")],
+        );
+        assert_eq!(ids, ["CVE-1", "CVE-2", "CVE-3"]);
+        assert!(gaps.is_empty(), "{gaps:?}");
+    }
+
+    #[test]
+    fn test_query_batch_keeps_findings_read_before_a_failure() {
+        let url = local_osv(vec![page(&["1"], Some("t1")), (503, String::new())]);
+        let (ids, gaps) = batch(
+            &url,
+            &[component(Some("pkg:npm/lodash@4.17.15"), "4.17.15")],
+        );
+        assert_eq!(ids, ["CVE-1"]);
+        assert_eq!(gaps, ["HTTP 503"]);
+    }
+
+    #[test]
+    fn test_query_batch_reports_truncation_after_max_pages() {
+        let pages = (0..MAX_PAGES)
+            .map(|i| page(&[&i.to_string()], Some("more")))
+            .collect();
+        let url = local_osv(pages);
+        let (ids, gaps) = batch(
+            &url,
+            &[component(Some("pkg:npm/lodash@4.17.15"), "4.17.15")],
+        );
+        assert_eq!(ids.len(), MAX_PAGES);
+        assert_eq!(gaps, ["results truncated (more than 10 result pages)"]);
+    }
+
+    #[test]
+    fn test_query_batch_records_what_was_not_queried() {
+        let url = local_osv(vec![(200, "not json".to_string())]);
+        let (ids, gaps) = batch(
+            &url,
+            &[
+                component(None, "1.0"),
+                component(Some("pkg:npm/lodash"), ""),
+                component(Some("pkg:npm/lodash@4.17.15"), "4.17.15"),
+            ],
+        );
+        assert!(ids.is_empty());
+        assert_eq!(
+            gaps,
+            [
+                "no PURL; not queried",
+                "no version in SBOM; not queried",
+                "unreadable response",
+            ]
+        );
     }
 }

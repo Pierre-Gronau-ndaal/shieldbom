@@ -141,8 +141,12 @@ To skip the hook for one commit, set `SKIP_RUST_HOOKS=1`. The header of
 
 ### Dependency audit
 
-The repository does not configure `cargo audit` or `cargo deny`: there is no
-`deny.toml` and no CI job for them.
+`deny.toml` configures the `advisories` and `bans` checks of `cargo deny`. No CI
+job runs them; run them before a release:
+
+```bash
+cargo deny check advisories bans
+```
 
 ## Test layers
 
@@ -189,6 +193,30 @@ sweep that the nightly job runs, set `PROPTEST_CASES`:
 ```bash
 PROPTEST_CASES=4096 cargo test -p bomscan-core --test proptest_version --test proptest_license --test proptest_parser
 ```
+
+### Tests for code that uses the network or `$HOME`
+
+The unit tests run offline. Three conventions keep the code that talks to
+OSV.dev, NVD, CISA KEV or the local database testable without a network:
+
+- Each client has a private function that takes the address as a parameter:
+  `osv::query_batch_at`, `nvd::query_batch_at` (also the request headers and the
+  delay between requests) and `kev::fetch_kev_lookup_at`. The public function
+  only passes the real address. The tests call the `*_at` function.
+- `vuln::test_http` (test builds only) has `serve`, which answers one canned
+  HTTP response per connection on `127.0.0.1` and then stops listening,
+  `response`, which builds such a response, and `block_on`. A test for paging, a
+  retry or a failure gives `serve` the sequence of answers it needs. An address
+  where nothing listens gives a connection error.
+- The database functions that read `$HOME` (`default_db_path`, `import`,
+  `export`, `info`, `staleness_days`, `lookup_offline`) are tested in
+  `crates/bomscan-core/tests/db_home.rs`. `$HOME` is shared by the whole
+  process, so that file holds a single test; do not add a second one there.
+
+The report writers write to a `std::io::Write`. `report::write_report` takes the
+output and the error stream, so a test renders a report into two buffers.
+`render_with_product` passes stdout and stderr. The `colored` override is
+global; a test that sets it takes the `COLOUR` lock in `report::tests`.
 
 ### Live known-answer tests
 
@@ -265,7 +293,7 @@ fuzzes each target for 15 minutes.
 1. Install cargo-afl.
 
    ```bash
-   cargo install cargo-afl --locked
+   cargo install cargo-afl --version 0.18.2 --locked
    ```
 
 2. Go to the AFL++ workspace.
@@ -274,10 +302,12 @@ fuzzes each target for 15 minutes.
    cd crates/bomscan-core/afl
    ```
 
-3. Build AFL++ and the targets.
+3. Build AFL++ and the targets. `--force` rebuilds the AFL++ LLVM runtime when
+   it was built for another Rust nightly; without it, `cargo afl config` stops
+   with "AFL LLVM runtime was already built".
 
    ```bash
-   cargo afl config --build && cargo afl build
+   cargo afl config --build --force && cargo afl build
    ```
 
 4. Fuzz one target from the shared seed corpus.
@@ -305,10 +335,13 @@ The test-fuzz wrappers are `tf_cyclonedx_json`, `tf_cyclonedx_xml`,
    cargo test -p bomscan-core --lib parser::tests::test_fuzz_wrappers
    ```
 
-3. Fuzz one wrapper for 60 seconds.
+3. Fuzz one wrapper for 60 seconds. cargo-test-fuzz 8 takes the target as its
+   last argument, by its full path; it has no `--target` option.
+   `cargo test-fuzz -p bomscan-core --list` shows the names. `--exit-code` turns
+   off the AFL++ screen and exits with 0 when the time limit is reached.
 
    ```bash
-   cargo test-fuzz -p bomscan-core --exact --target tf_spdx_json --max-total-time 60
+   cargo test-fuzz -p bomscan-core --exact --exit-code --max-total-time 60 parser::fuzz_drive::tf_spdx_json
    ```
 
 ## Run the formal and dynamic checks
@@ -381,6 +414,20 @@ fails when the mutation score of `bomscan-core` is below 90 %.
 
 The results are in `mutants.out/`. The file `mutants.out/outcomes.json` holds
 the counts of caught, missed, timed-out and unviable mutants.
+
+The nightly job computes the score as caught / (caught + missed + timeouts).
+Unviable mutants do not count. A full run takes about an hour on the CI runner.
+To check one file locally, give its path and let cargo-mutants run only the
+library tests:
+
+```bash
+cargo mutants -p bomscan-core --file crates/bomscan-core/src/vuln/nvd.rs -j 2 -- --lib
+```
+
+`mutants.out/missed.txt` lists the mutants that no test detected. A test is
+missing when a missed mutant changes what a user can observe. A few mutants
+cannot change behavior, for example `|` to `^` on bits that never overlap; leave
+those.
 
 ## Run the benchmarks
 

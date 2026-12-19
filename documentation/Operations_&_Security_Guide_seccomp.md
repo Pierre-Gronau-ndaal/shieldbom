@@ -1,73 +1,63 @@
-# 🧬 Operations & Security Guide seccomp
+# Operations & Security Guide seccomp
 
-> 🧭 **A practical field guide for seccomp-BPF syscall filtering on Linux.**
+> **A practical field guide for seccomp-BPF syscall filtering on Linux.**
 >
-> 🔍 **Observe** → 🧠 **Analyse** → 🎯 **Isolate** → 🔧 **Fix** →\
-> 🧪 **Verify** → 📡 **Monitor** → 📝 **Document**
+> **Observe** → **Analyse** → **Isolate** → **Fix** → **Verify** →\
+> **Monitor** → **Document**
 >
-> ⚖️ seccomp is the last line between a compromised process and the kernel. The
+> seccomp is the last line between a compromised process and the kernel. The
 > safest filter is an allow-list developed under `SCMP_ACT_LOG` — and the
 > deadliest bug is a profile that answers a *new* syscall with the *wrong*
 > errno.
 >
-> 🤝 Companion to
+> Companion to
 > [`Operations_&_Security_Guide_ssh.md`](Operations_&_Security_Guide_ssh.md)
 > (OpenSSH's own seccomp sandbox) and
 > [`Operations_&_Security_Guide_SELinux.md`](Operations_&_Security_Guide_SELinux.md).
 > Where SELinux mediates **what a process may touch**, seccomp mediates **which
 > kernel calls it may make at all** — the layers stack, they do not compete.
 
-## 🧭 How to read this guide
+## How to read this guide
 
-| If you…                                                      | Go to                                                          |
-| ------------------------------------------------------------ | -------------------------------------------------------------- |
-| 🚨 A process dies with SIGSYS / weird `EPERM` in a container | [§3 First 60 seconds](#3--first-60-seconds)                    |
-| 🔎 Have an `audit: type=SECCOMP` record to decode            | [§17 Reading seccomp events](#17--reading-seccomp-events)      |
-| 🐳 Docker/Podman profile questions                           | [§10 Container runtimes](#10--container-runtimes-dockerpodman) |
-| 🛞 Kubernetes `seccompProfile`                               | [§11 Kubernetes](#11--kubernetes)                              |
-| 🧩 Harden a systemd service                                  | [§12 systemd units](#12--systemd-units)                        |
-| 🧾 Write a filter in code                                    | [§5 libseccomp](#5--writing-filters-with-libseccomp)           |
-| 🧨 App broke after a glibc/runtime update                    | [§15 ENOSYS rule](#15--the-enosys-rule-and-syscall-evolution)  |
-| 🗺️ Symptom → action table                                    | [§19 Troubleshooting matrix](#19--troubleshooting-matrix)      |
-| 📋 Closing checklist                                         | [§23 Final checklist](#23--final-checklist)                    |
-| 🧪 What in here was actually measured                        | [§24 Verification status](#24--verification-status)            |
+| If you…                                                   | Go to                                                         |
+| --------------------------------------------------------- | ------------------------------------------------------------- |
+| A process dies with SIGSYS / weird `EPERM` in a container | [§3 First 60 seconds](#3-first-60-seconds)                    |
+| Have an `audit: type=SECCOMP` record to decode            | [§17 Reading seccomp events](#17-reading-seccomp-events)      |
+| Docker/Podman profile questions                           | [§10 Container runtimes](#10-container-runtimes-dockerpodman) |
+| Kubernetes `seccompProfile`                               | [§11 Kubernetes](#11-kubernetes)                              |
+| Harden a systemd service                                  | [§12 systemd units](#12-systemd-units)                        |
+| Write a filter in code                                    | [§5 libseccomp](#5-writing-filters-with-libseccomp)           |
+| App broke after a glibc/runtime update                    | [§15 ENOSYS rule](#15-the-enosys-rule-and-syscall-evolution)  |
+| Symptom → action table                                    | [§19 Troubleshooting matrix](#19-troubleshooting-matrix)      |
+| Closing checklist                                         | [§23 Final checklist](#23-final-checklist)                    |
+| What in here was actually measured                        | [§24 Verification status](#24-verification-status)            |
 
-## 🎨 Emoji legend
+## Emoji legend
 
 Same conventions as the companion guides.
 
-| Icon | Meaning                                                              |
-| ---- | -------------------------------------------------------------------- |
-| 🧠   | Concept / mental model                                               |
-| 🔍   | Observation, read-only diagnosis                                     |
-| 🧪   | Test / verification step                                             |
-| ✅   | Recommended practice                                                 |
-| ❌   | Anti-pattern — do not do this                                        |
-| ⚠️   | Caution: easy to get wrong                                           |
-| 🛑   | Danger: kills processes or breaks fleets                             |
-| 🔛   | Action / policy switch                                               |
-| 🧰   | Tooling                                                              |
-| 📝   | Documentation duty                                                   |
-| 🆕   | Kernel-version-dependent behaviour                                   |
-| 🐳   | Container runtimes                                                   |
-| 🛞   | Kubernetes                                                           |
-| 🧩   | systemd                                                              |
-| 📐   | Measured on this repo's matrix — see [§24](#24--verification-status) |
+| Icon | Meaning                                  |
+| ---- | ---------------------------------------- |
+| ✅   | Recommended practice                     |
+| ❌   | Anti-pattern — do not do this            |
+| ⚠️   | Caution: easy to get wrong               |
+| ⛔   | Danger: kills processes or breaks fleets |
+| 📝   | Documentation duty                       |
 
-## 0. 🎯 Scope and safety model
+## 0. Scope and safety model
 
 This guide covers **seccomp-BPF** (mode 2 filters) as deployed on modern Linux:
 hand-written filters via **libseccomp**, and the places where seccomp reaches
-production without you writing a line — 🐳 container runtimes, 🛞 Kubernetes, 🧩
-systemd, and hardened applications (OpenSSH, browsers, Flatpak/bubblewrap). Raw
-BPF assembly is shown once for understanding; day-to-day work belongs in
-libseccomp and declarative profiles.
+production without you writing a line — container runtimes, Kubernetes, systemd,
+and hardened applications (OpenSSH, browsers, Flatpak/bubblewrap). Raw BPF
+assembly is shown once for understanding; day-to-day work belongs in libseccomp
+and declarative profiles.
 
 **Out of scope:** classic strict mode beyond a mention
-([§1](#1--what-seccomp-actually-is)), eBPF/LSM-BPF programs (a different
+([§1](#1-what-seccomp-actually-is)), eBPF/LSM-BPF programs (a different
 facility), and kernel development of seccomp itself.
 
-### 🧬 Kernel and ecosystem versions that matter 🆕
+### Kernel and ecosystem versions that matter
 
 | Milestone                                            | Since       |
 | ---------------------------------------------------- | ----------- |
@@ -80,67 +70,68 @@ facility), and kernel development of seccomp itself.
 | systemd `SystemCallLog=`                             | v247        |
 | Kubernetes `seccompProfile` GA / `SeccompDefault` GA | 1.19 / 1.27 |
 
-📐 Per-distro libseccomp and systemd versions are measured, not quoted — see
-[§24](#24--verification-status) and `references/seccomp-distro-matrix.md`.
+Per-distro libseccomp and systemd versions are measured, not quoted — see
+[§24](#24-verification-status) and `references/seccomp-distro-matrix.md`.
 
-### 🚦 Change safety levels
+### Change safety levels
 
-| Level                        | Examples                                                                     | Typical risk |
-| ---------------------------- | ---------------------------------------------------------------------------- | ------------ |
-| 🟢 **READ-ONLY**             | `/proc/PID/status`, `ausearch -m SECCOMP`, reading profiles                  | Low          |
-| 🔵 **DIAGNOSTIC**            | `SCMP_ACT_LOG` filters, `strace`, one container with `seccomp=unconfined`    | Low–medium   |
-| 🟡 **RUNTIME CHANGE**        | Custom profile on one container / one unit                                   | Medium       |
-| 🟠 **POLICY CHANGE**         | Editing fleet-default profiles, `SystemCallFilter=` on services              | High         |
-| 🔴 **INIT/AUTH-PATH CHANGE** | Filters on PID 1 children, login/auth daemons, kubelet defaults              | Very high    |
-| ⛔ **DESTRUCTIVE**           | `seccomp=unconfined` as fleet default, deny-lists on `execve`-critical calls | Critical     |
+| Level                     | Examples                                                                     | Typical risk |
+| ------------------------- | ---------------------------------------------------------------------------- | ------------ |
+| **READ-ONLY**             | `/proc/PID/status`, `ausearch -m SECCOMP`, reading profiles                  | Low          |
+| **DIAGNOSTIC**            | `SCMP_ACT_LOG` filters, `strace`, one container with `seccomp=unconfined`    | Low–medium   |
+| **RUNTIME CHANGE**        | Custom profile on one container / one unit                                   | Medium       |
+| **POLICY CHANGE**         | Editing fleet-default profiles, `SystemCallFilter=` on services              | High         |
+| **INIT/AUTH-PATH CHANGE** | Filters on PID 1 children, login/auth daemons, kubelet defaults              | Very high    |
+| **DESTRUCTIVE**           | `seccomp=unconfined` as fleet default, deny-lists on `execve`-critical calls | Critical     |
 
-### 🥇 Golden rules
+### Golden rules
 
-> 🛑 **1. Allow-list, developed from observation — never a deny-list from
+> ⛔ **1. Allow-list, developed from observation — never a deny-list from
 > imagination.** A deny-list is obsolete the day the kernel adds a syscall; an
 > allow-list fails closed.
 >
-> 🛑 **2. Unknown syscalls get `ENOSYS`, not `EPERM`.** Libraries probe for new
+> ⛔ **2. Unknown syscalls get `ENOSYS`, not `EPERM`.** Libraries probe for new
 > syscalls and fall back gracefully on `ENOSYS`; `EPERM` convinces them the call
 > exists and is forbidden — that is the bug that broke fleets when glibc
-> 2.33/2.34 arrived ([§15](#15--the-enosys-rule-and-syscall-evolution)).
+> 2.33/2.34 arrived ([§15](#15-the-enosys-rule-and-syscall-evolution)).
 >
-> 🛑 **3. A filter is irrevocable for the life of the process.** There is no
+> ⛔ **3. A filter is irrevocable for the life of the process.** There is no
 > unload, and children inherit it. Test under `SCMP_ACT_LOG` first — the kill
 > you configure is the kill you get.
 
-For 🟠/🔴 changes: baseline → observe the real workload (`strace -c`,
-`SCMP_ACT_LOG`) → one logical change → verify positive **and** negative → 📡
-monitor a full workload cycle → 📝 document, with the profile in version control.
+For POLICY and INIT/AUTH-PATH changes: baseline → observe the real workload
+(`strace -c`, `SCMP_ACT_LOG`) → one logical change → verify positive **and**
+negative → monitor a full workload cycle → document, with the profile in version
+control.
 
-## Part I — 🧠 Mental model
+## Part I — Mental model
 
-### 1. 🧩 What seccomp actually is
+### 1. What seccomp actually is
 
 seccomp attaches a **BPF program to a process** that runs on **every syscall
 entry**, deciding the syscall's fate from its number, its raw arguments and the
 architecture — before any kernel code for the call executes.
 
 ```text
-   🧑 process (filter installed, inherited by all children — forever)
+   process (filter installed, inherited by all children — forever)
         │  syscall: mkdir("/tmp/x", 0755)
         ▼
  ┌──────────────────────────────────────────────────────┐
- │ 🧬 seccomp-BPF filter(s) — newest first, most        │
+ │ seccomp-BPF filter(s) — newest first, most           │
  │    restrictive result of ALL filters wins            │
  │    input: arch, syscall nr, args as raw u64 values   │
  └───────────────┬──────────────────────────────────────┘
                  ▼  verdict (action)
-   ALLOW ──► ✅ syscall runs
-   LOG ────► ✅ syscall runs + audit record          (dev mode)
-   ERRNO ──► ❌ syscall never runs; returns errno    (EPERM/ENOSYS…)
-   TRAP ───► ❌ SIGSYS to the thread (si_code=SYS_SECCOMP)
-   KILL_THREAD / KILL_PROCESS ─► ☠️ immediate kill, coredump
-   USER_NOTIF ─► ❓ ask a supervisor process (§8)
-   TRACE ──► 🔬 hand to ptrace tracer
+   ALLOW ──► [ok] syscall runs
+   LOG ────► [ok] syscall runs + audit record          (dev mode)
+   ERRNO ──► [xx] syscall never runs; returns errno    (EPERM/ENOSYS…)
+   TRAP ───► [xx] SIGSYS to the thread (si_code=SYS_SECCOMP)
+   KILL_THREAD / KILL_PROCESS ─► [xx] immediate kill, coredump
+   USER_NOTIF ─► ask a supervisor process (§8)
+   TRACE ──► hand to ptrace tracer
 ```
 
-🧠 **Consequences to internalise:**
+**Consequences to internalise:**
 
 - **Two modes exist.** Mode 1 "strict" (only `read`/`write`/`_exit`/ `sigreturn`
   survive) is a museum piece; everything below is mode 2 **filter**.
@@ -148,7 +139,7 @@ architecture — before any kernel code for the call executes.
   arguments; it **cannot dereference pointers** — so no filtering by path, by
   string, by struct contents. That is deliberate (TOCTOU: memory could change
   between check and use) and it is why path policy belongs to AppArmor/SELinux,
-  not seccomp ([§7](#7--argument-filtering-and-its-limits)).
+  not seccomp ([§7](#7-argument-filtering-and-its-limits)).
 - **Installation is one-way and inherited.** No removal, no loosening;
   `fork`/`execve` children keep it. Stacking another filter can only tighten.
 - **Unprivileged installation requires `no_new_privs`.** Without
@@ -157,28 +148,28 @@ architecture — before any kernel code for the call executes.
   `SECCOMP_FILTER_FLAG_TSYNC` extends the filter to all existing threads.
 - **The architecture field is part of the decision** — a filter that checks
   syscall numbers without checking `arch` first can be bypassed via compat/x32
-  syscalls with different numbering ([§6](#6--architectures-and-numbering)).
+  syscalls with different numbering ([§6](#6-architectures-and-numbering)).
 
-### 2. 📏 Establish the baseline
+### 2. Establish the baseline
 
 ```bash
-# 🔍 Is THIS process filtered? (0=none, 1=strict, 2=filter)
+# Is THIS process filtered? (0=none, 1=strict, 2=filter)
 grep -E 'Seccomp|NoNewPrivs' /proc/self/status
 grep -E 'Seccomp' "/proc/$(pgrep -of myservice)/status"
 #   Seccomp:          2
 #   Seccomp_filters:  1        ← count of stacked filters (kernel ≥ 5.9)
 
-# 🔍 Fleet-relevant question: what is ALREADY filtered on this host?
+# Fleet-relevant question: what is ALREADY filtered on this host?
 for p in /proc/[0-9]*/status; do
   s=$(awk '/^Seccomp:/{print $2}' "$p" 2>/dev/null)
   [ "$s" = "2" ] && awk '/^Name:/{n=$2} END{print n}' "$p"
 done 2>/dev/null | sort | uniq -c | sort -rn | head
 
-# 🔛 Which actions does the kernel log?
+# Which actions does the kernel log?
 cat /proc/sys/kernel/seccomp/actions_logged        # e.g. kill_process kill_thread trap errno user_notif log
 cat /proc/sys/kernel/seccomp/actions_avail         # what this kernel supports
 
-# 🐳 Container context: which profile is a container running?
+# Container context: which profile is a container running?
 docker inspect CTR --format '{{ .HostConfig.SecurityOpt }}' 2>/dev/null
 podman inspect CTR --format '{{ .HostConfig.SecurityOpt }}' 2>/dev/null
 # empty/[] = the runtime default profile, NOT "no seccomp"
@@ -189,7 +180,7 @@ processes carry filters (`Seccomp: 2`), the `actions_logged` setting, kernel and
 libseccomp/runtime versions — and the syscall inventory of the real workload:
 
 ```bash
-# 🧪 The observation that every allow-list starts from
+# The observation that every allow-list starts from
 strace -f -c -o /tmp/syscalls.txt ./myservice --selftest     # counts per syscall
 awk 'NR>2 {print $NF}' /tmp/syscalls.txt | sort -u            # the raw candidate list
 ```
@@ -197,75 +188,75 @@ awk 'NR>2 {print $NF}' /tmp/syscalls.txt | sort -u            # the raw candidat
 ⚠️ One `--selftest` run is a **floor, not a profile**: error paths, log
 rotation, `mallopt` thresholds crossing into `mmap`, DNS failovers and month-end
 jobs all add syscalls. Observe the real workload, long enough
-([§14](#14--profile-development-workflow)).
+([§14](#14-profile-development-workflow)).
 
-## Part II — 🚨 Triage
+## Part II — Triage
 
-### 3. 🚑 First 60 seconds
+### 3. First 60 seconds
 
 Something fails oddly — in a container, under a hardened unit, after an image or
 glibc update. Prove or eliminate seccomp fast:
 
 ```bash
-# 1️⃣ Is the victim even filtered?
+# 1. Is the victim even filtered?
 grep Seccomp /proc/PID/status               # Seccomp: 0 → it's not seccomp, stop here
 
-# 2️⃣ Did the kernel log a seccomp event at the failure time?
+# 2. Did the kernel log a seccomp event at the failure time?
 sudo ausearch -m SECCOMP -ts recent 2>/dev/null
 sudo journalctl -k --since "10 minutes ago" | grep -iE 'audit.*type=1326|SECCOMP'
 sudo dmesg | grep -i seccomp | tail -10
 
-# 3️⃣ Did it die of SIGSYS? (the seccomp signature signal)
+# 3. Did it die of SIGSYS? (the seccomp signature signal)
 journalctl --since "10 min ago" | grep -iE 'SIGSYS|signal=31'
 coredumpctl list --since "10 min ago" 2>/dev/null | tail -5
 coredumpctl info PID 2>/dev/null | grep -iE 'signal|si_code'   # si_code=SYS_SECCOMP
 
-# 4️⃣ 🐳 The container differential test — DIAGNOSTIC ONLY, never the fix:
+# 4. The container differential test — DIAGNOSTIC ONLY, never the fix:
 docker run --security-opt seccomp=unconfined --rm myimage mycmd
 #   works?        → the profile is the cause; find the syscall (step 5), extend the profile
 #   still broken? → seccomp is innocent (check AppArmor/SELinux/caps next)
 
-# 5️⃣ Name the blocked syscall
+# 5. Name the blocked syscall
 strace -f -e trace=all -Z ./mycmd 2>&1 | tail -20      # -Z = show failing calls
 strace -f ./mycmd 2>&1 | grep -E 'EPERM|ENOSYS' | tail -10
 ```
 
-| Finding                                                     | Conclusion                                                                                                     |
-| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `Seccomp: 0`                                                | 🟢 Not seccomp — look at capabilities, AppArmor/SELinux, DAC                                                   |
-| `type=SECCOMP` audit record                                 | 🎯 Cause found — record names `syscall=` and `comm=` ([§17](#17--reading-seccomp-events))                      |
-| Died with SIGSYS                                            | 🎯 A `TRAP`/`KILL` action fired — coredump has the syscall in `si_syscall`                                     |
-| `EPERM` on a syscall that "should work", only in containers | 🐳 Profile returns EPERM — often the ENOSYS-rule violation ([§15](#15--the-enosys-rule-and-syscall-evolution)) |
-| Works with `seccomp=unconfined`                             | 🎯 Profile too tight — extend it; **do not ship unconfined**                                                   |
-| Fails identically unconfined                                | 🟢 Not seccomp                                                                                                 |
-| No audit record despite blocking                            | ⚠️ `ERRNO` actions are quiet unless in `actions_logged`; also check a *parent* filter (`Seccomp_filters: 2`)   |
+| Finding                                                     | Conclusion                                                                                                   |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `Seccomp: 0`                                                | ✅ Not seccomp — look at capabilities, AppArmor/SELinux, DAC                                                 |
+| `type=SECCOMP` audit record                                 | Cause found — record names `syscall=` and `comm=` ([§17](#17-reading-seccomp-events))                        |
+| Died with SIGSYS                                            | A `TRAP`/`KILL` action fired — coredump has the syscall in `si_syscall`                                      |
+| `EPERM` on a syscall that "should work", only in containers | Profile returns EPERM — often the ENOSYS-rule violation ([§15](#15-the-enosys-rule-and-syscall-evolution))   |
+| Works with `seccomp=unconfined`                             | Profile too tight — extend it; **do not ship unconfined**                                                    |
+| Fails identically unconfined                                | ✅ Not seccomp                                                                                               |
+| No audit record despite blocking                            | ⚠️ `ERRNO` actions are quiet unless in `actions_logged`; also check a *parent* filter (`Seccomp_filters: 2`) |
 
 ⚠️ **Blocked ≠ logged.** `SCMP_ACT_ERRNO` denials do not appear in the audit log
 unless `errno` is listed in `kernel.seccomp.actions_logged` — silence proves
 nothing. The differential test (step 4) is the reliable discriminator.
 
-## Part III — 📜 Filter language
+## Part III — Filter language
 
-### 4. 🔛 Actions and precedence
+### 4. Actions and precedence
 
-| Action (libseccomp name)       | Effect                               | Use for                                                                                                                     |
-| ------------------------------ | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| `SCMP_ACT_ALLOW`               | ✅ Run the syscall                   | The allow-list body                                                                                                         |
-| `SCMP_ACT_LOG` 🆕4.14          | ✅ Run **and** audit-log             | Development / candidate rules ([§14](#14--profile-development-workflow))                                                    |
-| `SCMP_ACT_ERRNO(n)`            | ❌ Return errno `n`, call never runs | Graceful denial — `ENOSYS` for unknown, `EPERM` for known-and-forbidden ([§15](#15--the-enosys-rule-and-syscall-evolution)) |
-| `SCMP_ACT_TRAP`                | ❌ `SIGSYS` to the thread            | Processes with a SIGSYS handler / debugging                                                                                 |
-| `SCMP_ACT_KILL_THREAD`         | ☠️ Kill the offending thread         | ⚠️ Legacy `SCMP_ACT_KILL`; can leave multi-threaded processes half-alive                                                    |
-| `SCMP_ACT_KILL_PROCESS` 🆕4.14 | ☠️ Kill the whole process, coredump  | ✅ The kill you usually mean                                                                                                |
-| `SCMP_ACT_NOTIFY` 🆕5.0        | ❓ Delegate to a supervisor          | Privileged-op brokering ([§8](#8--user-space-notification))                                                                 |
-| `SCMP_ACT_TRACE(msg)`          | 🔬 Hand to a ptrace tracer           | Tooling                                                                                                                     |
+| Action (libseccomp name)        | Effect                               | Use for                                                                                                                    |
+| ------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `SCMP_ACT_ALLOW`                | ✅ Run the syscall                   | The allow-list body                                                                                                        |
+| `SCMP_ACT_LOG` (since 4.14)     | ✅ Run **and** audit-log             | Development / candidate rules ([§14](#14-profile-development-workflow))                                                    |
+| `SCMP_ACT_ERRNO(n)`             | ❌ Return errno `n`, call never runs | Graceful denial — `ENOSYS` for unknown, `EPERM` for known-and-forbidden ([§15](#15-the-enosys-rule-and-syscall-evolution)) |
+| `SCMP_ACT_TRAP`                 | ❌ `SIGSYS` to the thread            | Processes with a SIGSYS handler / debugging                                                                                |
+| `SCMP_ACT_KILL_THREAD`          | ❌ Kill the offending thread         | ⚠️ Legacy `SCMP_ACT_KILL`; can leave multi-threaded processes half-alive                                                   |
+| `SCMP_ACT_KILL_PROCESS` (4.14+) | ❌ Kill the whole process, coredump  | ✅ The kill you usually mean                                                                                               |
+| `SCMP_ACT_NOTIFY` (since 5.0)   | Delegate to a supervisor             | Privileged-op brokering ([§8](#8-user-space-notification))                                                                 |
+| `SCMP_ACT_TRACE(msg)`           | Hand to a ptrace tracer              | Tooling                                                                                                                    |
 
-🧠 **Precedence with stacked filters:** every attached filter runs; the **most
-restrictive** verdict wins (KILL_PROCESS > KILL_THREAD > TRAP > ERRNO
+**Precedence with stacked filters:** every attached filter runs; the **most
+restrictive** verdict wins. From most to least restrictive: KILL_PROCESS,
+KILL_THREAD, TRAP, ERRNO, USER_NOTIF, TRACE, LOG, ALLOW. A container process
+under runtime-profile + language-runtime-filter + your filter is judged by all
+three.
 
-> USER_NOTIF > TRACE > LOG > ALLOW). A container process under runtime-profile +
-> language-runtime-filter + your filter is judged by all three.
-
-### 5. 🧾 Writing filters with libseccomp
+### 5. Writing filters with libseccomp
 
 The reference form — an allow-list skeleton with graceful denial:
 
@@ -281,7 +272,7 @@ The reference form — an allow-list skeleton with graceful denial:
 #include <unistd.h>
 
 int main(void) {
-    /* 🥇 default action first: unknown/unlisted syscalls fail gracefully   */
+    /* default action first: unknown/unlisted syscalls fail gracefully     */
     scmp_filter_ctx ctx = seccomp_init(SCMP_ACT_ERRNO(EPERM));
     if (!ctx) return 1;
 
@@ -292,17 +283,17 @@ int main(void) {
     for (unsigned i = 0; i < sizeof(allow)/sizeof(*allow); i++)
         if (seccomp_rule_add(ctx, SCMP_ACT_ALLOW, allow[i], 0) < 0) goto fail;
 
-    /* 🎯 argument-filtered rule: only allow write() to stdout/stderr       */
+    /* argument-filtered rule: only allow write() to stdout/stderr         */
     seccomp_rule_add(ctx, SCMP_ACT_ALLOW, SCMP_SYS(write), 1,
                      SCMP_A0(SCMP_CMP_LE, 2));
 
-    /* 📝 review artifact: human-readable dump of the compiled policy      */
+    /* review artifact: human-readable dump of the compiled policy         */
     seccomp_export_pfc(ctx, fileno(stderr));
 
     if (seccomp_load(ctx) < 0) goto fail;   /* sets no_new_privs implicitly */
     seccomp_release(ctx);                    /* frees memory; filter STAYS  */
 
-    /* 🧪 prove the negative: mkdir is not on the list → EPERM             */
+    /* prove the negative: mkdir is not on the list → EPERM                */
     if (mkdir("/tmp/seccomp_demo_dir", 0755) < 0 && errno == EPERM)
         fprintf(stderr, "OK: mkdir blocked with EPERM as designed\n");
     return 0;
@@ -312,9 +303,9 @@ fail:
 }
 ```
 
-📐 This program is compiled and executed by the matrix
-([§24](#24--verification-status)) — it is not an illustration that has never
-been near a compiler.
+This program is compiled and executed by the matrix
+([§24](#24-verification-status)) — it is not an illustration that has never been
+near a compiler.
 
 Key API facts: `seccomp_init(default_action)` → `seccomp_rule_add(…)` →
 `seccomp_load()` (this is the point of no return); `seccomp_load` sets
@@ -326,7 +317,7 @@ already-running threads. Python bindings (`python3-seccomp`) mirror the API 1:1.
 permanent. And rules are per-**syscall-number**, resolved for every enabled
 architecture by libseccomp (`scmp_sys_resolver -a` shows the numbers).
 
-### 6. 🧱 Architectures and numbering
+### 6. Architectures and numbering
 
 Syscall numbers differ per architecture, and one process can invoke **several
 tables**: native x86-64, i386-compat (int 0x80), and x32 — each with its own
@@ -340,21 +331,21 @@ scmp_sys_resolver -a aarch64 mkdir # negative pseudo-number: the syscall does
                                    # not exist there — it is mkdirat
 ```
 
-📐 Those three numbers are asserted by the matrix, including the sign of the
-aarch64 answer ([§24](#24--verification-status)) — the exact value of a
+Those three numbers are asserted by the matrix, including the sign of the
+aarch64 answer ([§24](#24-verification-status)) — the exact value of a
 pseudo-syscall number is a libseccomp implementation detail and has changed
 between releases, so the gate checks that it is negative rather than pinning a
 magic constant.
 
 ✅ Practical defences: in libseccomp, `seccomp_arch_add()` only for architectures
 you actually serve; in systemd, one line kills the whole class:
-`SystemCallArchitectures=native` ([§12](#12--systemd-units)); in container
+`SystemCallArchitectures=native` ([§12](#12-systemd-units)); in container
 profiles, the `architectures`/`archMap` field. ⚠️ aarch64 has **no**
 `mkdir`/`open`/`fork` — only the `*at`/`clone` forms: an x86-authored allow-list
 breaks on ARM images unless built per-arch (this is why profiles list
 `SCMP_ARCH_*` sets).
 
-### 7. 🎯 Argument filtering and its limits
+### 7. Argument filtering and its limits
 
 Filters can compare the six raw argument registers:
 
@@ -370,20 +361,20 @@ seccomp_rule_add(ctx, SCMP_ACT_ERRNO(EPERM), SCMP_SYS(unshare), 1,
                  SCMP_A0(SCMP_CMP_MASKED_EQ, CLONE_NEWUSER, CLONE_NEWUSER));
 ```
 
-🛑 **What argument filtering cannot do:** dereference pointers.
+⛔ **What argument filtering cannot do:** dereference pointers.
 `open("/etc/shadow")` passes a *pointer*; the filter sees only its numeric
 value. No path rules, no string rules, no struct inspection — by design, because
 user memory can change between filter check and kernel use (TOCTOU). Path policy
 = AppArmor/SELinux; string-dependent brokering = user-space notification
-([§8](#8--user-space-notification)) — and even a supervisor must re-read
+([§8](#8-user-space-notification)) — and even a supervisor must re-read
 arguments carefully to avoid the same TOCTOU.
 
-### 8. 📮 User-space notification
+### 8. User-space notification
 
-`SCMP_ACT_NOTIFY` (🆕 5.0) turns "deny" into "**ask**": the syscall suspends, a
-supervisor process receives the event on an fd, inspects, and answers — allow,
-errno, or (🆕 5.9, `SECCOMP_IOCTL_NOTIF_ADDFD`) **inject a file descriptor** it
-opened on the target's behalf.
+`SCMP_ACT_NOTIFY` (since 5.0) turns "deny" into "**ask**": the syscall suspends,
+a supervisor process receives the event on an fd, inspects, and answers — allow,
+errno, or (since 5.9, `SECCOMP_IOCTL_NOTIF_ADDFD`) **inject a file descriptor**
+it opened on the target's behalf.
 
 ```text
  target: connect(fd, 10.0.0.5:443) ──suspend──►  supervisor (holds notify fd)
@@ -398,7 +389,7 @@ network brokers. ⚠️ Supervisor rules: pin the target's memory read via
 (TOCTOU), and remember the supervisor is now part of your TCB — a bug there is a
 sandbox escape.
 
-### 9. 🔬 Inspecting and exporting filters
+### 9. Inspecting and exporting filters
 
 ```bash
 # From code: emit review artifacts
@@ -413,7 +404,7 @@ sudo grep -r . /proc/PID/seccomp 2>/dev/null || true
 # ptrace-based dump where available:
 #   PTRACE_SECCOMP_GET_FILTER — used by tools like criu; no universal CLI
 
-# 🐳 What does a container runtime ACTUALLY apply? Ask the runtime, not the JSON:
+# What does a container runtime ACTUALLY apply? Ask the runtime, not the JSON:
 docker inspect CTR --format '{{ json .HostConfig.SecurityOpt }}'
 crictl inspect CTR 2>/dev/null | grep -iA3 seccomp
 ```
@@ -422,9 +413,9 @@ crictl inspect CTR 2>/dev/null | grep -iA3 seccomp
 hand-written filters — commit it next to the source so a reviewer sees the
 policy, not just the API calls.
 
-## Part IV — 🔌 Where seccomp reaches production
+## Part IV — Where seccomp reaches production
 
-### 10. 🐳 Container runtimes (Docker/Podman)
+### 10. Container runtimes (Docker/Podman)
 
 Every container you run is **already** seccomp-filtered — the runtime default
 profile is an allow-list JSON blocking a few dozen of the 300+ syscalls
@@ -436,14 +427,14 @@ profile is an allow-list JSON blocking a few dozen of the 300+ syscalls
 | Podman / CRI-O | `/usr/share/containers/seccomp.json` (override: `/etc/containers/seccomp.json`) | same flag                                             |
 | ⛔ Off         | —                                                                               | `--security-opt seccomp=unconfined` — diagnostic only |
 
-📐 That Podman path is measured per distro, and the result is a caveat rather
-than a confirmation: it exists on AlmaLinux 9/10 and Fedora, where
+That Podman path is measured per distro, and the result is a caveat rather than
+a confirmation: it exists on AlmaLinux 9/10 and Fedora, where
 `containers-common` installs. On the Debian 13, Ubuntu 24.04 and SLES 16 base
 images `containers-common` is **not in the default repositories at all**, so the
 matrix measures the image rather than those distributions' podman packaging
-([§24](#24--verification-status)). ⚠️ Do not hard-code the path in a script:
-read it from the runtime, because a documented default that the local package
-does not ship fails silently.
+([§24](#24-verification-status)). ⚠️ Do not hard-code the path in a script: read
+it from the runtime, because a documented default that the local package does
+not ship fails silently.
 
 Profile JSON anatomy (a **valid, minimal** custom profile):
 
@@ -479,20 +470,20 @@ Profile JSON anatomy (a **valid, minimal** custom profile):
 }
 ```
 
-🧠 The default profile's own shape (worth knowing when you extend it):
+The default profile's own shape (worth knowing when you extend it):
 `defaultAction: SCMP_ACT_ERRNO` with **`defaultErrnoRet: 1` (EPERM)** — plus a
 targeted `clone3 → ENOSYS(38)` rule, and runc's **ENOSYS stub** rewriting the
 filter so syscalls *unknown to the runtime's libseccomp* return `ENOSYS` instead
 of `EPERM`. That three-part construction is the practical implementation of
-Golden rule 2 ([§15](#15--the-enosys-rule-and-syscall-evolution)).
+Golden rule 2 ([§15](#15-the-enosys-rule-and-syscall-evolution)).
 
 ```bash
-# ✅ Extend, don't replace: start from the shipped default
+# [ok] Extend, don't replace: start from the shipped default
 cp /usr/share/containers/seccomp.json myprofile.json   # Podman/CRI-O
-python3 -m json.tool myprofile.json >/dev/null && echo "✅ valid JSON"    # 🧪 always
+python3 -m json.tool myprofile.json >/dev/null && echo "[ok] valid JSON"    # always
 docker run --security-opt "seccomp=$(pwd)/myprofile.json" --rm myimage mycmd
 
-# 🔍 Which syscall does the workload need that the default blocks?
+# Which syscall does the workload need that the default blocks?
 docker run --security-opt seccomp=unconfined --rm myimage \
   strace -f -c mycmd 2>&1 | tail -30       # diagnose, then add THAT syscall, then re-confine
 ```
@@ -501,7 +492,7 @@ docker run --security-opt seccomp=unconfined --rm myimage \
 empty `SecurityOpt` in `docker inspect` means "runtime default", not "no
 filter".
 
-### 11. 🛞 Kubernetes
+### 11. Kubernetes
 
 ```yaml
 # Pod-level (applies to all containers) — GA since 1.19
@@ -512,7 +503,7 @@ metadata:
 spec:
   securityContext:
     seccompProfile:
-      type: RuntimeDefault          # ✅ the sensible default for everything
+      type: RuntimeDefault          # [ok] the sensible default for everything
   containers:
     - name: app
       image: registry.example.com/app:1.2.3
@@ -529,15 +520,15 @@ spec:
 | `Localhost` + `localhostProfile` | Custom JSON under `<kubelet-root>/seccomp/` (typically `/var/lib/kubelet/seccomp/`) on **every** node that can schedule the pod |
 | `Unconfined`                     | ⛔ No filter — and the *historical implicit default*, which is why old clusters run everything unfiltered                       |
 
-🆕 **`SeccompDefault`** (kubelet config `seccompDefault: true`, GA 1.27) flips
-the implicit default from Unconfined to RuntimeDefault node-wide — the single
-highest-leverage seccomp change in a cluster. 🚢 Roll it out per node pool with
-the [§21](#21--safe-rollout) ring discipline; workloads that legitimately need
-more (strace-in-pod, profilers, some databases doing `io_uring`) get explicit
-per-pod profiles instead of holding the fleet back.
+**`SeccompDefault`** (kubelet config `seccompDefault: true`, GA 1.27) flips the
+implicit default from Unconfined to RuntimeDefault node-wide — the single
+highest-leverage seccomp change in a cluster. Roll it out per node pool with the
+[§21](#21-safe-rollout) ring discipline; workloads that legitimately need more
+(strace-in-pod, profilers, some databases doing `io_uring`) get explicit per-pod
+profiles instead of holding the fleet back.
 
 ```bash
-# 🔍 Who is Unconfined today? (audit before flipping the default)
+# Who is Unconfined today? (audit before flipping the default)
 kubectl get pods -A -o json | python3 -c '
 import json,sys
 for p in json.load(sys.stdin)["items"]:
@@ -550,7 +541,7 @@ for p in json.load(sys.stdin)["items"]:
 onto a node missing the JSON fails with `CreateContainerError`. Ship profiles
 with your node config management, not by hand.
 
-### 12. 🧩 systemd units
+### 12. systemd units
 
 systemd builds seccomp filters from declarative unit options — the easiest
 production seccomp you will ever deploy:
@@ -558,16 +549,16 @@ production seccomp you will ever deploy:
 ```text
 # /etc/systemd/system/myservice.service.d/hardening.conf
 [Service]
-SystemCallFilter=@system-service          # ✅ allow-list: the curated "normal service" set
+SystemCallFilter=@system-service          # [ok] allow-list: the curated "normal service" set
 SystemCallFilter=~@privileged @resources  # then subtract dangerous groups (~ = deny)
 SystemCallErrorNumber=EPERM               # deny with errno instead of SIGSYS kill
-SystemCallArchitectures=native            # 🧱 kill compat/x32 tables outright (§6)
-SystemCallLog=~@system-service            # 🆕 v247: audit-log everything OUTSIDE the allow-list
+SystemCallArchitectures=native            # kill compat/x32 tables outright (§6)
+SystemCallLog=~@system-service            # since v247: audit-log everything OUTSIDE the allow-list
 NoNewPrivileges=yes                       # implied by SystemCallFilter, but be explicit
 ```
 
 ```bash
-systemd-analyze syscall-filter                 # 📖 all groups and their members
+systemd-analyze syscall-filter                 # all groups and their members
 systemd-analyze syscall-filter @privileged     # one group
 systemctl show myservice -p SystemCallFilter   # effective value
 ```
@@ -582,12 +573,12 @@ systemctl show myservice -p SystemCallFilter   # effective value
 | `@resources`      | rlimit/nice/ioprio adjustments                    |
 | `@obsolete`       | dead syscalls — subtract free of charge           |
 
-📐 That those group names exist — and that `SystemCallLog=` is understood at all
-— is measured per distro ([§24](#24--verification-status)). A `SystemCallLog=`
-on a systemd older than v247 is not an error you will see: systemd logs
-`Unknown key` and carries on, so the unit ships unlogged.
+That those group names exist — and that `SystemCallLog=` is understood at all —
+is measured per distro ([§24](#24-verification-status)). A `SystemCallLog=` on a
+systemd older than v247 is not an error you will see: systemd logs `Unknown key`
+and carries on, so the unit ships unlogged.
 
-🧪 Verify like any other filter: `grep Seccomp /proc/$MAINPID/status` → `2`, then
+Verify like any other filter: `grep Seccomp /proc/$MAINPID/status` → `2`, then
 run the service's real workload, then prove the negative
 (`systemd-run -p SystemCallFilter=@system-service -t bash -c 'chroot /'` →
 `Operation not permitted`).
@@ -596,51 +587,51 @@ run the service's real workload, then prove the negative
 with SIGSYS — correct for high-assurance, surprising for "I just wanted
 hardening". Choose the failure mode consciously.
 
-### 13. 🔒 Applications that bring their own filter
+### 13. Applications that bring their own filter
 
-- 🔐 **OpenSSH**: the pre-auth path runs under a seccomp-BPF sandbox — and 🆕
-  since OpenSSH 10.4, failure to enable seccomp or `no_new_privs` is **fatal**,
-  not a warning. A too-old kernel or an outer filter blocking `seccomp()` itself
-  now stops `sshd` — a genuinely new cross-layer failure mode (SSH guide §21).
-- 🌐 **Browsers** (Chromium/Firefox): renderer processes under tight filters —
+- **OpenSSH**: the pre-auth path runs under a seccomp-BPF sandbox — and since
+  OpenSSH 10.4, failure to enable seccomp or `no_new_privs` is **fatal**, not a
+  warning. A too-old kernel or an outer filter blocking `seccomp()` itself now
+  stops `sshd` — a genuinely new cross-layer failure mode (SSH guide §21).
+- **Browsers** (Chromium/Firefox): renderer processes under tight filters —
   `SIGSYS` crashes in browser crash reporters are seccomp verdicts, not memory
   bugs.
-- 📦 **Flatpak/bubblewrap, Snap**: sandbox with seccomp + namespaces; portals are
+- **Flatpak/bubblewrap, Snap**: sandbox with seccomp + namespaces; portals are
   `USER_NOTIF`-style brokering in spirit.
-- ☁️ **gVisor / Firecracker**: both wrap *their own* emulation/VMM layer in host
+- **gVisor / Firecracker**: both wrap *their own* emulation/VMM layer in host
   seccomp filters — defence in depth for the sandbox itself.
-- 🧬 **Language runtimes** (Go, glibc, OpenJDK) are filter *consumers*: they
-  probe new syscalls (`clone3`, `rseq`, `faccessat2`, `io_uring`) and fall back
-  on `ENOSYS` — which is exactly why Golden rule 2 exists
-  ([§15](#15--the-enosys-rule-and-syscall-evolution)).
+- **Language runtimes** (Go, glibc, OpenJDK) are filter *consumers*: they probe
+  new syscalls (`clone3`, `rseq`, `faccessat2`, `io_uring`) and fall back on
+  `ENOSYS` — which is exactly why Golden rule 2 exists
+  ([§15](#15-the-enosys-rule-and-syscall-evolution)).
 
-⚠️ **Filters stack** ([§4](#4--actions-and-precedence)): app-own filter +
+⚠️ **Filters stack** ([§4](#4-actions-and-precedence)): app-own filter +
 container profile + systemd unit + your addition all apply. When debugging,
 `Seccomp_filters:` in `/proc/PID/status` tells you how many layers you are
 actually arguing with.
 
-## Part V — 🔧 Development
+## Part V — Development
 
-### 14. 🔄 Profile development workflow
+### 14. Profile development workflow
 
 ```bash
-# 1️⃣ OBSERVE the real workload — long enough to see rare paths
+# 1. OBSERVE the real workload — long enough to see rare paths
 strace -f -c -o /tmp/sc.txt ./myservice --full-integration-run
 awk 'NR>2 && $NF!~/^-/ {print $NF}' /tmp/sc.txt | sort -u > /tmp/observed.list
 
-# 2️⃣ DRAFT the allow-list from observation (+ the boring baseline glibc needs:
+# 2. DRAFT the allow-list from observation (+ the boring baseline glibc needs:
 #    rt_sigreturn, exit_group, brk, mmap/munmap/mprotect, futex, getrandom, rseq…)
 
-# 3️⃣ LOG-MODE dry run: default action SCMP_ACT_LOG (or SystemCallLog=, or a
+# 3. LOG-MODE dry run: default action SCMP_ACT_LOG (or SystemCallLog=, or a
 #    container profile with "defaultAction": "SCMP_ACT_LOG")
 #    → run production-shaped traffic for a full cycle (cron! month-end!)
 sudo ausearch -m SECCOMP -ts recent -i | grep -oP 'syscall=\K\S+' | sort | uniq -c
 #    every hit here is a syscall your draft would have broken
 
-# 4️⃣ ENFORCE with graceful denial (ERRNO default + ENOSYS stub for unknown, §15)
+# 4. ENFORCE with graceful denial (ERRNO default + ENOSYS stub for unknown, §15)
 
-# 5️⃣ 🧪 VERIFY both directions
-./myservice --selftest && echo "✅ positive"
+# 5. VERIFY both directions
+./myservice --selftest && echo "[ok] positive"
 grep Seccomp "/proc/$(pgrep -of myservice)/status"       # mode 2, expected filter count
 # negative: a syscall you deliberately excluded must fail the intended way
 ```
@@ -649,7 +640,7 @@ grep Seccomp "/proc/$(pgrep -of myservice)/status"       # mode 2, expected filt
 LOG mode and **fail the build on any SECCOMP audit hit** — profiles rot silently
 otherwise; this is the drift detector.
 
-### 15. 🧨 The ENOSYS rule and syscall evolution
+### 15. The ENOSYS rule and syscall evolution
 
 The most instructive seccomp fleet-breakage in history, in three acts:
 
@@ -667,19 +658,19 @@ kernel release.
 
 ✅ Implementation patterns:
 
-- 🐳 Containers: keep runtimes current (runc's ENOSYS stub handles syscalls newer
+- Containers: keep runtimes current (runc's ENOSYS stub handles syscalls newer
   than its libseccomp) and copy the default profile's construction —
   `defaultErrnoRet: EPERM` for the *known-and-rejected*, explicit `ENOSYS` rules
   for the *newer-than-profile* (`clone3` being the canonical example).
-- 🧾 libseccomp: `seccomp_init(SCMP_ACT_ERRNO(EPERM))` for a closed world you
-  fully enumerated **this year**; add explicit `SCMP_ACT_ERRNO(ENOSYS)` rules
-  for syscalls you know exist but choose not to support.
-- 📅 Process: every glibc/runtime/kernel major update re-runs the
-  [§14](#14--profile-development-workflow) LOG-mode pass. `io_uring`, `rseq`,
+- libseccomp: `seccomp_init(SCMP_ACT_ERRNO(EPERM))` for a closed world you fully
+  enumerated **this year**; add explicit `SCMP_ACT_ERRNO(ENOSYS)` rules for
+  syscalls you know exist but choose not to support.
+- Process: every glibc/runtime/kernel major update re-runs the
+  [§14](#14-profile-development-workflow) LOG-mode pass. `io_uring`, `rseq`,
   `clone3`, `faccessat2`, `openat2`, `statx` each broke *somebody's* profile on
   arrival.
 
-### 16. 🪦 Debugging SIGSYS crashes
+### 16. Debugging SIGSYS crashes
 
 ```bash
 # Which syscall killed it? The coredump knows:
@@ -697,9 +688,9 @@ strace -f -e trace=all ./mycmd 2>&1 | grep -B2 SIGSYS | tail
 `SIGSYS` handler during development builds — it turns "mystery crash" into a
 one-line fix.
 
-## Part VI — 📊 Logging
+## Part VI — Logging
 
-### 17. 🔎 Reading seccomp events
+### 17. Reading seccomp events
 
 ```bash
 sudo ausearch -m SECCOMP -ts recent -i        # -i translates syscall nr & uid
@@ -714,20 +705,20 @@ type=SECCOMP msg=audit(1756...): auid=1000 uid=1000 pid=4242 comm="myservice"
   ip=0x7f... code=0x80000000
 ```
 
-| Field               | Meaning                                                                                    |
-| ------------------- | ------------------------------------------------------------------------------------------ |
-| `syscall=`          | The number — translate with `scmp_sys_resolver -t 83` (⚠️ per-arch!)                       |
-| `arch=` / `compat=` | Which table — `compat=1` means the i386 path fired ([§6](#6--architectures-and-numbering)) |
-| `sig=31`            | SIGSYS delivered (0 for LOG/errno actions)                                                 |
-| `code=`             | The action that fired, as a `SECCOMP_RET_*` value                                          |
-| `comm=`/`exe=`      | Who — note interpreter vs script distinction                                               |
+| Field               | Meaning                                                                                   |
+| ------------------- | ----------------------------------------------------------------------------------------- |
+| `syscall=`          | The number — translate with `scmp_sys_resolver -t 83` (⚠️ per-arch!)                      |
+| `arch=` / `compat=` | Which table — `compat=1` means the i386 path fired ([§6](#6-architectures-and-numbering)) |
+| `sig=31`            | SIGSYS delivered (0 for LOG/errno actions)                                                |
+| `code=`             | The action that fired, as a `SECCOMP_RET_*` value                                         |
+| `comm=`/`exe=`      | Who — note interpreter vs script distinction                                              |
 
 ⚠️ Which actions log at all is gated by `kernel.seccomp.actions_logged`
-([§2](#2--establish-the-baseline)) — `errno` is typically **not** in the default
-set: quietly-denied is the norm, which keeps [§3](#3--first-60-seconds)'s
+([§2](#2-establish-the-baseline)) — `errno` is typically **not** in the default
+set: quietly-denied is the norm, which keeps [§3](#3-first-60-seconds)'s
 differential test the tool of record.
 
-### 18. 📣 Continuous monitoring
+### 18. Continuous monitoring
 
 ```bash
 sudo aureport | grep -i syscall                              # volume trend
@@ -739,154 +730,153 @@ sudo ausearch -m SECCOMP -ts today -i \
 # actions_logged changes.
 ```
 
-## Part VII — 🧯 Troubleshooting and rollout
+## Part VII — Troubleshooting and rollout
 
-### 19. 📊 Troubleshooting matrix
+### 19. Troubleshooting matrix
 
-| Symptom                                            | Evidence to collect                                             | Next action                                                                                                                                |
-| -------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Process killed by SIGSYS                           | `coredumpctl info` → `si_syscall`                               | Translate ([§16](#16--debugging-sigsys-crashes)), extend the allow-list                                                                    |
-| Mystery `EPERM` only inside containers             | Works with `seccomp=unconfined`                                 | Profile too tight / ENOSYS-rule violation ([§10](#10--container-runtimes-dockerpodman), [§15](#15--the-enosys-rule-and-syscall-evolution)) |
-| App broke after glibc / base-image update          | New syscall probed (`clone3`, `faccessat2`, `rseq`, `io_uring`) | Update runtime + profile; ENOSYS for unknown ([§15](#15--the-enosys-rule-and-syscall-evolution))                                           |
-| Works on x86 image, fails on ARM                   | `arch=`/`compat=` in the audit record; `*at` syscall variants   | Per-arch profile ([§6](#6--architectures-and-numbering))                                                                                   |
-| Suspicion but zero log entries                     | `actions_logged` lacks `errno`; stacked parent filter           | Differential test ([§3](#3--first-60-seconds)); check `Seccomp_filters:` count                                                             |
-| systemd service dies instantly at start            | `journalctl -u` shows SIGSYS / status=31                        | `SystemCallFilter` too tight; add `SystemCallErrorNumber=` + `SystemCallLog=` to see what ([§12](#12--systemd-units))                      |
-| 🛞 Pod `CreateContainerError` on some nodes only   | Localhost profile missing on those nodes                        | Ship profiles via node config management ([§11](#11--kubernetes))                                                                          |
-| 🛞 Workload broke after enabling `SeccompDefault`  | Previously ran Unconfined                                       | Per-pod profile for the outlier, keep the default ([§11](#11--kubernetes))                                                                 |
-| `sshd` refuses to start after kernel/filter change | OpenSSH >= 10.4: seccomp/NNP failure is fatal                   | Outer filter must permit `seccomp()`/`prctl` ([§13](#13--applications-that-bring-their-own-filter))                                        |
-| strace/gdb/perf fail inside container              | `ptrace`/`perf_event_open` blocked by default profile           | Debug variant profile for the session — not unconfined in prod                                                                             |
-| `mkdir`/`open`/`fork` "missing" on aarch64         | They don't exist there                                          | Allow the `*at`/`clone` forms ([§6](#6--architectures-and-numbering))                                                                      |
-| Filter refuses to install (`EACCES`/`EINVAL`)      | No `no_new_privs`, no CAP_SYS_ADMIN; or bad BPF                 | `prctl(PR_SET_NO_NEW_PRIVS,1)` first ([§1](#1--what-seccomp-actually-is))                                                                  |
-| Multi-threaded app: one thread dies, rest hang     | `KILL_THREAD` action                                            | Use `KILL_PROCESS`; TSYNC at install ([§4](#4--actions-and-precedence), [§5](#5--writing-filters-with-libseccomp))                         |
+| Symptom                                                    | Evidence to collect                                             | Next action                                                                                                                              |
+| ---------------------------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Process killed by SIGSYS                                   | `coredumpctl info` → `si_syscall`                               | Translate ([§16](#16-debugging-sigsys-crashes)), extend the allow-list                                                                   |
+| Mystery `EPERM` only inside containers                     | Works with `seccomp=unconfined`                                 | Profile too tight / ENOSYS-rule violation ([§10](#10-container-runtimes-dockerpodman), [§15](#15-the-enosys-rule-and-syscall-evolution)) |
+| App broke after glibc / base-image update                  | New syscall probed (`clone3`, `faccessat2`, `rseq`, `io_uring`) | Update runtime + profile; ENOSYS for unknown ([§15](#15-the-enosys-rule-and-syscall-evolution))                                          |
+| Works on x86 image, fails on ARM                           | `arch=`/`compat=` in the audit record; `*at` syscall variants   | Per-arch profile ([§6](#6-architectures-and-numbering))                                                                                  |
+| Suspicion but zero log entries                             | `actions_logged` lacks `errno`; stacked parent filter           | Differential test ([§3](#3-first-60-seconds)); check `Seccomp_filters:` count                                                            |
+| systemd service dies instantly at start                    | `journalctl -u` shows SIGSYS / status=31                        | `SystemCallFilter` too tight; add `SystemCallErrorNumber=` + `SystemCallLog=` to see what ([§12](#12-systemd-units))                     |
+| Kubernetes: Pod `CreateContainerError` on some nodes only  | Localhost profile missing on those nodes                        | Ship profiles via node config management ([§11](#11-kubernetes))                                                                         |
+| Kubernetes: Workload broke after enabling `SeccompDefault` | Previously ran Unconfined                                       | Per-pod profile for the outlier, keep the default ([§11](#11-kubernetes))                                                                |
+| `sshd` refuses to start after kernel/filter change         | OpenSSH >= 10.4: seccomp/NNP failure is fatal                   | Outer filter must permit `seccomp()`/`prctl` ([§13](#13-applications-that-bring-their-own-filter))                                       |
+| strace/gdb/perf fail inside container                      | `ptrace`/`perf_event_open` blocked by default profile           | Debug variant profile for the session — not unconfined in prod                                                                           |
+| `mkdir`/`open`/`fork` "missing" on aarch64                 | They don't exist there                                          | Allow the `*at`/`clone` forms ([§6](#6-architectures-and-numbering))                                                                     |
+| Filter refuses to install (`EACCES`/`EINVAL`)              | No `no_new_privs`, no CAP_SYS_ADMIN; or bad BPF                 | `prctl(PR_SET_NO_NEW_PRIVS,1)` first ([§1](#1-what-seccomp-actually-is))                                                                 |
+| Multi-threaded app: one thread dies, rest hang             | `KILL_THREAD` action                                            | Use `KILL_PROCESS`; TSYNC at install ([§4](#4-actions-and-precedence), [§5](#5-writing-filters-with-libseccomp))                         |
 
-### 20. ❌ Anti-patterns
+### 20. Anti-patterns
 
 ```bash
---security-opt seccomp=unconfined        # 🛑 as the permanent "fix" for one denial
---privileged                             # 🛑 implies unconfined + everything else
+--security-opt seccomp=unconfined        # [no] as the permanent "fix" for one denial
+--privileged                             # [no] implies unconfined + everything else
 ```
 
-- ❌ **Deny-list from imagination** — obsolete at the next kernel release,
-  bypassed by the syscall you forgot. Allow-lists only (Golden rule 1).
-- ❌ **`EPERM` for unknown syscalls** — the fleet-breaking lie; `ENOSYS` for
+- **Deny-list from imagination** — obsolete at the next kernel release, bypassed
+  by the syscall you forgot. Allow-lists only (Golden rule 1).
+- **`EPERM` for unknown syscalls** — the fleet-breaking lie; `ENOSYS` for
   anything newer than the profile (Golden rule 2,
-  [§15](#15--the-enosys-rule-and-syscall-evolution)).
-- ❌ **Profile built from one `strace` run of the happy path** — error paths,
+  [§15](#15-the-enosys-rule-and-syscall-evolution)).
+- **Profile built from one `strace` run of the happy path** — error paths,
   rotation and month-end add syscalls; observe a full cycle
-  ([§14](#14--profile-development-workflow)).
-- ❌ **Filtering by syscall number without arch pinning** in raw BPF —
-  compat-table bypass ([§6](#6--architectures-and-numbering)).
-- ❌ **Trying to filter paths/strings in seccomp** — impossible by design; that
-  is AppArmor/SELinux's job ([§7](#7--argument-filtering-and-its-limits)).
-- ❌ **`KILL_THREAD` on multi-threaded services** — half-dead processes;
-  `KILL_PROCESS` ([§4](#4--actions-and-precedence)).
-- ❌ **Copy-pasting a "hardened profile" from a blog** — someone else's
-  workload's syscall inventory, minus the syscalls yours needs, plus stale
-  numbering.
-- ❌ **Treating an empty `SecurityOpt` as "no seccomp"** — it means *default
+  ([§14](#14-profile-development-workflow)).
+- **Filtering by syscall number without arch pinning** in raw BPF — compat-table
+  bypass ([§6](#6-architectures-and-numbering)).
+- **Trying to filter paths/strings in seccomp** — impossible by design; that is
+  AppArmor/SELinux's job ([§7](#7-argument-filtering-and-its-limits)).
+- **`KILL_THREAD` on multi-threaded services** — half-dead processes;
+  `KILL_PROCESS` ([§4](#4-actions-and-precedence)).
+- **Copy-pasting a "hardened profile" from a blog** — someone else's workload's
+  syscall inventory, minus the syscalls yours needs, plus stale numbering.
+- **Treating an empty `SecurityOpt` as "no seccomp"** — it means *default
   profile*; the absence of configuration is not the absence of policy
-  ([§2](#2--establish-the-baseline)).
-- ❌ **Never re-testing after glibc/runtime/kernel updates** — profiles rot; the
-  LOG-mode CI pass is the antidote ([§14](#14--profile-development-workflow)).
+  ([§2](#2-establish-the-baseline)).
+- **Never re-testing after glibc/runtime/kernel updates** — profiles rot; the
+  LOG-mode CI pass is the antidote ([§14](#14-profile-development-workflow)).
 
-### 21. 🚢 Safe rollout
+### 21. Safe rollout
 
-1. 📏 **Baseline:** who is filtered today (`Seccomp: 2` census), current profiles
+1. **Baseline:** who is filtered today (`Seccomp: 2` census), current profiles
    in version control, audit noise level, `actions_logged`.
-2. 🔍 **Observe** the real workload (`strace -c`, full cycle).
-3. 🧾 **One profile change**, JSON/unit-file in version control, syntax-validated
+2. **Observe** the real workload (`strace -c`, full cycle).
+3. **One profile change**, JSON/unit-file in version control, syntax-validated
    (`python3 -m json.tool`, `systemd-analyze verify`).
-4. 🔛 **LOG mode** first (`SCMP_ACT_LOG` / `SystemCallLog=` / LOG-default
-   profile) — a full workload cycle; every hit is a break you just avoided.
-5. 🚀 **Enforce** with the chosen failure mode (ERRNO vs KILL — decide, don't
+4. **LOG mode** first (`SCMP_ACT_LOG` / `SystemCallLog=` / LOG-default profile)
+   — a full workload cycle; every hit is a break you just avoided.
+5. **Enforce** with the chosen failure mode (ERRNO vs KILL — decide, don't
    default).
-6. 🧪 **Verify both directions:** workload clean + a deliberately excluded
-   syscall fails as designed.
-7. 📡 **Monitor** new (exe, syscall) tuples; wire the LOG-mode pass into CI as
-   the drift detector.
-8. 🌍 **Fleets:** canary node/pool → ring → estate. 🛞 `SeccompDefault` per node
-   pool; 🛑 never the auth path (sshd nodes, IdP) in the first ring.
-9. 📝 **Document:** profile diff, observed-syscall evidence, rollback (previous
+6. **Verify both directions:** workload clean + a deliberately excluded syscall
+   fails as designed.
+7. **Monitor** new (exe, syscall) tuples; wire the LOG-mode pass into CI as the
+   drift detector.
+8. **Fleets:** canary node/pool → ring → estate. Kubernetes: `SeccompDefault`
+   per node pool; ⛔ never the auth path (sshd nodes, IdP) in the first ring.
+9. **Document:** profile diff, observed-syscall evidence, rollback (previous
    profile file — rollback of a *filter on a running process* does not exist;
    only redeploy).
 
-## Part VIII — 📚 Quick reference
+## Part VIII — Quick reference
 
-### 22. 🧰 Commands worth memorising
+### 22. Commands worth memorising
 
 ```bash
-# 🔍 State
+# State
 grep -E 'Seccomp|NoNewPrivs' /proc/PID/status     # mode, filter count, NNP
 cat /proc/sys/kernel/seccomp/actions_avail
 cat /proc/sys/kernel/seccomp/actions_logged
 docker inspect CTR --format '{{ .HostConfig.SecurityOpt }}'
 
-# 🔎 Events
+# Events
 sudo ausearch -m SECCOMP -ts recent -i
 sudo journalctl -k | grep type=1326
 coredumpctl info PID | grep -iE 'signal|syscall'
 
-# 🧮 Numbers ↔ names
+# Numbers ↔ names
 scmp_sys_resolver mkdir            # name → number (per arch: -a aarch64)
 scmp_sys_resolver -t 83            # number → name
 
-# 🐳 Containers
+# Containers
 docker run --security-opt seccomp=profile.json ...
-docker run --security-opt seccomp=unconfined ...    # 🔵 diagnosis only
+docker run --security-opt seccomp=unconfined ...    # diagnosis only
 python3 -m json.tool profile.json >/dev/null        # validate before shipping
 
-# 🧩 systemd
+# systemd
 systemd-analyze syscall-filter [@group]
 systemctl show SVC -p SystemCallFilter
 systemd-run -p SystemCallFilter=@system-service -t bash   # sandbox playground
 
-# 🧪 Observation & testing
+# Observation & testing
 strace -f -c CMD                                    # syscall inventory
 strace -f -Z CMD                                    # only failing calls
 grep Seccomp "/proc/$(pgrep -of SVC)/status"        # is it actually filtered?
 ```
 
-### 23. 📋 Final checklist
+### 23. Final checklist
 
 Before declaring a seccomp change complete:
 
-#### 🔛 Policy state
+#### Policy state
 
-- ☐ Profile is an **allow-list** with graceful denial (`ENOSYS` for unknown —
-  [§15](#15--the-enosys-rule-and-syscall-evolution))
-- ☐ Architectures covered for every platform the workload ships on
-- ☐ Failure mode chosen consciously (ERRNO vs KILL_PROCESS) — and `KILL_THREAD`
-  nowhere
-- ☐ Profile files in version control; JSON/unit syntax validated
-- ☐ No `unconfined`/`--privileged` left behind from diagnosis
+- [ ] Profile is an **allow-list** with graceful denial (`ENOSYS` for unknown —
+  [§15](#15-the-enosys-rule-and-syscall-evolution))
+- [ ] Architectures covered for every platform the workload ships on
+- [ ] Failure mode chosen consciously (ERRNO vs KILL_PROCESS) — and
+  `KILL_THREAD` nowhere
+- [ ] Profile files in version control; JSON/unit syntax validated
+- [ ] No `unconfined`/`--privileged` left behind from diagnosis
 
-#### 🧪 Behaviour
+#### Behaviour
 
-- ☐ Full workload cycle ran clean under the enforced profile (cron, rotation,
+- [ ] Full workload cycle ran clean under the enforced profile (cron, rotation,
   error paths)
-- ☐ LOG-mode pass produced zero unexplained hits before enforcement
-- ☐ The negative is proven: an excluded syscall fails exactly as designed
-- ☐ Target processes actually filtered (`Seccomp: 2`, expected
+- [ ] LOG-mode pass produced zero unexplained hits before enforcement
+- [ ] The negative is proven: an excluded syscall fails exactly as designed
+- [ ] Target processes actually filtered (`Seccomp: 2`, expected
   `Seccomp_filters:` count)
-- ☐ Auth path unaffected — `sshd` starts and a fresh login works (OpenSSH
-  > = 10.4 fatality, [§13](#13--applications-that-bring-their-own-filter))
+- [ ] Auth path unaffected — `sshd` starts and a fresh login works (OpenSSH 10.4
+  and later fatality, [§13](#13-applications-that-bring-their-own-filter))
 
-#### 📊 Observability & closure
+#### Observability & closure
 
-- ☐ SECCOMP events monitored; alerting on new (exe, syscall) tuples
-- ☐ LOG-mode CI pass wired in as the drift detector for the next glibc/kernel
+- [ ] SECCOMP events monitored; alerting on new (exe, syscall) tuples
+- [ ] LOG-mode CI pass wired in as the drift detector for the next glibc/kernel
   bump
-- ☐ Rollback = previous profile redeployable (and you know a live filter itself
-  cannot be removed)
-- ☐ 📝 Change documented: profile diff, observation evidence, who verified
+- [ ] Rollback = previous profile redeployable (and you know a live filter
+  itself cannot be removed)
+- [ ] Change documented: profile diff, observation evidence, who verified
 
-### 24. 🧪 Verification status
+### 24. Verification status
 
 A bare "verified" is worth nothing without its scope, so here is exactly what
 was measured, what was merely executed, and what this repository cannot
 establish at all.
 
-#### 📐 Measured — the claim gate
+#### Measured — the claim gate
 
 `scripts/test_seccomp_claims.sh` runs **7 rows** against a real container of
 each distribution and asserts:
@@ -903,7 +893,7 @@ The C source is **extracted from this guide at run time**, not kept as a
 separate copy — so the code that is tested and the code you read cannot drift
 apart. Row outcomes and measured values: `references/seccomp-distro-matrix.md`.
 
-🧠 Two of those assertions are shaped deliberately rather than obviously:
+Two of those assertions are shaped deliberately rather than obviously:
 
 - The demo gate does not stop at "it compiled". **A filter that silently allows
   everything compiles just as cleanly** as a correct one, so the gate requires
@@ -914,7 +904,7 @@ apart. Row outcomes and measured values: `references/seccomp-distro-matrix.md`.
   into a red gate for no behavioural reason; pinning the sign tests the claim
   the guide actually makes.
 
-#### 🧪 Executed — the command lane
+#### Executed — the command lane
 
 `scripts/manifests/seccomp.txt` runs **19 of this guide's own command lines**:
 the `/proc/PID/status` reads, `scmp_sys_resolver` in both directions, the
@@ -947,7 +937,7 @@ The first two were caught by a contradiction, not by review: the build row said
 `build-exit=0` while the run row said the binary was missing. Both cannot be
 true.
 
-#### 🚫 Not established here — and why
+#### Not established here — and why
 
 A container **shares the host kernel**. Everything under
 `/proc/sys/kernel/seccomp/` therefore describes the host, not the image, and no
@@ -960,15 +950,15 @@ So the following is documented from upstream sources rather than measured:
 - **The container runtimes' default profiles as actually applied** — the gate
   checks whether Podman's documented profile path exists, not what Docker or
   CRI-O enforce at runtime.
-- **Everything Kubernetes** ([§11](#11--kubernetes)) — `RuntimeDefault`,
+- **Everything Kubernetes** ([§11](#11-kubernetes)) — `RuntimeDefault`,
   `Localhost`, and the `SeccompDefault` kubelet flip need a cluster.
 - **The ENOSYS fleet-breakage**
-  ([§15](#15--the-enosys-rule-and-syscall-evolution)) — a historical account of
+  ([§15](#15-the-enosys-rule-and-syscall-evolution)) — a historical account of
   glibc 2.33/2.34 against older profiles, not something reproduced here.
-- **`SIGSYS` crash forensics** ([§16](#16--debugging-sigsys-crashes)) — the
+- **`SIGSYS` crash forensics** ([§16](#16-debugging-sigsys-crashes)) — the
   `coredumpctl` path needs a real coredump pipeline.
 - **OpenSSH >= 10.4 treating a seccomp failure as fatal**
-  ([§13](#13--applications-that-bring-their-own-filter)) — from upstream release
+  ([§13](#13-applications-that-bring-their-own-filter)) — from upstream release
   notes; verifying it needs an sshd on a kernel that cannot give it what it asks
   for.
 
@@ -976,7 +966,7 @@ So the following is documented from upstream sources rather than measured:
 runs on the **same** host kernel, so agreement between rows on any
 kernel-derived value is evidence about the harness, not about the distributions.
 
-> ## 🎯 The point of all this
+> ## The point of all this
 >
 > **seccomp work is not "block the scary syscalls".**
 >
