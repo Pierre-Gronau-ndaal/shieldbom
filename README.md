@@ -381,9 +381,10 @@ the badge say so instead of showing a clean result. Treat a clean offline result
 as "nothing found in the snapshot", not as a complete scan.
 
 `bomscan db update` fills `~/.bomscan/vuln.db` from OSV.dev with a fixed list of
-seed packages and ecosystem queries. It is not a full copy of OSV.dev or NVD. An
-offline scan refuses a database that is 30 days old or older unless you pass
-`--allow-stale`.
+seed packages. It is not a full copy of OSV.dev or NVD. If a package cannot be
+fetched completely, the update lists it, exits with code 2 and keeps the date of
+the last complete update. An offline scan refuses a database that is 30 days old
+or older unless you pass `--allow-stale`.
 
 ```bash
 bomscan db update

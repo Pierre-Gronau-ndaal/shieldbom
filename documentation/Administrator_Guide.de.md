@@ -480,11 +480,13 @@ Diese Schritte auf einem Host mit Netzwerkverbindung zu `api.osv.dev` ausführen
    bomscan db info
    ```
 
-3. Prüfen, dass die Zeile `Last updated:` das aktuelle Datum zeigt.
+3. Prüfen, dass die Zeile `Last updated:` das aktuelle Datum zeigt und die Zeile
+   `Last attempt:` mit `(complete)` endet.
 
-`db update` schreibt das Datum der Aktualisierung auch dann, wenn einige
-Abfragen fehlschlagen. Nach jeder Aktualisierung die Fehler auf stderr lesen.
-Als Zeitplan `db update` mindestens einmal pro Woche ausführen.
+`db update` ändert `Last updated:` nur, wenn jedes Startpaket vollständig
+abgerufen wurde. Andernfalls nennt es die fehlgeschlagenen Pakete auf stderr und
+endet mit Exit-Code 2, sodass ein geplanter Job das erkennt. Als Zeitplan
+`db update` mindestens einmal pro Woche ausführen.
 
 ### Schwachstellendaten auf einen isolierten Host übertragen
 

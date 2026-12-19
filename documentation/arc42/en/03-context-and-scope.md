@@ -27,7 +27,7 @@ The PlantUML rendering of the same view is
 | OSV.dev query         | HTTPS `POST https://api.osv.dev/v1/query`, paged, at most 10 pages            | `crates/bomscan-core/src/vuln/osv.rs` |
 | NVD CVE API           | HTTPS `GET https://services.nvd.nist.gov/rest/json/cves/2.0`, at most 5 pages | `crates/bomscan-core/src/vuln/nvd.rs` |
 | CISA KEV feed         | HTTPS `GET` of `known_exploited_vulnerabilities.json` on `www.cisa.gov`       | `crates/bomscan-core/src/vuln/kev.rs` |
-| Local database update | HTTPS `POST https://api.osv.dev/v1/query` for seed packages and ecosystems    | `crates/bomscan-core/src/db/mod.rs`   |
+| Local database update | HTTPS `POST https://api.osv.dev/v1/query` per seed package, at most 10 pages  | `crates/bomscan-core/src/db/mod.rs`   |
 | Scan upload           | HTTPS or HTTP `POST {server}/api/v1/scans`, `Authorization: Bearer <key>`     | `crates/bomscan-cli/src/main.rs`      |
 | Server API            | Plain HTTP on `0.0.0.0:3000`, JSON bodies                                     | `crates/bomscan-server/src/routes/`   |
 | SBOM input            | Local file: SPDX JSON, SPDX tag-value, CycloneDX JSON, CycloneDX XML          | `crates/bomscan-core/src/parser/`     |

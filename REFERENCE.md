@@ -119,19 +119,27 @@ Behaviour that depends on the options:
 ### `db update`
 
 - **Description:** queries OSV.dev (`https://api.osv.dev/v1/query`) for a
-  built-in list of seed packages and for the ecosystems `crates.io`, `npm`,
-  `PyPI`, `Linux`, `OSS-Fuzz`, `Go`, `Packagist`, `Maven` and `NuGet`, and
-  stores the results in `$HOME/.bomscan/vuln.db`. The HTTP timeout per request
-  is 30 seconds. A failed query is reported on stderr and skipped.
+  built-in list of 16 seed packages and stores the results in
+  `$HOME/.bomscan/vuln.db`. Each package is fetched to its last result page, at
+  most 10 pages; the HTTP timeout per request is 30 seconds. All results are
+  written in one transaction, so a scan that reads the database at the same time
+  sees the old or the new state. Advisories read before a failure are kept.
+  `last_updated` is set only when every package was fetched completely; after an
+  incomplete update it keeps its earlier value, so the 30-day check of
+  `scan --offline` still applies. Every failed package is listed on stderr.
 - **Usage:** `bomscan db update`
-- **Exit codes:** 0 done; 1 the database could not be opened or written.
+- **Exit codes:** 0 every package was fetched completely; 1 the database could
+  not be opened or written; 2 at least one package could not be fetched
+  completely (`UPDATE INCOMPLETE` on stderr).
 
 ### `db info`
 
-- **Description:** prints to stdout the location, file size, source, last
-  update, total records, unique vulnerabilities and unique packages of the local
-  database. If the database does not exist, it prints the expected location and
-  the hint to run `bomscan db update`.
+- **Description:** prints to stdout the location, file size, schema version,
+  source, last complete update, last attempt with its result, the seed packages
+  fetched completely in the last attempt (and why the others failed), total
+  records, unique vulnerabilities and unique packages of the local database. If
+  the database does not exist, it prints the expected location and the hint to
+  run `bomscan db update`.
 - **Usage:** `bomscan db info`
 - **Exit codes:** 0 done; 1 the database could not be opened.
 
@@ -146,9 +154,9 @@ Behaviour that depends on the options:
 ### `db import`
 
 - **Description:** checks that `FILE` is an SQLite database with the
-  `vulnerabilities` and `metadata` tables, then copies it to
-  `$HOME/.bomscan/vuln.db`, replacing the existing database. Prints the same
-  statistics as `db export` to stderr.
+  `vulnerabilities` and `metadata` tables and a schema version this bomscan can
+  read, then copies it to `$HOME/.bomscan/vuln.db`, replacing the existing
+  database. Prints the same statistics as `db export` to stderr.
 - **Usage:** `bomscan db import <FILE>`
 - **Arguments:** `FILE`: path: the database file to import.
 - **Exit codes:** 0 done; 1 the file does not exist, is not a bomscan database,

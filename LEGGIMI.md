@@ -398,9 +398,11 @@ badge lo indicano invece di mostrare un risultato pulito. Un risultato offline
 pulito significa «nulla trovato nell'istantanea», non «analisi completa».
 
 `bomscan db update` riempie `~/.bomscan/vuln.db` da OSV.dev con un elenco fisso
-di pacchetti iniziali e di richieste per ecosistema. Non è una copia completa di
-OSV.dev né di NVD. Un'analisi offline rifiuta un database vecchio di 30 giorni o
-più, salvo con `--allow-stale`.
+di pacchetti iniziali. Non è una copia completa di OSV.dev né di NVD. Se un
+pacchetto non può essere scaricato per intero, l'aggiornamento lo segnala,
+termina con il codice di uscita 2 e mantiene la data dell'ultimo aggiornamento
+completo. Un'analisi offline rifiuta un database vecchio di 30 giorni o più,
+salvo con `--allow-stale`.
 
 ```bash
 bomscan db update

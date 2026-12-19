@@ -14,21 +14,26 @@ use crate::models::{AffectedVersions, Component, Severity, VulnMatch, VulnSource
 const DB_DIR: &str = ".bomscan";
 const DB_FILE: &str = "vuln.db";
 
-/// OSV ecosystem list endpoint for bulk data
+/// OSV query endpoint, asked once per seed package and result page.
 const OSV_QUERY_URL: &str = "https://api.osv.dev/v1/query";
 
-/// Key ecosystems for embedded/IoT
-const TARGET_ECOSYSTEMS: &[&str] = &[
-    "crates.io",
-    "npm",
-    "PyPI",
-    "Linux",
-    "OSS-Fuzz",
-    "Go",
-    "Packagist",
-    "Maven",
-    "NuGet",
-];
+/// Upper bound on result pages fetched per seed package, as in the online
+/// scan. A package with more pages is recorded as a failed (truncated) fetch.
+const MAX_PAGES: usize = 10;
+
+/// Schema version kept in `PRAGMA user_version`.
+///
+/// - 0: no version recorded (bomscan 0.3.8 and older, or a new file).
+/// - 1: never written; reserved for the unversioned layout.
+/// - 2: adds the `ranges` column and the `coverage` table.
+///
+/// A database with a higher version was written by a newer bomscan and is
+/// refused rather than read with the wrong layout.
+pub const SCHEMA_VERSION: i64 = 2;
+
+/// How long a connection waits for a lock held by another bomscan process
+/// (for example a scan reading while `db update` commits).
+const BUSY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 
 /// Well-known embedded packages to seed the DB with vulnerability data
 const SEED_PACKAGES: &[(&str, &str)] = &[
@@ -58,25 +63,24 @@ const SEED_PACKAGES: &[(&str, &str)] = &[
 // ---------------------------------------------------------------------------
 
 #[derive(serde::Serialize)]
-struct OsvEcosystemQuery {
+struct OsvSeedQuery<'a> {
+    package: OsvPackageQuery<'a>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    package: Option<OsvPackageQuery>,
+    page_token: Option<String>,
 }
 
 #[derive(serde::Serialize)]
-struct OsvPackageQuery {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    purl: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    name: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    ecosystem: Option<String>,
+struct OsvPackageQuery<'a> {
+    purl: &'a str,
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(Debug, Default, serde::Deserialize)]
 struct OsvResponse {
     #[serde(default)]
     vulns: Vec<OsvVuln>,
+    /// Present when more results exist than fit in this page.
+    #[serde(default)]
+    next_page_token: Option<String>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -107,7 +111,6 @@ struct OsvSeverity {
 struct OsvAffected {
     #[serde(default, rename = "package")]
     pkg: Option<OsvAffectedPackage>,
-    #[allow(dead_code)]
     #[serde(default)]
     ranges: Vec<OsvRange>,
     #[serde(default)]
@@ -117,25 +120,27 @@ struct OsvAffected {
 #[derive(Debug, serde::Deserialize)]
 struct OsvAffectedPackage {
     name: Option<String>,
-    #[allow(dead_code)]
-    ecosystem: Option<String>,
     purl: Option<String>,
 }
 
-#[derive(Debug, serde::Deserialize)]
-#[allow(dead_code)]
+/// One OSV range, stored as JSON in the `ranges` column and read back by the
+/// offline lookup.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 struct OsvRange {
-    #[serde(rename = "type")]
-    _range_type: Option<String>,
+    #[serde(rename = "type", default)]
+    range_type: String,
     #[serde(default)]
     events: Vec<OsvEvent>,
 }
 
-#[allow(dead_code)]
-#[derive(Debug, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 struct OsvEvent {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     introduced: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     fixed: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    last_affected: Option<String>,
 }
 
 // ---------------------------------------------------------------------------
@@ -195,14 +200,65 @@ fn open_db(db_path: &PathBuf) -> Result<Connection> {
     // Create ~/.bomscan through the capability. SQLite then opens the file by
     // path, because rusqlite cannot take a cap_std Dir.
     open_db_dir()?;
-    let conn = Connection::open(db_path)
+    let mut conn = Connection::open(db_path)
         .map_err(|e| BomscanError::DatabaseError(format!("Failed to open DB: {e}")))?;
-    init_schema(&conn)?;
+    set_busy_timeout(&conn)?;
+    init_schema(&mut conn)?;
     Ok(conn)
 }
 
-fn init_schema(conn: &Connection) -> Result<()> {
-    conn.execute_batch(
+/// Open an existing database for reading. Refuses a schema newer than
+/// [`SCHEMA_VERSION`]; an older one is read as it is, without migrating it.
+fn open_db_read(db_path: &Path) -> Result<Connection> {
+    let conn = Connection::open_with_flags(db_path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .map_err(|e| BomscanError::DatabaseError(format!("Failed to open DB: {e}")))?;
+    set_busy_timeout(&conn)?;
+    check_schema_version(&conn)?;
+    Ok(conn)
+}
+
+fn set_busy_timeout(conn: &Connection) -> Result<()> {
+    conn.busy_timeout(BUSY_TIMEOUT)
+        .map_err(|e| BomscanError::DatabaseError(format!("Failed to set busy timeout: {e}")))?;
+    Ok(())
+}
+
+fn schema_version(conn: &Connection) -> Result<i64> {
+    conn.query_row("PRAGMA user_version", [], |row| row.get(0))
+        .map_err(|e| {
+            BomscanError::DatabaseError(format!("Failed to read the schema version: {e}")).into()
+        })
+}
+
+/// Fail for a database written by a newer bomscan.
+fn check_schema_version(conn: &Connection) -> Result<i64> {
+    let version = schema_version(conn)?;
+    if version > SCHEMA_VERSION {
+        anyhow::bail!(BomscanError::DatabaseError(format!(
+            "The database has schema version {version}; this bomscan reads up to version \
+             {SCHEMA_VERSION}. Update bomscan, or run 'bomscan db update' with a database \
+             path this bomscan wrote."
+        )));
+    }
+    Ok(version)
+}
+
+fn has_column(conn: &Connection, table: &str, column: &str) -> Result<bool> {
+    let mut stmt = conn
+        .prepare("SELECT 1 FROM pragma_table_info(?1) WHERE name = ?2")
+        .map_err(|e| BomscanError::DatabaseError(format!("Query failed: {e}")))?;
+    stmt.exists(params![table, column])
+        .map_err(|e| BomscanError::DatabaseError(format!("Query failed: {e}")).into())
+}
+
+/// Create the schema, or migrate an older one to [`SCHEMA_VERSION`], in one
+/// transaction: an interrupted migration leaves the old layout intact.
+fn init_schema(conn: &mut Connection) -> Result<()> {
+    check_schema_version(conn)?;
+    let tx = conn
+        .transaction()
+        .map_err(|e| BomscanError::DatabaseError(format!("Failed to start a transaction: {e}")))?;
+    tx.execute_batch(
         "
         CREATE TABLE IF NOT EXISTS vulnerabilities (
             id           TEXT NOT NULL,
@@ -228,9 +284,28 @@ fn init_schema(conn: &Connection) -> Result<()> {
             key   TEXT PRIMARY KEY,
             value TEXT NOT NULL
         );
+
+        -- One row per seed package: when it was last fetched completely, when
+        -- it was last tried, and why the last try failed (empty on success).
+        CREATE TABLE IF NOT EXISTS coverage (
+            purl          TEXT PRIMARY KEY,
+            last_success  TEXT,
+            last_attempt  TEXT NOT NULL,
+            last_error    TEXT NOT NULL DEFAULT ''
+        );
         ",
     )
     .map_err(|e| BomscanError::DatabaseError(format!("Failed to create schema: {e}")))?;
+    // Version 0 databases predate the `ranges` column.
+    if !has_column(&tx, "vulnerabilities", "ranges")? {
+        tx.execute_batch("ALTER TABLE vulnerabilities ADD COLUMN ranges TEXT NOT NULL DEFAULT '';")
+            .map_err(|e| BomscanError::DatabaseError(format!("Failed to migrate schema: {e}")))?;
+    }
+    // The version is at most SCHEMA_VERSION here (checked above).
+    tx.execute_batch(&format!("PRAGMA user_version = {SCHEMA_VERSION};"))
+        .map_err(|e| BomscanError::DatabaseError(format!("Failed to migrate schema: {e}")))?;
+    tx.commit()
+        .map_err(|e| BomscanError::DatabaseError(format!("Failed to create schema: {e}")))?;
     Ok(())
 }
 
@@ -238,12 +313,57 @@ fn init_schema(conn: &Connection) -> Result<()> {
 // Public API: update
 // ---------------------------------------------------------------------------
 
-/// Update the local vulnerability database by fetching data from OSV.dev
-pub async fn update() -> Result<()> {
+/// A seed package whose fetch did not complete.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UpdateFailure {
+    pub package: String,
+    pub reason: String,
+}
+
+/// Result of [`update`].
+#[derive(Debug, Clone)]
+pub struct UpdateReport {
+    pub db_path: PathBuf,
+    /// Seed packages queried.
+    pub packages: usize,
+    /// Advisories received, counted once per package that returned them.
+    pub fetched: usize,
+    /// Rows in the `vulnerabilities` table after the update.
+    pub records: i64,
+    /// Packages whose fetch failed or was truncated.
+    pub failures: Vec<UpdateFailure>,
+    /// Time of the last complete update: now when this update was complete,
+    /// otherwise the earlier value (`None` if no update was ever complete).
+    pub last_updated: Option<String>,
+}
+
+impl UpdateReport {
+    /// True when every seed package was fetched to its last page.
+    pub fn is_complete(&self) -> bool {
+        self.failures.is_empty()
+    }
+}
+
+/// What one seed package's fetch returned. Advisories read before a failure
+/// are kept: dropping them could hide a known vulnerability.
+#[derive(Debug, Default)]
+struct PackageFetch {
+    purl: String,
+    vulns: Vec<OsvVuln>,
+    failure: Option<String>,
+}
+
+/// Update the local vulnerability database from OSV.dev.
+///
+/// Every seed package is fetched to its last result page. All results are
+/// written in one transaction. `last_updated` only moves when every package
+/// was fetched completely; an incomplete update keeps the earlier value, so
+/// the staleness check of `scan --offline` still applies.
+pub async fn update() -> Result<UpdateReport> {
     let db_path = default_db_path()?;
     // cap-std has no tokio variant: create ~/.bomscan through the capability
     // and open SQLite on a blocking thread (skills/rust-path-security).
-    let conn = {
+    let mut conn = {
         let db_path = db_path.clone();
         tokio::task::spawn_blocking(move || open_db(&db_path))
             .await
@@ -253,113 +373,171 @@ pub async fn update() -> Result<()> {
     eprintln!("Database location: {}", db_path.display());
 
     let client = crate::http::client_builder()?
+        .connect_timeout(std::time::Duration::from_secs(10))
         .timeout(std::time::Duration::from_secs(30))
         .build()?;
 
-    let mut total_inserted: usize = 0;
-
-    // Strategy: query OSV for each seed package to populate the DB
+    let mut fetches = Vec::with_capacity(SEED_PACKAGES.len());
     for (purl, ecosystem) in SEED_PACKAGES {
-        eprint!(
-            "  Fetching vulnerabilities for {} ({})... ",
-            purl, ecosystem
-        );
-
-        let query = OsvEcosystemQuery {
-            package: Some(OsvPackageQuery {
-                purl: Some(purl.to_string()),
-                name: None,
-                ecosystem: None,
-            }),
-        };
-
-        match client.post(OSV_QUERY_URL).json(&query).send().await {
-            Ok(resp) if resp.status().is_success() => match resp.json::<OsvResponse>().await {
-                Ok(osv_resp) => {
-                    let count = osv_resp.vulns.len();
-                    for vuln in &osv_resp.vulns {
-                        insert_vuln(&conn, vuln)?;
-                    }
-                    total_inserted += count;
-                    eprintln!("{} vulnerabilities", count);
-                }
-                Err(e) => {
-                    eprintln!("parse error: {e}");
-                }
-            },
-            Ok(resp) => {
-                eprintln!("HTTP {}", resp.status());
-            }
-            Err(e) => {
-                eprintln!("network error: {e}");
-            }
+        eprint!("  Fetching vulnerabilities for {purl} ({ecosystem})... ");
+        let (vulns, failure) =
+            fetch_all_pages(|token| fetch_page(&client, OSV_QUERY_URL, purl, token)).await;
+        match &failure {
+            None => eprintln!("{} vulnerabilities", vulns.len()),
+            Some(reason) => eprintln!("FAILED: {reason} ({} read)", vulns.len()),
         }
+        fetches.push(PackageFetch {
+            purl: (*purl).to_string(),
+            vulns,
+            failure,
+        });
     }
 
-    // Also query by ecosystem for broader coverage
-    for ecosystem in TARGET_ECOSYSTEMS {
-        eprint!("  Querying ecosystem '{}'... ", ecosystem);
-
-        let query = OsvEcosystemQuery {
-            package: Some(OsvPackageQuery {
-                purl: None,
-                name: Some(String::new()),
-                ecosystem: Some(ecosystem.to_string()),
-            }),
-        };
-
-        match client.post(OSV_QUERY_URL).json(&query).send().await {
-            Ok(resp) if resp.status().is_success() => match resp.json::<OsvResponse>().await {
-                Ok(osv_resp) => {
-                    let count = osv_resp.vulns.len();
-                    for vuln in &osv_resp.vulns {
-                        insert_vuln(&conn, vuln)?;
-                    }
-                    total_inserted += count;
-                    eprintln!("{} vulnerabilities", count);
-                }
-                Err(_) => {
-                    eprintln!("skipped (response too large or parse error)");
-                }
-            },
-            Ok(resp) => {
-                eprintln!("HTTP {}", resp.status());
-            }
-            Err(e) => {
-                eprintln!("network error: {e}");
-            }
-        }
-    }
-
-    // Update metadata
     let now = chrono::Utc::now().to_rfc3339();
+    let mut report = store_update(&mut conn, &fetches, &now)?;
+    report.db_path = db_path;
+    Ok(report)
+}
+
+/// Fetch one result page for a seed package.
+async fn fetch_page(
+    client: &reqwest::Client,
+    url: &str,
+    purl: &str,
+    page_token: Option<String>,
+) -> std::result::Result<OsvResponse, String> {
+    let query = OsvSeedQuery {
+        package: OsvPackageQuery { purl },
+        page_token,
+    };
+    let resp = client
+        .post(url)
+        .json(&query)
+        .send()
+        .await
+        .map_err(|e| crate::vuln::describe_request_error(&e).to_string())?;
+    let status = resp.status();
+    if !status.is_success() {
+        return Err(format!("HTTP {}", status.as_u16()));
+    }
+    resp.json::<OsvResponse>()
+        .await
+        .map_err(|e| crate::vuln::describe_request_error(&e).to_string())
+}
+
+/// Walk the result pages of one query: `fetch` gets the page token (`None`
+/// for the first page). Returns the advisories read and, when the walk did
+/// not reach the last page, why.
+async fn fetch_all_pages<F, Fut>(mut fetch: F) -> (Vec<OsvVuln>, Option<String>)
+where
+    F: FnMut(Option<String>) -> Fut,
+    Fut: std::future::Future<Output = std::result::Result<OsvResponse, String>>,
+{
+    let mut vulns = Vec::new();
+    let mut token = None;
+    for _ in 0..MAX_PAGES {
+        match fetch(token.take()).await {
+            Ok(page) => {
+                vulns.extend(page.vulns);
+                match page.next_page_token {
+                    Some(next) if !next.is_empty() => token = Some(next),
+                    _ => return (vulns, None),
+                }
+            }
+            Err(reason) => return (vulns, Some(reason)),
+        }
+    }
+    let reason = format!("results truncated (more than {MAX_PAGES} result pages)");
+    (vulns, Some(reason))
+}
+
+fn db_err(what: &str) -> impl Fn(rusqlite::Error) -> BomscanError + '_ {
+    move |e| BomscanError::DatabaseError(format!("{what}: {e}"))
+}
+
+fn set_metadata(conn: &Connection, key: &str, value: &str) -> Result<()> {
     conn.execute(
-        "INSERT OR REPLACE INTO metadata (key, value) VALUES ('last_updated', ?1)",
-        params![now],
+        "INSERT OR REPLACE INTO metadata (key, value) VALUES (?1, ?2)",
+        params![key, value],
     )
-    .map_err(|e| BomscanError::DatabaseError(format!("Failed to update metadata: {e}")))?;
-
-    let record_count: i64 = conn
-        .query_row("SELECT COUNT(*) FROM vulnerabilities", [], |row| row.get(0))
-        .unwrap_or(0);
-    conn.execute(
-        "INSERT OR REPLACE INTO metadata (key, value) VALUES ('record_count', ?1)",
-        params![record_count.to_string()],
-    )
-    .map_err(|e| BomscanError::DatabaseError(format!("Failed to update metadata: {e}")))?;
-
-    conn.execute(
-        "INSERT OR REPLACE INTO metadata (key, value) VALUES ('source', 'OSV.dev')",
-        [],
-    )
-    .map_err(|e| BomscanError::DatabaseError(format!("Failed to update metadata: {e}")))?;
-
-    eprintln!(
-        "\nDone. {} total records fetched, {} records in database.",
-        total_inserted, record_count
-    );
-
+    .map_err(db_err("Failed to update metadata"))?;
     Ok(())
+}
+
+/// Write the fetched advisories, the coverage rows and the metadata in one
+/// transaction. `last_updated` is set to `now` only when no fetch failed.
+fn store_update(
+    conn: &mut Connection,
+    fetches: &[PackageFetch],
+    now: &str,
+) -> Result<UpdateReport> {
+    let tx = conn
+        .transaction()
+        .map_err(db_err("Failed to start a transaction"))?;
+
+    let mut fetched = 0;
+    let mut failures = Vec::new();
+    for fetch in fetches {
+        for vuln in &fetch.vulns {
+            insert_vuln(&tx, vuln)?;
+        }
+        fetched += fetch.vulns.len();
+        match &fetch.failure {
+            None => {
+                tx.execute(
+                    "INSERT OR REPLACE INTO coverage (purl, last_success, last_attempt, last_error)
+                     VALUES (?1, ?2, ?2, '')",
+                    params![fetch.purl, now],
+                )
+                .map_err(db_err("Failed to record coverage"))?;
+            }
+            Some(reason) => {
+                // Keep the package's earlier last_success.
+                tx.execute(
+                    "INSERT INTO coverage (purl, last_success, last_attempt, last_error)
+                     VALUES (?1, NULL, ?2, ?3)
+                     ON CONFLICT(purl) DO UPDATE SET last_attempt = ?2, last_error = ?3",
+                    params![fetch.purl, now, reason],
+                )
+                .map_err(db_err("Failed to record coverage"))?;
+                failures.push(UpdateFailure {
+                    package: fetch.purl.clone(),
+                    reason: reason.clone(),
+                });
+            }
+        }
+    }
+
+    set_metadata(&tx, "last_attempt", now)?;
+    let status = if failures.is_empty() {
+        set_metadata(&tx, "last_updated", now)?;
+        "complete".to_string()
+    } else {
+        format!(
+            "incomplete: {} of {} packages failed",
+            failures.len(),
+            fetches.len()
+        )
+    };
+    set_metadata(&tx, "last_attempt_status", &status)?;
+    set_metadata(&tx, "source", "OSV.dev")?;
+
+    let records: i64 = tx
+        .query_row("SELECT COUNT(*) FROM vulnerabilities", [], |row| row.get(0))
+        .map_err(db_err("Failed to count records"))?;
+    set_metadata(&tx, "record_count", &records.to_string())?;
+    let last_updated = get_metadata(&tx, "last_updated");
+
+    tx.commit().map_err(db_err("Failed to commit the update"))?;
+
+    Ok(UpdateReport {
+        db_path: PathBuf::new(),
+        packages: fetches.len(),
+        fetched,
+        records,
+        failures,
+        last_updated,
+    })
 }
 
 fn insert_vuln(conn: &Connection, vuln: &OsvVuln) -> Result<()> {
@@ -368,13 +546,12 @@ fn insert_vuln(conn: &Connection, vuln: &OsvVuln) -> Result<()> {
     let published = vuln.published.as_deref().unwrap_or("");
     let modified = vuln.modified.as_deref().unwrap_or("");
 
-    if vuln.affected.is_empty() {
-        // Insert with no specific package info
+    let insert = |pkg_name: &str, versions: &str, purl: &str, ranges: &str| {
         conn.execute(
             "INSERT OR REPLACE INTO vulnerabilities
              (id, aliases, summary, details, severity, score, published, modified,
-              affected_package, affected_versions, purl, source)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+              affected_package, affected_versions, purl, source, ranges)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
             params![
                 vuln.id,
                 aliases,
@@ -384,13 +561,19 @@ fn insert_vuln(conn: &Connection, vuln: &OsvVuln) -> Result<()> {
                 score,
                 published,
                 modified,
-                "",
-                "",
-                "",
+                pkg_name,
+                versions,
+                purl,
                 "OSV",
+                ranges,
             ],
         )
-        .map_err(|e| BomscanError::DatabaseError(format!("Insert failed: {e}")))?;
+        .map_err(db_err("Insert failed"))
+    };
+
+    if vuln.affected.is_empty() {
+        // Insert with no specific package info
+        insert("", "", "", "")?;
     } else {
         for affected in &vuln.affected {
             let pkg_name = affected
@@ -404,39 +587,30 @@ fn insert_vuln(conn: &Connection, vuln: &OsvVuln) -> Result<()> {
                 .and_then(|p| p.purl.as_deref())
                 .unwrap_or("");
             let versions = affected.versions.join(",");
-
-            conn.execute(
-                "INSERT OR REPLACE INTO vulnerabilities
-                 (id, aliases, summary, details, severity, score, published, modified,
-                  affected_package, affected_versions, purl, source)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
-                params![
-                    vuln.id,
-                    aliases,
-                    vuln.summary,
-                    vuln.details,
-                    severity_str,
-                    score,
-                    published,
-                    modified,
-                    pkg_name,
-                    versions,
-                    purl,
-                    "OSV",
-                ],
-            )
-            .map_err(|e| BomscanError::DatabaseError(format!("Insert failed: {e}")))?;
+            let ranges = if affected.ranges.is_empty() {
+                String::new()
+            } else {
+                serde_json::to_string(&affected.ranges)
+                    .context("Failed to encode the affected ranges")?
+            };
+            insert(pkg_name, &versions, purl, &ranges)?;
         }
     }
 
     Ok(())
 }
 
+/// Severity and score of an advisory. OSV gives `CVSS_V3` as a vector string
+/// (`CVSS:3.1/AV:N/...`); a plain number is accepted too.
 fn extract_severity_from_osv(vuln: &OsvVuln) -> (String, Option<f64>) {
     for sev in &vuln.severity {
         if sev.severity_type.as_deref() == Some("CVSS_V3") {
             if let Some(score_str) = &sev.score {
-                if let Ok(score) = score_str.parse::<f64>() {
+                let score = score_str
+                    .parse::<f64>()
+                    .ok()
+                    .or_else(|| crate::vuln::osv::cvss_v3_base_score(score_str));
+                if let Some(score) = score {
                     let label = Severity::from_cvss(score).to_string();
                     return (label, Some(score));
                 }
@@ -452,8 +626,11 @@ fn extract_severity_from_osv(vuln: &OsvVuln) -> (String, Option<f64>) {
 
 /// Show database info (last update, record count, DB file size)
 pub fn info() -> Result<String> {
-    let db_path = default_db_path()?;
+    info_at(&default_db_path()?)
+}
 
+/// [`info`] for an explicit database path.
+fn info_at(db_path: &Path) -> Result<String> {
     if !db_path.exists() {
         return Ok(format!(
             "Local vulnerability database: not initialized.\n\
@@ -463,17 +640,26 @@ pub fn info() -> Result<String> {
         ));
     }
 
-    let conn = Connection::open(&db_path)
-        .map_err(|e| BomscanError::DatabaseError(format!("Failed to open DB: {e}")))?;
+    let conn = open_db_read(db_path)?;
 
     let last_updated = get_metadata(&conn, "last_updated").unwrap_or_else(|| "never".to_string());
+    let last_attempt = match (
+        get_metadata(&conn, "last_attempt"),
+        get_metadata(&conn, "last_attempt_status"),
+    ) {
+        (Some(at), Some(status)) => format!("{at} ({status})"),
+        (Some(at), None) => at,
+        _ => "unknown".to_string(),
+    };
     let source = get_metadata(&conn, "source").unwrap_or_else(|| "unknown".to_string());
+    let schema = schema_version(&conn)?;
+    let coverage = coverage_summary(&conn);
 
     let record_count: i64 = conn
         .query_row("SELECT COUNT(*) FROM vulnerabilities", [], |row| row.get(0))
         .unwrap_or(0);
 
-    let file_size = fs::metadata(&db_path)
+    let file_size = fs::metadata(db_path)
         .map(|m| format_size(m.len()))
         .unwrap_or_else(|_| "unknown".to_string());
 
@@ -498,19 +684,58 @@ pub fn info() -> Result<String> {
          ======================================\n\
          Location:          {}\n\
          File size:         {}\n\
+         Schema version:    {}\n\
          Source:            {}\n\
          Last updated:      {}\n\
+         Last attempt:      {}\n\
+         Seed packages:     {}\n\
          Total records:     {}\n\
          Unique vulns:      {}\n\
          Unique packages:   {}",
         db_path.display(),
         file_size,
+        schema,
         source,
         last_updated,
+        last_attempt,
+        coverage,
         record_count,
         unique_vulns,
         unique_packages,
     ))
+}
+
+/// "N of M fetched completely", plus the packages whose last fetch failed.
+fn coverage_summary(conn: &Connection) -> String {
+    let counts = conn.query_row(
+        "SELECT COUNT(*), COUNT(*) FILTER (WHERE last_error = '') FROM coverage",
+        [],
+        |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?)),
+    );
+    let Ok((total, ok)) = counts else {
+        return "not recorded (database written before schema version 2)".to_string();
+    };
+    if total == 0 {
+        return "not recorded".to_string();
+    }
+    let mut summary = format!("{ok} of {total} fetched completely in the last attempt");
+    if let Ok(mut stmt) =
+        conn.prepare("SELECT purl, last_error FROM coverage WHERE last_error != '' ORDER BY purl")
+    {
+        if let Ok(rows) = stmt.query_map([], |row| {
+            Ok(format!(
+                "{}: {}",
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?
+            ))
+        }) {
+            for line in rows.flatten() {
+                summary.push_str("\n                     failed: ");
+                summary.push_str(&line);
+            }
+        }
+    }
+    summary
 }
 
 /// Return how many days old the local vulnerability database is.
@@ -518,12 +743,16 @@ pub fn info() -> Result<String> {
 /// Returns `None` if the database does not exist or has never been updated.
 /// Returns `Some(days)` where days >= 0.
 pub fn staleness_days() -> Option<i64> {
-    let db_path = default_db_path().ok()?;
+    staleness_days_at(&default_db_path().ok()?, chrono::Utc::now())
+}
+
+/// [`staleness_days`] for an explicit database path and current time.
+fn staleness_days_at(db_path: &Path, now: chrono::DateTime<chrono::Utc>) -> Option<i64> {
     if !db_path.exists() {
         return None;
     }
 
-    let conn = Connection::open(&db_path).ok()?;
+    let conn = open_db_read(db_path).ok()?;
     let last_updated = get_metadata(&conn, "last_updated")?;
 
     // Try RFC 3339 first (e.g. "2024-01-01T00:00:00Z"), then date-only
@@ -535,7 +764,7 @@ pub fn staleness_days() -> Option<i64> {
         })
         .ok()?;
 
-    let days = (chrono::Utc::now() - updated_dt).num_days();
+    let days = (now - updated_dt).num_days();
     Some(days.max(0))
 }
 
@@ -656,9 +885,15 @@ pub fn import(source: &Path) -> Result<DbStats> {
 ///   2. Contains the `vulnerabilities` table with the expected schema
 ///   3. Contains the `metadata` table
 fn validate_bomscan_db(path: &Path) -> Result<()> {
-    let conn = Connection::open(path).map_err(|e| {
-        BomscanError::DatabaseError(format!("File is not a valid SQLite database: {e}"))
+    let conn = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .map_err(|e| {
+            BomscanError::DatabaseError(format!("File is not a valid SQLite database: {e}"))
+        })?;
+    // The first read is where SQLite notices a file that is not a database.
+    schema_version(&conn).map_err(|e| {
+        BomscanError::DatabaseError(format!("File is not a valid SQLite database: {e:#}"))
     })?;
+    check_schema_version(&conn)?;
 
     // Check for vulnerabilities table
     let has_vulns: bool = conn
@@ -759,7 +994,7 @@ pub fn lookup_offline(components: &[Component]) -> Result<Vec<VulnMatch>> {
 /// Look up vulnerabilities using a specific DB path (useful for testing / custom DB location)
 pub fn lookup_offline_with_path(
     components: &[Component],
-    db_path: &PathBuf,
+    db_path: &Path,
 ) -> Result<Vec<VulnMatch>> {
     if !db_path.exists() {
         return Err(BomscanError::DatabaseError(format!(
@@ -769,83 +1004,62 @@ pub fn lookup_offline_with_path(
         .into());
     }
 
-    let conn = Connection::open(db_path)
-        .map_err(|e| BomscanError::DatabaseError(format!("Failed to open DB: {e}")))?;
+    let conn = open_db_read(db_path)?;
+    // Databases from before schema version 2 have no `ranges` column.
+    let ranges_col = if has_column(&conn, "vulnerabilities", "ranges")? {
+        "ranges"
+    } else {
+        "''"
+    };
+    let select = format!(
+        "SELECT id, aliases, summary, severity, score, affected_versions, {ranges_col}
+         FROM vulnerabilities"
+    );
+    // A row's purl matches the component's package, ignoring ASCII case, with
+    // or without a version, qualifiers or subpath. Not LIKE: `_` is a LIKE
+    // wildcard, and a prefix match made `pkg:cargo/serde` match
+    // `pkg:cargo/serde_json`. The key is lower case (see `match_key`).
+    let by_purl = format!(
+        "{select} WHERE lower(purl) = ?1
+            OR substr(lower(purl), 1, length(?1) + 1) IN (?1 || '@', ?1 || '?', ?1 || '#')"
+    );
+    let by_name = format!(
+        "{select} WHERE lower(affected_package) = ?1
+            OR (length(affected_package) > length(?1)
+                AND substr(lower(affected_package), -length(?1) - 1) = '/' || ?1)"
+    );
+    let read_row = |row: &rusqlite::Row<'_>| {
+        Ok(VulnRow {
+            id: row.get(0)?,
+            aliases: row.get(1)?,
+            summary: row.get(2)?,
+            severity: row.get(3)?,
+            score: row.get(4)?,
+            affected_versions: row.get(5)?,
+            ranges: row.get(6)?,
+        })
+    };
 
     let mut results = Vec::new();
 
     for component in components {
-        let mut matches = Vec::new();
-
-        // Strategy 1: Match by PURL (most precise)
-        if let Some(purl) = &component.purl {
-            let purl_prefix = strip_purl_version(purl);
-            let mut stmt = conn
-                .prepare(
-                    "SELECT id, aliases, summary, details, severity, score,
-                            affected_versions, purl
-                     FROM vulnerabilities
-                     WHERE purl LIKE ?1",
-                )
-                .map_err(|e| BomscanError::DatabaseError(format!("Query failed: {e}")))?;
-
-            let rows = stmt
-                .query_map(params![format!("{}%", purl_prefix)], |row| {
-                    Ok(VulnRow {
-                        id: row.get(0)?,
-                        aliases: row.get(1)?,
-                        summary: row.get(2)?,
-                        _details: row.get(3)?,
-                        severity: row.get(4)?,
-                        score: row.get(5)?,
-                        affected_versions: row.get(6)?,
-                        _purl: row.get(7)?,
-                    })
-                })
-                .map_err(|e| BomscanError::DatabaseError(format!("Query failed: {e}")))?;
-
-            for vr in rows.flatten() {
-                if is_version_affected(&component.version, &vr.affected_versions) {
-                    matches.push(vuln_row_to_match(&vr, component));
-                }
+        // Match by PURL when the component has one. Only components without a
+        // PURL fall back to the package name: a name alone does not say which
+        // ecosystem is meant (npm `requests` is not PyPI `requests`).
+        let (sql, key) = match &component.purl {
+            Some(purl) => (&by_purl, match_key(package_purl(purl))),
+            None => (&by_name, component.name.to_ascii_lowercase()),
+        };
+        let mut stmt = conn.prepare_cached(sql).map_err(db_err("Query failed"))?;
+        let rows = stmt
+            .query_map(params![key], read_row)
+            .map_err(db_err("Query failed"))?;
+        for vr in rows {
+            let vr = vr.map_err(db_err("Query failed"))?;
+            if is_version_affected(&component.version, &vr.affected_versions, &vr.ranges) {
+                results.push(vuln_row_to_match(&vr, component));
             }
         }
-
-        // Strategy 2: Match by package name (fallback)
-        if matches.is_empty() {
-            let mut stmt = conn
-                .prepare(
-                    "SELECT id, aliases, summary, details, severity, score,
-                            affected_versions, purl
-                     FROM vulnerabilities
-                     WHERE affected_package = ?1 OR affected_package LIKE ?2",
-                )
-                .map_err(|e| BomscanError::DatabaseError(format!("Query failed: {e}")))?;
-
-            let name_pattern = format!("%/{}", component.name);
-            let rows = stmt
-                .query_map(params![component.name, name_pattern], |row| {
-                    Ok(VulnRow {
-                        id: row.get(0)?,
-                        aliases: row.get(1)?,
-                        summary: row.get(2)?,
-                        _details: row.get(3)?,
-                        severity: row.get(4)?,
-                        score: row.get(5)?,
-                        affected_versions: row.get(6)?,
-                        _purl: row.get(7)?,
-                    })
-                })
-                .map_err(|e| BomscanError::DatabaseError(format!("Query failed: {e}")))?;
-
-            for vr in rows.flatten() {
-                if is_version_affected(&component.version, &vr.affected_versions) {
-                    matches.push(vuln_row_to_match(&vr, component));
-                }
-            }
-        }
-
-        results.extend(matches);
     }
 
     // Deduplicate
@@ -863,11 +1077,10 @@ struct VulnRow {
     id: String,
     aliases: String,
     summary: String,
-    _details: String,
     severity: String,
     score: Option<f64>,
     affected_versions: String,
-    _purl: String,
+    ranges: String,
 }
 
 fn vuln_row_to_match(vr: &VulnRow, component: &Component) -> VulnMatch {
@@ -926,16 +1139,115 @@ fn strip_purl_version(purl: &str) -> &str {
     }
 }
 
-/// Check if the component version appears in the comma-separated affected_versions list.
-/// If affected_versions is empty, we consider it a match (conservative: assume affected).
-fn is_version_affected(component_version: &str, affected_versions: &str) -> bool {
-    if affected_versions.is_empty() {
-        // No version info means we conservatively report it
+/// Lower-case form of a package PURL for the lookup. PyPI names are also
+/// normalised as PEP 503 does (`_` and `.` become `-`), the form OSV.dev
+/// stores: `pkg:pypi/Typing_Extensions` -> `pkg:pypi/typing-extensions`.
+fn match_key(package_purl: &str) -> String {
+    let key = package_purl.to_ascii_lowercase();
+    match key.strip_prefix("pkg:pypi/") {
+        Some(name) => {
+            let mut out = String::from("pkg:pypi/");
+            let mut last_sep = false;
+            for ch in name.chars() {
+                if matches!(ch, '-' | '_' | '.') {
+                    if !last_sep {
+                        out.push('-');
+                    }
+                    last_sep = true;
+                } else {
+                    out.push(ch);
+                    last_sep = false;
+                }
+            }
+            out
+        }
+        None => key,
+    }
+}
+
+/// The package part of a PURL: without version, qualifiers and subpath.
+/// `pkg:cargo/serde@1.0.0?arch=x86_64` -> `pkg:cargo/serde`.
+fn package_purl(purl: &str) -> &str {
+    let end = purl.find(['?', '#']).unwrap_or(purl.len());
+    strip_purl_version(&purl[..end])
+}
+
+/// Decide whether `component_version` is affected by one stored advisory row.
+///
+/// - Listed in `affected_versions`: affected.
+/// - Inside a `SEMVER` or `ECOSYSTEM` range of `ranges`: affected.
+/// - Otherwise "not affected" needs positive evidence: a version list, or only
+///   `SEMVER` ranges that all parse and all exclude the version. `ECOSYSTEM`
+///   ranges use the ecosystem's own ordering (Debian, PyPI, Maven), which the
+///   SemVer comparison only approximates, so they never rule a version out.
+/// - Anything else (no data, `GIT` ranges, an unparseable bound or version):
+///   reported, as before. A false positive is cheaper than a missed CVE.
+fn is_version_affected(component_version: &str, affected_versions: &str, ranges: &str) -> bool {
+    let listed: Vec<&str> = affected_versions
+        .split(',')
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .collect();
+    if listed.contains(&component_version) {
         return true;
     }
 
-    let versions: Vec<&str> = affected_versions.split(',').map(|s| s.trim()).collect();
-    versions.contains(&component_version)
+    let ranges: Vec<OsvRange> = if ranges.is_empty() {
+        Vec::new()
+    } else {
+        match serde_json::from_str(ranges) {
+            Ok(r) => r,
+            // Unreadable range data: fall back to the version list, or report.
+            Err(_) => return listed.is_empty(),
+        }
+    };
+    let version = crate::version::SemVer::parse(component_version);
+
+    let mut semver_excludes = !ranges.is_empty();
+    for range in &ranges {
+        let verdict = match (&version, range.range_type.as_str()) {
+            (Some(v), "SEMVER" | "ECOSYSTEM") => range_contains(range, v),
+            _ => None,
+        };
+        match verdict {
+            Some(true) => return true,
+            Some(false) if range.range_type == "SEMVER" => {}
+            _ => semver_excludes = false,
+        }
+    }
+
+    if !listed.is_empty() {
+        // The version list is authoritative when it exists.
+        return false;
+    }
+    !semver_excludes
+}
+
+/// Evaluate one OSV range for `version`, walking its events in order:
+/// `introduced` opens the range, `fixed` closes it (exclusive) and
+/// `last_affected` closes it (inclusive). `None` when a bound does not parse.
+fn range_contains(range: &OsvRange, version: &crate::version::SemVer) -> Option<bool> {
+    use crate::version::SemVer;
+    let mut affected = false;
+    for event in &range.events {
+        if let Some(intro) = &event.introduced {
+            // "0" means "since the first version".
+            if intro == "0" || *version >= SemVer::parse(intro)? {
+                affected = true;
+            }
+        }
+        if let Some(fixed) = &event.fixed {
+            if *version >= SemVer::parse(fixed)? {
+                affected = false;
+            }
+        }
+        if let Some(last) = &event.last_affected {
+            if *version > SemVer::parse(last)? {
+                affected = false;
+            }
+        }
+    }
+    Some(affected)
 }
 
 // ---------------------------------------------------------------------------
@@ -945,6 +1257,856 @@ fn is_version_affected(component_version: &str, affected_versions: &str) -> bool
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // -- helpers for the update, schema and lookup tests --------------------
+
+    fn vuln_json(id: &str, extra: &str) -> OsvVuln {
+        serde_json::from_str(&format!(r#"{{"id":"{id}"{extra}}}"#)).unwrap()
+    }
+
+    fn page(ids: &[&str], next: Option<&str>) -> OsvResponse {
+        OsvResponse {
+            vulns: ids.iter().map(|id| vuln_json(id, "")).collect(),
+            next_page_token: next.map(str::to_string),
+        }
+    }
+
+    fn ids(vulns: &[OsvVuln]) -> Vec<&str> {
+        vulns.iter().map(|v| v.id.as_str()).collect()
+    }
+
+    fn fresh_db() -> Connection {
+        let mut conn = Connection::open_in_memory().unwrap();
+        init_schema(&mut conn).unwrap();
+        conn
+    }
+
+    fn fetch(purl: &str, vulns: &[&str], failure: Option<&str>) -> PackageFetch {
+        PackageFetch {
+            purl: purl.to_string(),
+            vulns: vulns.iter().map(|id| vuln_json(id, "")).collect(),
+            failure: failure.map(str::to_string),
+        }
+    }
+
+    fn component(name: &str, version: &str, purl: Option<&str>) -> Component {
+        Component {
+            name: name.to_string(),
+            version: version.to_string(),
+            supplier: None,
+            cpe: None,
+            purl: purl.map(str::to_string),
+            licenses: vec![],
+            hashes: vec![],
+            source_format: crate::models::SourceFormat::CycloneDx15Json,
+        }
+    }
+
+    fn insert_row(
+        conn: &Connection,
+        id: &str,
+        package: &str,
+        purl: &str,
+        versions: &str,
+        ranges: &str,
+    ) {
+        conn.execute(
+            "INSERT INTO vulnerabilities (id, affected_package, affected_versions, purl, ranges)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![id, package, versions, purl, ranges],
+        )
+        .unwrap();
+    }
+
+    fn found(db: &Path, c: &Component) -> Vec<String> {
+        lookup_offline_with_path(std::slice::from_ref(c), db)
+            .unwrap()
+            .into_iter()
+            .map(|m| m.cve_id)
+            .collect()
+    }
+
+    // -- paging --------------------------------------------------------------
+
+    fn block_on<F: std::future::Future>(f: F) -> F::Output {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(f)
+    }
+
+    #[test]
+    fn paging_follows_every_next_page_token() {
+        let mut tokens = Vec::new();
+        let (vulns, failure) = block_on(fetch_all_pages(|token| {
+            tokens.push(token.clone());
+            let page = match token.as_deref() {
+                None => page(&["A", "B"], Some("t1")),
+                Some("t1") => page(&["C"], Some("t2")),
+                Some("t2") => page(&["D"], None),
+                other => panic!("unexpected token {other:?}"),
+            };
+            std::future::ready(Ok(page))
+        }));
+        assert_eq!(ids(&vulns), ["A", "B", "C", "D"]);
+        assert!(failure.is_none());
+        assert_eq!(tokens, [None, Some("t1".into()), Some("t2".into())]);
+    }
+
+    #[test]
+    fn paging_stops_at_an_empty_token() {
+        let mut calls = 0;
+        let (vulns, failure) = block_on(fetch_all_pages(|_| {
+            calls += 1;
+            std::future::ready(Ok(page(&["A"], Some(""))))
+        }));
+        assert_eq!((ids(&vulns), failure, calls), (vec!["A"], None, 1));
+    }
+
+    #[test]
+    fn paging_keeps_earlier_pages_and_reports_a_failure() {
+        let (vulns, failure) = block_on(fetch_all_pages(|token| {
+            std::future::ready(match token {
+                None => Ok(page(&["A"], Some("t1"))),
+                Some(_) => Err("HTTP 503".to_string()),
+            })
+        }));
+        assert_eq!(ids(&vulns), ["A"]);
+        assert_eq!(failure.as_deref(), Some("HTTP 503"));
+    }
+
+    #[test]
+    fn paging_reports_truncation_after_max_pages() {
+        let mut calls = 0;
+        let (vulns, failure) = block_on(fetch_all_pages(|_| {
+            calls += 1;
+            std::future::ready(Ok(page(&["A"], Some("more"))))
+        }));
+        assert_eq!(calls, MAX_PAGES);
+        assert_eq!(vulns.len(), MAX_PAGES);
+        assert!(failure.unwrap().contains("truncated"));
+    }
+
+    #[test]
+    fn seed_query_sends_the_page_token_only_when_set() {
+        let first = OsvSeedQuery {
+            package: OsvPackageQuery {
+                purl: "pkg:cargo/hyper",
+            },
+            page_token: None,
+        };
+        assert_eq!(
+            serde_json::to_string(&first).unwrap(),
+            r#"{"package":{"purl":"pkg:cargo/hyper"}}"#
+        );
+        let next = OsvSeedQuery {
+            page_token: Some("t1".into()),
+            ..first
+        };
+        assert_eq!(
+            serde_json::to_string(&next).unwrap(),
+            r#"{"package":{"purl":"pkg:cargo/hyper"},"page_token":"t1"}"#
+        );
+    }
+
+    #[test]
+    fn response_reads_next_page_token() {
+        let page: OsvResponse =
+            serde_json::from_str(r#"{"vulns":[{"id":"X"}],"next_page_token":"abc"}"#).unwrap();
+        assert_eq!(page.next_page_token.as_deref(), Some("abc"));
+        let last: OsvResponse = serde_json::from_str("{}").unwrap();
+        assert!(last.vulns.is_empty() && last.next_page_token.is_none());
+    }
+
+    /// Serve one canned HTTP response on a local port; return its URL and the
+    /// request body the client sent.
+    fn one_shot_server(status: &str, body: &str) -> (String, std::thread::JoinHandle<String>) {
+        use std::io::{BufRead, BufReader, Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/v1/query", listener.local_addr().unwrap());
+        let response = format!(
+            "HTTP/1.1 {status}\r\ncontent-type: application/json\r\ncontent-length: {}\r\n\
+             connection: close\r\n\r\n{body}",
+            body.len()
+        );
+        let handle = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            let mut length = 0;
+            loop {
+                let mut line = String::new();
+                reader.read_line(&mut line).unwrap();
+                if line == "\r\n" {
+                    break;
+                }
+                if let Some(v) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+                    length = v.trim().parse().unwrap();
+                }
+            }
+            let mut request = vec![0; length];
+            reader.read_exact(&mut request).unwrap();
+            (&stream).write_all(response.as_bytes()).unwrap();
+            String::from_utf8(request).unwrap()
+        });
+        (url, handle)
+    }
+
+    fn fetch_once(url: &str, token: Option<&str>) -> std::result::Result<OsvResponse, String> {
+        let client = crate::http::client_builder()
+            .unwrap()
+            .timeout(std::time::Duration::from_secs(10))
+            .build()
+            .unwrap();
+        block_on(fetch_page(
+            &client,
+            url,
+            "pkg:cargo/hyper",
+            token.map(str::to_string),
+        ))
+    }
+
+    #[test]
+    fn fetch_page_reads_a_page_and_sends_the_token() {
+        let (url, server) =
+            one_shot_server("200 OK", r#"{"vulns":[{"id":"A"}],"next_page_token":"t2"}"#);
+        let page = fetch_once(&url, Some("t1")).unwrap();
+        assert_eq!(ids(&page.vulns), ["A"]);
+        assert_eq!(page.next_page_token.as_deref(), Some("t2"));
+        assert_eq!(
+            server.join().unwrap(),
+            r#"{"package":{"purl":"pkg:cargo/hyper"},"page_token":"t1"}"#
+        );
+    }
+
+    #[test]
+    fn fetch_page_reports_an_http_error() {
+        let (url, server) = one_shot_server("503 Service Unavailable", "{}");
+        assert_eq!(fetch_once(&url, None).unwrap_err(), "HTTP 503");
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn fetch_page_reports_an_unreadable_body() {
+        let (url, server) = one_shot_server("200 OK", "not json");
+        assert_eq!(fetch_once(&url, None).unwrap_err(), "unreadable response");
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn fetch_page_reports_a_refused_connection() {
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        let err = fetch_once(&format!("http://127.0.0.1:{port}/v1/query"), None).unwrap_err();
+        assert_eq!(err, "could not connect");
+    }
+
+    // -- busy timeout, info and staleness ------------------------------------
+
+    #[test]
+    fn connections_wait_for_a_lock() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("vuln.db");
+        let mut conn = Connection::open(&path).unwrap();
+        init_schema(&mut conn).unwrap();
+        let reader = open_db_read(&path).unwrap();
+        let ms: i64 = reader
+            .query_row("PRAGMA busy_timeout", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(ms, 30_000);
+    }
+
+    fn db_with(metadata: &[(&str, &str)]) -> (tempfile::TempDir, PathBuf) {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("vuln.db");
+        let mut conn = Connection::open(&path).unwrap();
+        init_schema(&mut conn).unwrap();
+        for (k, v) in metadata {
+            set_metadata(&conn, k, v).unwrap();
+        }
+        (dir, path)
+    }
+
+    #[test]
+    fn info_shows_schema_attempt_and_coverage() {
+        let (_dir, path) = db_with(&[]);
+        {
+            let mut conn = Connection::open(&path).unwrap();
+            store_update(
+                &mut conn,
+                &[
+                    fetch("pkg:cargo/a", &["A1"], None),
+                    fetch("pkg:cargo/b", &[], Some("HTTP 503")),
+                ],
+                "2026-12-08T00:00:00+00:00",
+            )
+            .unwrap();
+        }
+        let text = info_at(&path).unwrap();
+        assert!(text.contains("Schema version:    2"), "{text}");
+        assert!(text.contains("Last updated:      never"), "{text}");
+        assert!(
+            text.contains(
+                "Last attempt:      2026-12-08T00:00:00+00:00 (incomplete: 1 of 2 packages failed)"
+            ),
+            "{text}"
+        );
+        assert!(
+            text.contains("Seed packages:     1 of 2 fetched completely"),
+            "{text}"
+        );
+        assert!(text.contains("failed: pkg:cargo/b: HTTP 503"), "{text}");
+        assert!(text.contains("Total records:     1"), "{text}");
+    }
+
+    #[test]
+    fn info_shows_an_attempt_without_a_status() {
+        let (_dir, path) = db_with(&[("last_attempt", "2026-12-01T00:00:00+00:00")]);
+        let text = info_at(&path).unwrap();
+        assert!(
+            text.contains("Last attempt:      2026-12-01T00:00:00+00:00\n"),
+            "{text}"
+        );
+        let (_dir, path) = db_with(&[]);
+        assert!(info_at(&path)
+            .unwrap()
+            .contains("Last attempt:      unknown"));
+    }
+
+    #[test]
+    fn info_for_a_missing_database_says_how_to_create_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let text = info_at(&dir.path().join("vuln.db")).unwrap();
+        assert!(text.contains("not initialized") && text.contains("bomscan db update"));
+    }
+
+    #[test]
+    fn staleness_counts_days_since_the_last_complete_update() {
+        let now = chrono::DateTime::parse_from_rfc3339("2026-12-19T12:00:00Z")
+            .unwrap()
+            .with_timezone(&chrono::Utc);
+        let (_d1, rfc) = db_with(&[("last_updated", "2026-12-09T11:00:00+00:00")]);
+        assert_eq!(staleness_days_at(&rfc, now), Some(10));
+        let (_d2, date) = db_with(&[("last_updated", "2026-11-19")]);
+        assert_eq!(staleness_days_at(&date, now), Some(30));
+        let (_d3, future) = db_with(&[("last_updated", "2027-01-01")]);
+        assert_eq!(staleness_days_at(&future, now), Some(0));
+        let (_d4, never) = db_with(&[("last_attempt", "2026-12-19T00:00:00+00:00")]);
+        assert_eq!(staleness_days_at(&never, now), None);
+        let (_d5, junk) = db_with(&[("last_updated", "yesterday")]);
+        assert_eq!(staleness_days_at(&junk, now), None);
+        assert_eq!(staleness_days_at(&_d5.path().join("missing.db"), now), None);
+    }
+
+    // -- storing an update ---------------------------------------------------
+
+    #[test]
+    fn complete_update_sets_last_updated_and_coverage() {
+        let mut conn = fresh_db();
+        let fetches = [
+            fetch("pkg:cargo/a", &["A1", "A2"], None),
+            fetch("pkg:cargo/b", &[], None),
+        ];
+        let report = store_update(&mut conn, &fetches, "2026-12-01T00:00:00+00:00").unwrap();
+        assert!(report.is_complete());
+        assert_eq!((report.packages, report.fetched, report.records), (2, 2, 2));
+        assert_eq!(
+            report.last_updated.as_deref(),
+            Some("2026-12-01T00:00:00+00:00")
+        );
+        assert_eq!(
+            get_metadata(&conn, "last_attempt_status").as_deref(),
+            Some("complete")
+        );
+        assert_eq!(
+            coverage_summary(&conn),
+            "2 of 2 fetched completely in the last attempt"
+        );
+    }
+
+    #[test]
+    fn incomplete_update_keeps_the_previous_last_updated() {
+        let mut conn = fresh_db();
+        let ok = [
+            fetch("pkg:cargo/a", &["A1"], None),
+            fetch("pkg:cargo/b", &["B1"], None),
+        ];
+        store_update(&mut conn, &ok, "2026-12-01T00:00:00+00:00").unwrap();
+
+        let partial = [
+            fetch("pkg:cargo/a", &["A1", "A2"], None),
+            fetch("pkg:cargo/b", &["B2"], Some("HTTP 503")),
+        ];
+        let report = store_update(&mut conn, &partial, "2026-12-08T00:00:00+00:00").unwrap();
+
+        assert!(!report.is_complete());
+        assert_eq!(
+            report.failures,
+            [UpdateFailure {
+                package: "pkg:cargo/b".into(),
+                reason: "HTTP 503".into()
+            }]
+        );
+        // The timestamp the staleness check reads did not move.
+        assert_eq!(
+            report.last_updated.as_deref(),
+            Some("2026-12-01T00:00:00+00:00")
+        );
+        assert_eq!(
+            get_metadata(&conn, "last_updated").as_deref(),
+            Some("2026-12-01T00:00:00+00:00")
+        );
+        assert_eq!(
+            get_metadata(&conn, "last_attempt").as_deref(),
+            Some("2026-12-08T00:00:00+00:00")
+        );
+        assert_eq!(
+            get_metadata(&conn, "last_attempt_status").as_deref(),
+            Some("incomplete: 1 of 2 packages failed")
+        );
+        // Advisories read before the failure are kept.
+        assert_eq!(report.records, 4);
+        // The failed package keeps its earlier last_success.
+        let (success, error): (Option<String>, String) = conn
+            .query_row(
+                "SELECT last_success, last_error FROM coverage WHERE purl = 'pkg:cargo/b'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(success.as_deref(), Some("2026-12-01T00:00:00+00:00"));
+        assert_eq!(error, "HTTP 503");
+        assert!(coverage_summary(&conn).contains("failed: pkg:cargo/b: HTTP 503"));
+    }
+
+    #[test]
+    fn a_first_update_that_fails_leaves_no_last_updated() {
+        let mut conn = fresh_db();
+        let report = store_update(
+            &mut conn,
+            &[fetch("pkg:cargo/a", &[], Some("could not connect"))],
+            "2026-12-01T00:00:00+00:00",
+        )
+        .unwrap();
+        assert!(!report.is_complete());
+        assert!(report.last_updated.is_none());
+        assert!(get_metadata(&conn, "last_updated").is_none());
+    }
+
+    #[test]
+    fn stored_ranges_round_trip() {
+        let conn = fresh_db();
+        let vuln = vuln_json(
+            "R1",
+            r#","affected":[{"package":{"name":"hyper","purl":"pkg:cargo/hyper"},
+                "ranges":[{"type":"SEMVER","events":[{"introduced":"0"},{"fixed":"0.14.10"}]}]}]"#,
+        );
+        insert_vuln(&conn, &vuln).unwrap();
+        let ranges: String = conn
+            .query_row(
+                "SELECT ranges FROM vulnerabilities WHERE id = 'R1'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        let back: Vec<OsvRange> = serde_json::from_str(&ranges).unwrap();
+        assert_eq!(back, vuln.affected[0].ranges);
+        assert_eq!(
+            ranges,
+            r#"[{"type":"SEMVER","events":[{"introduced":"0"},{"fixed":"0.14.10"}]}]"#
+        );
+    }
+
+    #[test]
+    fn severity_is_computed_from_a_cvss_vector() {
+        // OSV gives CVSS_V3 as a vector, never as a number (hyper, 2026-12).
+        let vuln = vuln_json(
+            "S1",
+            r#","severity":[{"type":"CVSS_V3","score":"CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H"}]"#,
+        );
+        assert_eq!(
+            extract_severity_from_osv(&vuln),
+            ("MEDIUM".to_string(), Some(5.9))
+        );
+        let numeric = vuln_json("S2", r#","severity":[{"type":"CVSS_V3","score":"9.8"}]"#);
+        assert_eq!(
+            extract_severity_from_osv(&numeric),
+            ("CRITICAL".to_string(), Some(9.8))
+        );
+        let v4_only = vuln_json(
+            "S3",
+            r#","severity":[{"type":"CVSS_V4","score":"CVSS:4.0/AV:N"}]"#,
+        );
+        assert_eq!(
+            extract_severity_from_osv(&v4_only),
+            ("UNKNOWN".to_string(), None)
+        );
+    }
+
+    // -- schema version and migration ----------------------------------------
+
+    /// The layout bomscan 0.3.8 and older wrote: no version, no `ranges`, no
+    /// `coverage`.
+    fn legacy_db(path: &Path) {
+        let conn = Connection::open(path).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE vulnerabilities (
+                id TEXT NOT NULL, aliases TEXT NOT NULL DEFAULT '',
+                summary TEXT NOT NULL DEFAULT '', details TEXT NOT NULL DEFAULT '',
+                severity TEXT NOT NULL DEFAULT 'UNKNOWN', score REAL,
+                published TEXT, modified TEXT,
+                affected_package TEXT NOT NULL DEFAULT '',
+                affected_versions TEXT NOT NULL DEFAULT '',
+                purl TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT 'OSV',
+                UNIQUE(id, purl));
+             CREATE TABLE metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+             INSERT INTO vulnerabilities (id, affected_package, affected_versions, purl)
+                VALUES ('OLD-1', 'serde', '', 'pkg:cargo/serde');
+             INSERT INTO metadata VALUES ('last_updated', '2026-11-01T00:00:00+00:00');",
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn a_new_database_gets_the_current_schema_version() {
+        let conn = fresh_db();
+        assert_eq!(schema_version(&conn).unwrap(), SCHEMA_VERSION);
+        assert!(has_column(&conn, "vulnerabilities", "ranges").unwrap());
+        assert!(has_column(&conn, "coverage", "last_success").unwrap());
+    }
+
+    #[test]
+    fn a_legacy_database_is_migrated_and_keeps_its_rows() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("old.db");
+        legacy_db(&path);
+        let mut conn = Connection::open(&path).unwrap();
+        assert_eq!(schema_version(&conn).unwrap(), 0);
+        init_schema(&mut conn).unwrap();
+        assert_eq!(schema_version(&conn).unwrap(), SCHEMA_VERSION);
+        let (id, ranges): (String, String) = conn
+            .query_row("SELECT id, ranges FROM vulnerabilities", [], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .unwrap();
+        assert_eq!((id.as_str(), ranges.as_str()), ("OLD-1", ""));
+        assert_eq!(
+            get_metadata(&conn, "last_updated").as_deref(),
+            Some("2026-11-01T00:00:00+00:00")
+        );
+        // Running it again changes nothing.
+        init_schema(&mut conn).unwrap();
+        assert_eq!(schema_version(&conn).unwrap(), SCHEMA_VERSION);
+    }
+
+    #[test]
+    fn a_legacy_database_can_be_read_without_migrating_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("old.db");
+        legacy_db(&path);
+        let c = component("serde", "1.0.0", Some("pkg:cargo/serde@1.0.0"));
+        assert_eq!(found(&path, &c), ["OLD-1"]);
+        let conn = Connection::open(&path).unwrap();
+        assert_eq!(schema_version(&conn).unwrap(), 0, "a read must not migrate");
+    }
+
+    #[test]
+    fn a_newer_schema_is_refused_everywhere() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("new.db");
+        {
+            let mut conn = Connection::open(&path).unwrap();
+            init_schema(&mut conn).unwrap();
+            conn.execute_batch(&format!("PRAGMA user_version = {};", SCHEMA_VERSION + 1))
+                .unwrap();
+        }
+        let mut conn = Connection::open(&path).unwrap();
+        let err = init_schema(&mut conn).unwrap_err().to_string();
+        assert!(err.contains("schema version 3"), "{err}");
+        assert!(open_db_read(&path).is_err());
+        assert!(validate_bomscan_db(&path)
+            .unwrap_err()
+            .to_string()
+            .contains("schema version 3"));
+        let c = component("x", "1", Some("pkg:cargo/x@1"));
+        assert!(lookup_offline_with_path(&[c], &path).is_err());
+        // Nothing was changed.
+        assert_eq!(schema_version(&conn).unwrap(), SCHEMA_VERSION + 1);
+    }
+
+    #[test]
+    fn a_reader_sees_the_old_data_while_an_update_is_uncommitted() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("vuln.db");
+        let mut writer = Connection::open(&path).unwrap();
+        init_schema(&mut writer).unwrap();
+        store_update(
+            &mut writer,
+            &[fetch("pkg:cargo/a", &["A1"], None)],
+            "2026-12-01T00:00:00+00:00",
+        )
+        .unwrap();
+
+        let tx = writer.transaction().unwrap();
+        insert_vuln(&tx, &vuln_json("A2", "")).unwrap();
+        let reader = open_db_read(&path).unwrap();
+        let count: i64 = reader
+            .query_row("SELECT COUNT(*) FROM vulnerabilities", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(count, 1, "the uncommitted row must not be visible");
+        drop(reader);
+        tx.commit().unwrap();
+        let reader = open_db_read(&path).unwrap();
+        let count: i64 = reader
+            .query_row("SELECT COUNT(*) FROM vulnerabilities", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(count, 2);
+    }
+
+    // -- offline matching ----------------------------------------------------
+
+    const SEMVER_0_TO_1_5: &str =
+        r#"[{"type":"SEMVER","events":[{"introduced":"0"},{"fixed":"1.5.0"}]}]"#;
+
+    #[test]
+    fn semver_ranges_decide_when_there_is_no_version_list() {
+        assert!(is_version_affected("1.4.9", "", SEMVER_0_TO_1_5));
+        assert!(!is_version_affected("1.5.0", "", SEMVER_0_TO_1_5));
+        assert!(!is_version_affected("2.0.0", "", SEMVER_0_TO_1_5));
+        let window = r#"[{"type":"SEMVER","events":[{"introduced":"1.2.0"},{"fixed":"1.2.5"},
+            {"introduced":"2.0.0"},{"last_affected":"2.0.3"}]}]"#;
+        assert!(!is_version_affected("1.1.9", "", window));
+        assert!(is_version_affected("1.2.0", "", window));
+        assert!(!is_version_affected("1.3.0", "", window));
+        assert!(is_version_affected("2.0.3", "", window));
+        assert!(!is_version_affected("2.0.4", "", window));
+    }
+
+    #[test]
+    fn missing_or_unusable_range_data_is_reported() {
+        // No data at all.
+        assert!(is_version_affected("9.9.9", "", ""));
+        // Commit ranges only.
+        assert!(is_version_affected(
+            "9.9.9",
+            "",
+            r#"[{"type":"GIT","events":[{"introduced":"abc"},{"fixed":"def"}]}]"#
+        ));
+        // A version SemVer cannot read.
+        assert!(is_version_affected("not-a-version", "", SEMVER_0_TO_1_5));
+        // A bound SemVer cannot read.
+        assert!(is_version_affected(
+            "2.0.0",
+            "",
+            r#"[{"type":"SEMVER","events":[{"introduced":"0"},{"fixed":"???"}]}]"#
+        ));
+        // Unreadable JSON.
+        assert!(is_version_affected("2.0.0", "", "{"));
+    }
+
+    #[test]
+    fn ecosystem_ranges_report_but_never_rule_out() {
+        let eco = r#"[{"type":"ECOSYSTEM","events":[{"introduced":"0"},{"fixed":"1.5.0"}]}]"#;
+        assert!(is_version_affected("1.0.0", "", eco));
+        // Outside the range, but ECOSYSTEM ordering is not SemVer: still reported.
+        assert!(is_version_affected("2.0.0", "", eco));
+        // Unless the advisory lists its versions.
+        assert!(!is_version_affected("2.0.0", "1.0.0,1.4.0", eco));
+    }
+
+    #[test]
+    fn a_version_list_is_authoritative_but_a_range_hit_still_counts() {
+        assert!(is_version_affected("1.0.0", "1.0.0, 1.1.0", ""));
+        assert!(!is_version_affected("1.2.0", "1.0.0,1.1.0", ""));
+        assert!(is_version_affected("1.2.0", "1.0.0,1.1.0", SEMVER_0_TO_1_5));
+    }
+
+    #[test]
+    fn package_purl_drops_version_qualifiers_and_subpath() {
+        assert_eq!(package_purl("pkg:cargo/serde@1.0.0"), "pkg:cargo/serde");
+        assert_eq!(
+            package_purl("pkg:cargo/serde@1.0.0?arch=x86_64"),
+            "pkg:cargo/serde"
+        );
+        assert_eq!(
+            package_purl("pkg:cargo/serde?arch=x86_64"),
+            "pkg:cargo/serde"
+        );
+        assert_eq!(
+            package_purl("pkg:npm/@scope/pkg@2.0#sub"),
+            "pkg:npm/@scope/pkg"
+        );
+        assert_eq!(
+            package_purl("pkg:golang/golang.org/x/net"),
+            "pkg:golang/golang.org/x/net"
+        );
+    }
+
+    fn lookup_db() -> (tempfile::TempDir, PathBuf) {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("vuln.db");
+        let mut conn = Connection::open(&path).unwrap();
+        init_schema(&mut conn).unwrap();
+        insert_row(
+            &conn,
+            "SERDE-1",
+            "serde",
+            "pkg:cargo/serde",
+            "",
+            SEMVER_0_TO_1_5,
+        );
+        insert_row(
+            &conn,
+            "SERDE-JSON-1",
+            "serde_json",
+            "pkg:cargo/serde_json",
+            "",
+            "",
+        );
+        insert_row(&conn, "SERDEX-1", "serdex", "pkg:cargo/serdex", "", "");
+        insert_row(
+            &conn,
+            "PYPI-REQ-1",
+            "requests",
+            "pkg:pypi/requests",
+            "2.0.0",
+            "",
+        );
+        insert_row(
+            &conn,
+            "MVN-1",
+            "org.example/lib",
+            "pkg:maven/org.example/lib",
+            "",
+            "",
+        );
+        (dir, path)
+    }
+
+    #[test]
+    fn a_purl_matches_its_own_package_only() {
+        let (_dir, db) = lookup_db();
+        // A prefix match also returned serde_json and serdex.
+        let serde = component("serde", "1.0.0", Some("pkg:cargo/serde@1.0.0"));
+        assert_eq!(found(&db, &serde), ["SERDE-1"]);
+        let fixed = component("serde", "1.5.0", Some("pkg:cargo/serde@1.5.0"));
+        assert!(found(&db, &fixed).is_empty());
+        let json = component(
+            "serde_json",
+            "1.0.0",
+            Some("pkg:cargo/serde_json@1.0.0?x=y"),
+        );
+        assert_eq!(found(&db, &json), ["SERDE-JSON-1"]);
+        // `_` is not a wildcard.
+        let underscore = component("serde_", "1", Some("pkg:cargo/serde_@1"));
+        assert!(found(&db, &underscore).is_empty());
+    }
+
+    #[test]
+    fn match_key_lowercases_and_normalises_pypi_names() {
+        assert_eq!(
+            match_key("pkg:pypi/Typing_Extensions"),
+            "pkg:pypi/typing-extensions"
+        );
+        assert_eq!(
+            match_key("pkg:pypi/zope.interface"),
+            "pkg:pypi/zope-interface"
+        );
+        assert_eq!(match_key("pkg:pypi/a__b-.c"), "pkg:pypi/a-b-c");
+        assert_eq!(match_key("pkg:cargo/Serde_JSON"), "pkg:cargo/serde_json");
+        assert_eq!(match_key("pkg:npm/@Scope/Pkg"), "pkg:npm/@scope/pkg");
+    }
+
+    #[test]
+    fn a_purl_match_ignores_case_and_pypi_spelling() {
+        let (_dir, db) = lookup_db();
+        {
+            let conn = Connection::open(&db).unwrap();
+            insert_row(
+                &conn,
+                "TE-1",
+                "typing-extensions",
+                "pkg:pypi/typing-extensions",
+                "",
+                "",
+            );
+        }
+        let upper = component("Requests", "2.0.0", Some("pkg:pypi/Requests@2.0.0"));
+        assert_eq!(found(&db, &upper), ["PYPI-REQ-1"]);
+        let underscore = component(
+            "typing_extensions",
+            "4.0",
+            Some("pkg:pypi/typing_extensions@4.0"),
+        );
+        assert_eq!(found(&db, &underscore), ["TE-1"]);
+        // Only PyPI folds `_`: in crates.io `serde-json` is not `serde_json`.
+        let cargo = component("serde-json", "1.0.0", Some("pkg:cargo/serde-json@1.0.0"));
+        assert!(found(&db, &cargo).is_empty());
+        let by_name = component("REQUESTS", "2.0.0", None);
+        assert_eq!(found(&db, &by_name), ["PYPI-REQ-1"]);
+    }
+
+    #[test]
+    fn findings_are_deduplicated_per_component_and_cve() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("vuln.db");
+        let mut conn = Connection::open(&path).unwrap();
+        init_schema(&mut conn).unwrap();
+        // Two advisories for the same CVE, and one for another CVE.
+        for (id, aliases, purl) in [
+            ("GHSA-1", "CVE-2026-0001", "pkg:cargo/serde"),
+            ("RUSTSEC-1", "CVE-2026-0001", "pkg:cargo/serde"),
+            ("GHSA-2", "CVE-2026-0002", "pkg:cargo/serde"),
+        ] {
+            conn.execute(
+                "INSERT INTO vulnerabilities (id, aliases, purl) VALUES (?1, ?2, ?3)",
+                params![id, aliases, purl],
+            )
+            .unwrap();
+        }
+        drop(conn);
+        let a = component("serde", "1.0.0", Some("pkg:cargo/serde@1.0.0"));
+        let b = component("serde-fork", "1.0.0", Some("pkg:cargo/serde@1.0.0"));
+        let mut got: Vec<(String, String)> = lookup_offline_with_path(&[a, b], &path)
+            .unwrap()
+            .into_iter()
+            .map(|m| (m.component_name, m.cve_id))
+            .collect();
+        got.sort();
+        let want: Vec<(String, String)> = [
+            ("serde", "CVE-2026-0001"),
+            ("serde", "CVE-2026-0002"),
+            ("serde-fork", "CVE-2026-0001"),
+            ("serde-fork", "CVE-2026-0002"),
+        ]
+        .iter()
+        .map(|(n, c)| (n.to_string(), c.to_string()))
+        .collect();
+        assert_eq!(got, want);
+    }
+
+    #[test]
+    fn a_component_with_a_purl_never_matches_by_name() {
+        let (_dir, db) = lookup_db();
+        // npm `requests` is not PyPI `requests`.
+        let npm = component("requests", "2.0.0", Some("pkg:npm/requests@2.0.0"));
+        assert!(found(&db, &npm).is_empty());
+    }
+
+    #[test]
+    fn a_component_without_a_purl_matches_by_name() {
+        let (_dir, db) = lookup_db();
+        let pypi = component("requests", "2.0.0", None);
+        assert_eq!(found(&db, &pypi), ["PYPI-REQ-1"]);
+        let maven = component("lib", "1.0", None);
+        assert_eq!(found(&db, &maven), ["MVN-1"]);
+        // `%/name` matched any package ending in the name; `_` matched any byte.
+        let partial = component("ib", "1.0", None);
+        assert!(found(&db, &partial).is_empty());
+    }
 
     #[test]
     fn open_db_dir_creates_a_missing_cache() {
@@ -1013,10 +2175,10 @@ mod tests {
 
     #[test]
     fn test_is_version_affected() {
-        assert!(is_version_affected("1.0.0", "0.9.0,1.0.0,1.1.0"));
-        assert!(!is_version_affected("2.0.0", "0.9.0,1.0.0,1.1.0"));
+        assert!(is_version_affected("1.0.0", "0.9.0,1.0.0,1.1.0", ""));
+        assert!(!is_version_affected("2.0.0", "0.9.0,1.0.0,1.1.0", ""));
         // Empty affected_versions -> conservative match
-        assert!(is_version_affected("1.0.0", ""));
+        assert!(is_version_affected("1.0.0", "", ""));
     }
 
     #[test]
@@ -1028,8 +2190,8 @@ mod tests {
 
     #[test]
     fn test_schema_creation() {
-        let conn = Connection::open_in_memory().unwrap();
-        init_schema(&conn).unwrap();
+        let mut conn = Connection::open_in_memory().unwrap();
+        init_schema(&mut conn).unwrap();
 
         // Verify tables exist
         let count: i64 = conn
@@ -1053,8 +2215,8 @@ mod tests {
 
     #[test]
     fn test_insert_and_lookup() {
-        let conn = Connection::open_in_memory().unwrap();
-        init_schema(&conn).unwrap();
+        let mut conn = Connection::open_in_memory().unwrap();
+        init_schema(&mut conn).unwrap();
 
         // Insert a test vulnerability
         conn.execute(
@@ -1080,8 +2242,8 @@ mod tests {
         // Create a valid bomscan DB in a temp file
         let dir = tempfile::tempdir().unwrap();
         let db_path = dir.path().join("valid.db");
-        let conn = Connection::open(&db_path).unwrap();
-        init_schema(&conn).unwrap();
+        let mut conn = Connection::open(&db_path).unwrap();
+        init_schema(&mut conn).unwrap();
 
         // Insert some test data
         conn.execute(
@@ -1136,8 +2298,8 @@ mod tests {
     fn test_collect_db_stats() {
         let dir = tempfile::tempdir().unwrap();
         let db_path = dir.path().join("stats.db");
-        let conn = Connection::open(&db_path).unwrap();
-        init_schema(&conn).unwrap();
+        let mut conn = Connection::open(&db_path).unwrap();
+        init_schema(&mut conn).unwrap();
 
         // Insert 3 records (2 unique CVE IDs)
         for (id, purl) in &[
@@ -1177,8 +2339,8 @@ mod tests {
         let reimported = dir.path().join("reimported.db");
 
         // Create source DB
-        let conn = Connection::open(&source_db).unwrap();
-        init_schema(&conn).unwrap();
+        let mut conn = Connection::open(&source_db).unwrap();
+        init_schema(&mut conn).unwrap();
         conn.execute(
             "INSERT INTO vulnerabilities
              (id, aliases, summary, details, severity, score, published, modified,
@@ -1301,8 +2463,8 @@ mod tests {
 
     #[test]
     fn rusqlite_api_surface_is_stable() {
-        let conn = Connection::open_in_memory().unwrap();
-        init_schema(&conn).unwrap();
+        let mut conn = Connection::open_in_memory().unwrap();
+        init_schema(&mut conn).unwrap();
 
         let n = conn
             .execute(

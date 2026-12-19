@@ -487,11 +487,13 @@ Realizar estos pasos en un host con conexión de red a `api.osv.dev`:
    bomscan db info
    ```
 
-3. Comprobar que la línea `Last updated:` muestra la fecha actual.
+3. Comprobar que la línea `Last updated:` muestra la fecha actual y que la línea
+   `Last attempt:` termina con `(complete)`.
 
-`db update` escribe la fecha de actualización aunque fallen algunas consultas.
-Leer los errores en stderr después de cada actualización. Como calendario,
-ejecutar `db update` al menos una vez por semana.
+`db update` solo cambia `Last updated:` cuando todos los paquetes iniciales se
+obtuvieron por completo. Si no, lista los paquetes fallidos en stderr y termina
+con el código de salida 2, de modo que una tarea programada lo detecta. Como
+calendario, ejecutar `db update` al menos una vez por semana.
 
 ### Trasladar los datos de vulnerabilidades a un host aislado
 

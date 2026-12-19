@@ -468,11 +468,13 @@ Do these steps on a host with a network connection to `api.osv.dev`:
    bomscan db info
    ```
 
-3. Make sure that the line `Last updated:` shows the current date.
+3. Make sure that the line `Last updated:` shows the current date and that the
+   line `Last attempt:` ends with `(complete)`.
 
-`db update` writes the date of the update also if some queries fail. Read the
-errors on stderr after each update. For a schedule, run `db update` at least one
-time each week.
+`db update` changes `Last updated:` only when every seed package was fetched
+completely. Otherwise it lists the failed packages on stderr and exits with code
+2, so a scheduled job can detect it. For a schedule, run `db update` at least
+one time each week.
 
 ### Move the vulnerability data to an isolated host
 

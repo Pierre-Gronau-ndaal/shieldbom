@@ -318,9 +318,29 @@ mod commands {
         match args.command {
             DbCommands::Update => {
                 eprintln!("Updating vulnerability database...");
-                bomscan_core::db::update().await?;
-                eprintln!("Database updated successfully.");
-                Ok(())
+                let report = bomscan_core::db::update().await?;
+                eprintln!(
+                    "\n{} advisories fetched for {} seed packages, {} records in the database.",
+                    report.fetched, report.packages, report.records
+                );
+                if report.is_complete() {
+                    eprintln!("Database updated successfully.");
+                    return Ok(());
+                }
+                // An incomplete update must not look like a refresh: the
+                // timestamp stays, and the exit code says so (as for a scan).
+                eprintln!(
+                    "Warning: UPDATE INCOMPLETE - {} of {} seed packages could not be fetched \
+                     completely (exit code 2). Data that was read is kept; 'last updated' is \
+                     unchanged ({}).",
+                    report.failures.len(),
+                    report.packages,
+                    report.last_updated.as_deref().unwrap_or("never")
+                );
+                for failure in &report.failures {
+                    eprintln!("  - {}: {}", failure.package, failure.reason);
+                }
+                std::process::exit(2);
             }
             DbCommands::Info => {
                 let info = bomscan_core::db::info()?;

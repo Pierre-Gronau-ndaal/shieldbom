@@ -1,6 +1,6 @@
 mod kev;
 mod nvd;
-mod osv;
+pub(crate) mod osv;
 
 use std::collections::HashMap;
 
@@ -170,7 +170,7 @@ fn is_unreachable(e: &reqwest::Error) -> bool {
 }
 
 /// Short, URL-free description of a transport failure.
-fn describe_request_error(e: &reqwest::Error) -> &'static str {
+pub(crate) fn describe_request_error(e: &reqwest::Error) -> &'static str {
     if e.is_timeout() {
         "request timed out"
     } else if e.is_decode() {

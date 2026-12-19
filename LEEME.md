@@ -406,9 +406,11 @@ limpio. Un resultado limpio sin conexión significa «nada encontrado en la
 instantánea», no «análisis completo».
 
 `bomscan db update` llena `~/.bomscan/vuln.db` desde OSV.dev con una lista fija
-de paquetes iniciales y consultas por ecosistema. No es una copia completa de
-OSV.dev ni de NVD. Un análisis sin conexión rechaza una base de datos de 30 días
-o más, salvo con `--allow-stale`.
+de paquetes iniciales. No es una copia completa de OSV.dev ni de NVD. Si un
+paquete no se puede obtener por completo, la actualización lo indica, termina
+con el código de salida 2 y conserva la fecha de la última actualización
+completa. Un análisis sin conexión rechaza una base de datos de 30 días o más,
+salvo con `--allow-stale`.
 
 ```bash
 bomscan db update

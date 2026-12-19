@@ -502,25 +502,28 @@ past. An old database does not contain new vulnerabilities.
 3. Use `--allow-stale` only if you accept that new vulnerabilities are not in
    the result. Record this decision.
 
-### The update reports errors for some sources
+### The update is incomplete
 
-**Symptom:** `bomscan db update` shows lines such as `network error: <detail>`,
-`HTTP <code>`, `parse error: <detail>` or
-`skipped (response too large or parse error)`, but ends with
-`Database updated successfully.`
+**Symptom:** `bomscan db update` shows lines such as
+`FAILED: request timed out`, `FAILED: HTTP <code>` or
+`FAILED: results truncated (more than 10 result pages)`, then
+`Warning: UPDATE INCOMPLETE` with the list of failed packages, and exits with
+code 2.
 
-**Cause:** The update sends a set of queries to OSV.dev. If one query fails,
-bomscan shows the error and continues with the next query. At the end, it writes
-the current time as `last_updated`, also if queries failed. A database that is
-new can therefore be incomplete.
+**Cause:** At least one seed package could not be fetched to its last result
+page. bomscan keeps the advisories it read, but it does not change
+`last_updated`: `bomscan db info` shows the previous date under `Last updated`
+and the failed packages under `Seed packages`. A slow network can cause
+timeouts: each request has 30 seconds.
 
 **Remedy:**
 
-1. Read all lines of the update output.
-2. If a line shows `network error` or `HTTP`, correct the network problem (see
+1. Read the list of failed packages.
+2. If a reason is `could not connect`, `request timed out` or `HTTP`, correct
+   the network problem (see
    [OSV.dev or NVD cannot be reached](#osvdev-or-nvd-cannot-be-reached)).
 3. Run `bomscan db update` again.
-4. Make sure that the record count in `bomscan db info` is not 0.
+4. Make sure that `bomscan db info` shows `(complete)` after `Last attempt`.
 
 > **NOTICE:** The offline database has less coverage than an online scan.
 > Components that are not in the database give no findings. A clean offline
