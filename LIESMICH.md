@@ -575,6 +575,10 @@ aber nicht getestet.
 - [Entwicklerhandbuch](documentation/Developer_Guide.md): Architektur, Tests und
   Werkzeuge.
 - [Architektur (arc42)](documentation/arc42/en/): die Architekturdokumentation.
+- [Code-Wiki](documentation/wiki/en/overview.md): wo jeder Teil des Codes liegt
+  und wie die Teile zusammenspielen; die
+  [Code-Landkarte](documentation/wiki/en/codemap.md) geht Verzeichnis für
+  Verzeichnis vor.
 - [REFERENCE.md](REFERENCE.md): Befehle, Optionen, API-Endpunkte und Exit-Codes.
 - [structure.md](structure.md): der Aufbau des Repositorys.
 - [CHANGELOG.md](CHANGELOG.md): Änderungen je Release.
@@ -595,7 +599,9 @@ Berichte), `crates/bomscan-cli` (das Binärprogramm `bomscan`) und
 `crates/bomscan-server` (eine HTTP-API). Neben den Unit- und Integrationstests
 hat das Repository Property-Tests, Fuzz-Ziele, Kani-Beweise, Miri-Läufe,
 Mutationstests, Benchmarks, eine Bruno-API-Suite (`test/bruno`) und eine
-Playwright-Berichtssuite (`test/playwright`). Das
+Playwright-Berichtssuite (`test/playwright`). Die Fuzzer, Kani, Miri und die
+Mutationstests laufen jede Nacht in `.github/workflows/deep-testing.yml`; der
+Mutation-Score von `bomscan-core` muss mindestens 90 % betragen. Das
 [Entwicklerhandbuch](documentation/Developer_Guide.md) beschreibt, wie sie
 ausgeführt werden.
 

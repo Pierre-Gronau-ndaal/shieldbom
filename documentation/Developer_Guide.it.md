@@ -151,8 +151,12 @@ di `.githooks/pre-commit` elenca tutte le altre impostazioni.
 
 ### Verifica delle dipendenze
 
-Il repository non configura né `cargo audit` né `cargo deny`: non esistono un
-`deny.toml` né un job di CI per questi strumenti.
+`deny.toml` configura i controlli `advisories` e `bans` di `cargo deny`. Nessun
+job di CI li esegue; eseguirli prima di una release:
+
+```bash
+cargo deny check advisories bans
+```
 
 ## Livelli di test
 
@@ -199,6 +203,33 @@ l'esecuzione lunga del job notturno, impostare `PROPTEST_CASES`:
 ```bash
 PROPTEST_CASES=4096 cargo test -p bomscan-core --test proptest_version --test proptest_license --test proptest_parser
 ```
+
+### Test per il codice che usa la rete o `$HOME`
+
+I test unitari vengono eseguiti offline. Tre convenzioni permettono di testare
+senza rete il codice che comunica con OSV.dev, NVD, CISA KEV o con il database
+locale:
+
+- Ogni client ha una funzione privata che riceve l'indirizzo come parametro:
+  `osv::query_batch_at`, `nvd::query_batch_at` (anche le intestazioni della
+  richiesta e l'intervallo fra le richieste) e `kev::fetch_kev_lookup_at`. La
+  funzione pubblica passa soltanto l'indirizzo reale. I test chiamano la
+  funzione `*_at`.
+- `vuln::test_http` (solo nelle build di test) offre `serve`, che risponde con
+  una risposta HTTP predefinita per ogni connessione su `127.0.0.1` e poi smette
+  di restare in ascolto, `response`, che costruisce una tale risposta, e
+  `block_on`. Un test per la paginazione, un nuovo tentativo o un errore passa a
+  `serve` la sequenza di risposte di cui ha bisogno. Un indirizzo su cui nessuno
+  è in ascolto produce un errore di connessione.
+- Le funzioni del database che leggono `$HOME` (`default_db_path`, `import`,
+  `export`, `info`, `staleness_days`, `lookup_offline`) sono testate in
+  `crates/bomscan-core/tests/db_home.rs`. `$HOME` è condiviso dall'intero
+  processo, quindi quel file contiene un solo test; non aggiungerne un secondo.
+
+I generatori di report scrivono in un `std::io::Write`. `report::write_report`
+riceve l'output e il flusso degli errori, quindi un test genera un report in due
+buffer. `render_with_product` passa stdout e stderr. L'override di `colored` è
+globale; un test che lo imposta acquisisce il lock `COLOUR` in `report::tests`.
 
 ### Test a risposta nota online
 
@@ -275,7 +306,7 @@ testa ogni target per 15 minuti.
 1. Installare cargo-afl.
 
    ```bash
-   cargo install cargo-afl --locked
+   cargo install cargo-afl --version 0.18.2 --locked
    ```
 
 2. Passare al workspace di AFL++.
@@ -284,10 +315,13 @@ testa ogni target per 15 minuti.
    cd crates/bomscan-core/afl
    ```
 
-3. Compilare AFL++ e i target.
+3. Compilare AFL++ e i target. `--force` ricompila il runtime LLVM di AFL++
+   quando era stato compilato per un'altra nightly di Rust; senza questa
+   opzione, `cargo afl config` si ferma con "AFL LLVM runtime was already
+   built".
 
    ```bash
-   cargo afl config --build && cargo afl build
+   cargo afl config --build --force && cargo afl build
    ```
 
 4. Testare un target a partire dal corpus iniziale comune.
@@ -315,10 +349,14 @@ sviluppo `test-fuzz` (8.1.1).
    cargo test -p bomscan-core --lib parser::tests::test_fuzz_wrappers
    ```
 
-3. Testare un wrapper per 60 secondi.
+3. Testare un wrapper per 60 secondi. cargo-test-fuzz 8 riceve il target come
+   ultimo argomento, con il percorso completo; non ha un'opzione `--target`.
+   `cargo test-fuzz -p bomscan-core --list` mostra i nomi. `--exit-code`
+   disattiva la schermata di AFL++ e termina con 0 quando si raggiunge il limite
+   di tempo.
 
    ```bash
-   cargo test-fuzz -p bomscan-core --exact --target tf_spdx_json --max-total-time 60
+   cargo test-fuzz -p bomscan-core --exact --exit-code --max-total-time 60 parser::fuzz_drive::tf_spdx_json
    ```
 
 ## Eseguire le verifiche formali e dinamiche
@@ -392,6 +430,20 @@ notturno fallisce se il punteggio di mutazione di `bomscan-core` è inferiore al
 
 I risultati si trovano in `mutants.out/`. Il file `mutants.out/outcomes.json`
 contiene il numero di mutanti rilevati, mancati, scaduti e non validi.
+
+Il job notturno calcola il punteggio come rilevati / (rilevati + mancati +
+scaduti). I mutanti non validi non contano. Un'esecuzione completa dura circa
+un'ora sul runner della CI. Per verificare un solo file in locale, indicarne il
+percorso e lasciare che cargo-mutants esegua solo i test della libreria:
+
+```bash
+cargo mutants -p bomscan-core --file crates/bomscan-core/src/vuln/nvd.rs -j 2 -- --lib
+```
+
+`mutants.out/missed.txt` elenca i mutanti che nessun test ha rilevato. Manca un
+test quando un mutante mancato modifica qualcosa che un utente può osservare.
+Alcuni mutanti non possono modificare il comportamento, per esempio `|` al posto
+di `^` su bit che non si sovrappongono mai; lasciarli così.
 
 ## Eseguire i benchmark
 

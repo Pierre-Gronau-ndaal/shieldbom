@@ -44,12 +44,28 @@ and this project adheres to
   process instead of failing at once.
 - The report renderers write to any `io::Write`: a closed standard output (for
   example `bomscan scan ... | head`) is now an error instead of a panic.
-- Deep testing: the AFL++ job rebuilds its LLVM runtime for the current nightly
-  (`cargo afl config --build --force`); it failed since 16 December. New tests
-  for the OSV, NVD and CISA KEV clients (against a local HTTP server), the
-  report formats, CVSS bands, SPDX and CycloneDX parsing and the `$HOME`-based
-  database commands target the mutants the nightly `cargo-mutants` job missed
-  (score 76% against a 90% floor).
+- Deep testing, which failed every night since 16 December:
+  - The AFL++ job rebuilds its LLVM runtime for the current nightly
+    (`cargo afl config --build --force`) and installs cargo-afl 0.18.2, the afl
+    minor that the AFL++ targets and test-fuzz 8.1.1 use.
+  - The test-fuzz step passes the target by its full name; cargo-test-fuzz 8 has
+    no `--target` option.
+  - New tests for the OSV, NVD and CISA KEV clients (against a local HTTP
+    server), the report formats, CVSS bands, SPDX and CycloneDX parsing and the
+    `$HOME`-based database commands raise the `cargo-mutants` score of
+    `bomscan-core` from 76 % to 96.9 % (floor 90 %).
+- Documentation:
+  - A code wiki in `documentation/wiki/{en,de,fr,es,it}/`: a code map, an
+    overview, a glossary and 16 pages on the modules and concepts.
+  - The Operations & Security guides and `Trouble_Shooting_Linux.md` follow
+    `skills/documentation-emoji`: only the canon glyphs, each with a text label;
+    none in headings, list leads or code blocks (code uses `[ok]`, `[!]` and the
+    other ASCII markers); none above Unicode 9.0.
+  - `.rumdl.toml` enables MD061 to reject the non-canon and too-new glyphs.
+  - The Developer Guide, the test sequences and the Troubleshooting Guide (all
+    five languages) give the corrected fuzzing commands, the test conventions
+    for network code, the current test inventory and the mutation score, and the
+    new `Broken pipe` error.
 
 ## [0.3.8] - 2026-12-17
 

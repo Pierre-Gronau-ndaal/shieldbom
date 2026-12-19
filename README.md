@@ -545,6 +545,9 @@ wherever Rust and a C compiler are available, but they are not tested.
   tools.
 - [Architecture (arc42)](documentation/arc42/en/): the architecture
   documentation.
+- [Code wiki](documentation/wiki/en/overview.md): where each part of the code
+  lives and how the parts fit together; the
+  [code map](documentation/wiki/en/codemap.md) goes directory by directory.
 - [REFERENCE.md](REFERENCE.md): commands, flags, API endpoints and exit codes.
 - [structure.md](structure.md): the repository layout.
 - [CHANGELOG.md](CHANGELOG.md): changes per release.
@@ -565,7 +568,9 @@ reports), `crates/bomscan-cli` (the `bomscan` binary) and
 `crates/bomscan-server` (an HTTP API). Beyond the unit and integration tests,
 the repository has property tests, fuzz targets, Kani proofs, Miri runs,
 mutation testing, benchmarks, a Bruno API suite (`test/bruno`) and a Playwright
-report suite (`test/playwright`). The
+report suite (`test/playwright`). The fuzzers, Kani, Miri and mutation testing
+run every night in `.github/workflows/deep-testing.yml`; the mutation score of
+`bomscan-core` must be 90 % or more. The
 [Developer Guide](documentation/Developer_Guide.md) explains how to run them.
 
 ## Contributing

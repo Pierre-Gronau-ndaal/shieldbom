@@ -20,14 +20,14 @@ nuit ou à la main.
 
 | §   | Couche                              | Outil                     | Inventaire                        | Exécution en CI                     |
 | --- | ----------------------------------- | ------------------------- | --------------------------------- | ----------------------------------- |
-| §1  | Unitaires et d'intégration          | `cargo test`              | 341 tests                         | `ci.yml`, tâche `test`              |
+| §1  | Unitaires et d'intégration          | `cargo test`              | 601 tests                         | `ci.yml`, tâche `test`              |
 | §2  | Basés sur les propriétés            | proptest                  | 26 propriétés dans 3 fichiers     | `ci.yml` ; passe `deep-testing.yml` |
 | §3  | Known-answer en direct              | `cargo test -- --ignored` | 4 tests                           | non                                 |
 | §4  | Bancs d'essai                       | criterion                 | 3 groupes dans 1 fichier          | non                                 |
 | §5  | Fuzzing                             | 4 moteurs                 | 4 cibles par moteur               | `deep-testing.yml`                  |
 | §6  | Vérification de modèle              | Kani 0.68.0               | 4 preuves                         | `deep-testing.yml`, tâche `kani`    |
 | §7  | Comportement indéfini               | Miri                      | 3 modules purs                    | `deep-testing.yml`, tâche `miri`    |
-| §8  | Tests de mutation                   | cargo-mutants             | `bomscan-core`, score 99 %        | `deep-testing.yml`, tâche `mutants` |
+| §8  | Tests de mutation                   | cargo-mutants             | `bomscan-core`, seuil 90 %        | `deep-testing.yml`, tâche `mutants` |
 | §9  | Contrat de l'API HTTP               | Bruno                     | 32 requêtes, 100 assertions       | `ci.yml`, tâche `bruno`             |
 | §10 | Rendu des rapports et accessibilité | Playwright avec axe-core  | 30 tests dans 3 navigateurs       | `ci.yml`, tâche `playwright`        |
 | §11 | Scripts shell                       | bash -n, ShellCheck, bats | 3 scripts, 183 tests bats         | `ci.yml`, tâche `shell`             |
@@ -68,8 +68,9 @@ générateurs de rapports, la CLI et le serveur HTTP. Ils s'exécutent hors lign
 ### Critère de réussite
 
 Les deux commandes se terminent avec le code 0. Chaque ligne `test result:`
-affiche `0 failed`. Le nombre de tests ignorés est 4 : ce sont les tests en
-direct de la §3.
+affiche `0 failed`. Le nombre de tests ignorés est 6 : les 4 tests en direct de
+la §3 et les 2 tests en direct de la mise à jour automatique dans
+`crates/bomscan-cli/tests/updater_live.rs`.
 
 ### CI
 
@@ -77,14 +78,20 @@ direct de la §3.
 
 ### Inventaire
 
-| Crate            | Emplacement                 | Tests |
-| ---------------- | --------------------------- | ----- |
-| `bomscan-core`   | modules de `src/`           | 325   |
-| `bomscan` (CLI)  | `src/cli.rs`, `src/init.rs` | 8     |
-| `bomscan-server` | `src/`                      | 8     |
+| Crate            | Emplacement                                                                                                       | Tests |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------- | ----- |
+| `bomscan-core`   | modules de `src/`                                                                                                 | 445   |
+| `bomscan-core`   | `tests/capfs_boundary.rs`, `tests/db_home.rs`, `tests/test_path_security.rs`                                      | 64    |
+| `bomscan` (CLI)  | `src/` (bibliothèque et binaire)                                                                                  | 45    |
+| `bomscan` (CLI)  | `tests/capfs_cli.rs`, `offline_db_cli.rs`, `self_update_is_mandatory.rs`, `update_cli.rs`, `updater_transport.rs` | 39    |
+| `bomscan-server` | `src/`                                                                                                            | 8     |
 
-Les 325 tests de `bomscan-core` incluent 8 tests que l'attribut `test_fuzz`
-génère pour les 4 enveloppes test-fuzz de la §5.4.
+Les 445 tests des modules de `bomscan-core` incluent 8 tests que l'attribut
+`test_fuzz` génère pour les 4 enveloppes test-fuzz de la §5.4. Les tests des
+clients OSV.dev, NVD et CISA KEV reçoivent leurs réponses d'un serveur HTTP
+local (`vuln::test_http`), ils s'exécutent donc aussi hors ligne. Les 26
+propriétés proptest de la §2 et les tests en direct ignorés de la §3 ne sont pas
+dans ce tableau.
 
 L'espace de travail n'a pas encore de tests de documentation. La passe `--doc`
 s'exécute et signale 0 test. Garder cette passe, pour qu'un nouvel exemple de
@@ -374,7 +381,7 @@ cargo-fuzz écrit une entrée de plantage dans
 1. Installer cargo-afl.
 
    ```bash
-   cargo install cargo-afl --locked
+   cargo install cargo-afl --version 0.18.2 --locked
    ```
 
 2. Aller dans l'espace de travail AFL++.
@@ -386,7 +393,7 @@ cargo-fuzz écrit une entrée de plantage dans
 3. Construire AFL++ et les cibles. C'est l'étape que la tâche nocturne exécute.
 
    ```bash
-   cargo afl config --build && cargo afl build
+   cargo afl config --build --force && cargo afl build
    ```
 
 4. Fuzzer une cible à partir du corpus initial commun. Arrêter l'exécution avec
@@ -420,7 +427,7 @@ développement `test-fuzz` (8.1.1).
 3. Fuzzer chaque enveloppe pendant 60 secondes, comme la tâche nocturne.
 
    ```bash
-   for t in tf_cyclonedx_json tf_cyclonedx_xml tf_spdx_json tf_spdx_tag_value; do cargo test-fuzz -p bomscan-core --exact --target "$t" --max-total-time 60; done
+   for t in tf_cyclonedx_json tf_cyclonedx_xml tf_spdx_json tf_spdx_tag_value; do cargo test-fuzz -p bomscan-core --exact --exit-code --max-total-time 60 "parser::fuzz_drive::$t"; done
    ```
 
 ## §6 Vérification de modèle avec Kani
@@ -602,11 +609,23 @@ score et échoue sous 90 %. La tâche téléverse `mutants.out/` comme artefact
 - les corps de fuzzing (`fuzz_drive::`), car leur seul contrôle est « pas de
   panique ».
 
-Le dernier score mesuré est de 99 % sur `version.rs`, `parser/mod.rs` et
-`license/mod.rs` de `bomscan-core` : 109 mutants, 98 détectés, 0 manqué, 1
-dépassement de délai et 10 non viables. Le mutant en dépassement de délai fait
-tourner une boucle sans fin, donc les tests restent bloqués sur lui. Cela compte
-comme une détection.
+L'exécution nocturne du 2026-12-19 sur le commit `7fd92fb` a mesuré 76 % sur
+l'ensemble de `bomscan-core` : 787 mutants, 538 détectés, 167 manqués, 3
+dépassements de délai et 79 non viables. Ce score est inférieur au seuil, la
+tâche a donc échoué. La plupart des mutants manqués se trouvaient dans les
+clients OSV.dev, NVD et CISA KEV, les générateurs de rapports et les fonctions
+de la base qui dépendent de `$HOME` ; les tests ajoutés après cette exécution
+les ciblent. Une exécution partielle antérieure a mesuré 99 % sur `version.rs`,
+`parser/mod.rs` et `license/mod.rs` seuls (109 mutants, 98 détectés, 0 manqué, 1
+dépassement de délai, 10 non viables).
+
+L'exécution sur le commit `224ccfa`, avec ces tests, a mesuré 96,9 % : 858
+mutants, 742 détectés, 18 non détectés, 6 timeouts et 92 non viables. 13 des 18
+non détectés sont dans des fonctions qui ne font que passer l'adresse réelle
+d'OSV.dev, de NVD ou de CISA KEV, ou la sortie standard réelle, à une fonction
+testée (`query_batch`, `fetch_kev_lookup`, `match_vulnerabilities`, `render`). 2
+ne peuvent pas changer le comportement. Les tests des 3 autres ont été ajoutés
+après cette exécution.
 
 ## §9 Contrat de l'API HTTP avec Bruno
 

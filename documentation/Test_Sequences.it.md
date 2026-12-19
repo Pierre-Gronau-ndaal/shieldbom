@@ -19,14 +19,14 @@ request. I livelli lenti e profondi in cima girano ogni notte o a mano.
 
 | §   | Livello                         | Strumento                 | Inventario                        | Esecuzione in CI                        |
 | --- | ------------------------------- | ------------------------- | --------------------------------- | --------------------------------------- |
-| §1  | Unitari e di integrazione       | `cargo test`              | 341 test                          | `ci.yml`, job `test`                    |
+| §1  | Unitari e di integrazione       | `cargo test`              | 601 test                          | `ci.yml`, job `test`                    |
 | §2  | Basati su proprietà             | proptest                  | 26 proprietà in 3 file            | `ci.yml`; passata di `deep-testing.yml` |
 | §3  | Known-answer dal vivo           | `cargo test -- --ignored` | 4 test                            | no                                      |
 | §4  | Benchmark                       | criterion                 | 3 gruppi in 1 file                | no                                      |
 | §5  | Fuzzing                         | 4 motori                  | 4 target per motore               | `deep-testing.yml`                      |
 | §6  | Model checking                  | Kani 0.68.0               | 4 dimostrazioni                   | `deep-testing.yml`, job `kani`          |
 | §7  | Comportamento indefinito        | Miri                      | 3 moduli puri                     | `deep-testing.yml`, job `miri`          |
-| §8  | Test di mutazione               | cargo-mutants             | `bomscan-core`, punteggio 99 %    | `deep-testing.yml`, job `mutants`       |
+| §8  | Test di mutazione               | cargo-mutants             | `bomscan-core`, soglia 90 %       | `deep-testing.yml`, job `mutants`       |
 | §9  | Contratto dell'API HTTP         | Bruno                     | 32 richieste, 100 asserzioni      | `ci.yml`, job `bruno`                   |
 | §10 | Resa dei report e accessibilità | Playwright con axe-core   | 30 test in 3 browser              | `ci.yml`, job `playwright`              |
 | §11 | Script shell                    | bash -n, ShellCheck, bats | 3 script, 183 test bats           | `ci.yml`, job `shell`                   |
@@ -66,7 +66,9 @@ il server HTTP. Girano offline.
 ### Criterio di superamento
 
 Entrambi i comandi terminano con il codice 0. Ogni riga `test result:` mostra
-`0 failed`. Il numero di test ignorati è 4: sono i test dal vivo della §3.
+`0 failed`. Il numero di test ignorati è 6: i 4 test dal vivo della §3 e i 2
+test dal vivo dell'aggiornamento automatico in
+`crates/bomscan-cli/tests/updater_live.rs`.
 
 ### CI
 
@@ -74,14 +76,20 @@ Entrambi i comandi terminano con il codice 0. Ogni riga `test result:` mostra
 
 ### Inventario
 
-| Crate            | Posizione                   | Test |
-| ---------------- | --------------------------- | ---- |
-| `bomscan-core`   | moduli di `src/`            | 325  |
-| `bomscan` (CLI)  | `src/cli.rs`, `src/init.rs` | 8    |
-| `bomscan-server` | `src/`                      | 8    |
+| Crate            | Posizione                                                                                                         | Test |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------- | ---- |
+| `bomscan-core`   | moduli di `src/`                                                                                                  | 445  |
+| `bomscan-core`   | `tests/capfs_boundary.rs`, `tests/db_home.rs`, `tests/test_path_security.rs`                                      | 64   |
+| `bomscan` (CLI)  | `src/` (libreria e binario)                                                                                       | 45   |
+| `bomscan` (CLI)  | `tests/capfs_cli.rs`, `offline_db_cli.rs`, `self_update_is_mandatory.rs`, `update_cli.rs`, `updater_transport.rs` | 39   |
+| `bomscan-server` | `src/`                                                                                                            | 8    |
 
-I 325 test di `bomscan-core` comprendono 8 test che l'attributo `test_fuzz`
-genera per i 4 wrapper test-fuzz della §5.4.
+I 445 test nei moduli di `bomscan-core` comprendono 8 test che l'attributo
+`test_fuzz` genera per i 4 wrapper test-fuzz della §5.4. I test dei client
+OSV.dev, NVD e CISA KEV ricevono le risposte da un server HTTP locale
+(`vuln::test_http`), quindi anche loro vengono eseguiti offline. Le 26 proprietà
+proptest della §2 e i test dal vivo ignorati della §3 non sono in questa
+tabella.
 
 Il workspace non ha ancora test della documentazione. La passata `--doc` gira e
 riporta 0 test. Mantenere la passata, così che un nuovo esempio di
@@ -371,7 +379,7 @@ cargo-fuzz scrive un input che causa un crash in
 1. Installare cargo-afl.
 
    ```bash
-   cargo install cargo-afl --locked
+   cargo install cargo-afl --version 0.18.2 --locked
    ```
 
 2. Spostarsi nel workspace di AFL++.
@@ -383,7 +391,7 @@ cargo-fuzz scrive un input che causa un crash in
 3. Compilare AFL++ e i target. Questo è il passo che esegue il job notturno.
 
    ```bash
-   cargo afl config --build && cargo afl build
+   cargo afl config --build --force && cargo afl build
    ```
 
 4. Eseguire il fuzzing di un target dal corpus iniziale condiviso. Fermare
@@ -417,7 +425,7 @@ di sviluppo `test-fuzz` (8.1.1).
 3. Eseguire il fuzzing di ogni wrapper per 60 secondi, come il job notturno.
 
    ```bash
-   for t in tf_cyclonedx_json tf_cyclonedx_xml tf_spdx_json tf_spdx_tag_value; do cargo test-fuzz -p bomscan-core --exact --target "$t" --max-total-time 60; done
+   for t in tf_cyclonedx_json tf_cyclonedx_xml tf_spdx_json tf_spdx_tag_value; do cargo test-fuzz -p bomscan-core --exact --exit-code --max-total-time 60 "parser::fuzz_drive::$t"; done
    ```
 
 ## §6 Model checking con Kani
@@ -596,10 +604,23 @@ punteggio e fallisce sotto il 90 %. Il job carica `mutants.out/` come artefatto
 - i corpi di fuzzing (`fuzz_drive::`), perché il loro unico controllo è «nessun
   panic».
 
-L'ultimo punteggio misurato è del 99 % su `version.rs`, `parser/mod.rs` e
-`license/mod.rs` di `bomscan-core`: 109 mutanti, 98 rilevati, 0 non rilevati, 1
-in timeout e 10 non validi. Il mutante in timeout fa girare un ciclo senza fine,
-quindi i test restano bloccati su di esso. Questo conta come rilevamento.
+L'esecuzione notturna del 19/12/2026 sul commit `7fd92fb` ha misurato il 76 %
+sull'intero `bomscan-core`: 787 mutanti, 538 rilevati, 167 non rilevati, 3 in
+timeout e 79 non validi. Il valore è inferiore alla soglia, quindi il job è
+fallito. La maggior parte dei mutanti non rilevati si trovava nei client
+OSV.dev, NVD e CISA KEV, nei generatori di report e nelle funzioni del database
+basate su `$HOME`; i test aggiunti dopo quell'esecuzione li prendono di mira.
+Un'esecuzione parziale precedente aveva misurato il 99 % solo su `version.rs`,
+`parser/mod.rs` e `license/mod.rs` (109 mutanti, 98 rilevati, 0 non rilevati, 1
+in timeout, 10 non validi).
+
+L'esecuzione sul commit `224ccfa`, con quei test, ha misurato 96,9 %: 858
+mutanti, 742 rilevati, 18 non rilevati, 6 timeout e 92 non validi. 13 dei 18 non
+rilevati sono in funzioni che passano soltanto l'indirizzo reale di OSV.dev, NVD
+o CISA KEV, o lo standard output reale, a una funzione testata (`query_batch`,
+`fetch_kev_lookup`, `match_vulnerabilities`, `render`). 2 non possono cambiare
+il comportamento. I test per gli altri 3 sono stati aggiunti dopo
+quell'esecuzione.
 
 ## §9 Contratto dell'API HTTP con Bruno
 

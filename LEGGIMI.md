@@ -570,6 +570,10 @@ sorgenti ovunque siano disponibili Rust e un compilatore C, ma non sono testati.
   test e strumenti.
 - [Architettura (arc42)](documentation/arc42/en/): la documentazione
   dell'architettura.
+- [Wiki del codice](documentation/wiki/en/overview.md): dove si trova ogni parte
+  del codice e come le parti si collegano; la
+  [mappa del codice](documentation/wiki/en/codemap.md) procede directory per
+  directory.
 - [REFERENCE.md](REFERENCE.md): comandi, opzioni, endpoint dell'API e codici di
   uscita.
 - [structure.md](structure.md): la struttura del repository.
@@ -591,8 +595,10 @@ rapporti), `crates/bomscan-cli` (il binario `bomscan`) e `crates/bomscan-server`
 (un'API HTTP). Oltre ai test unitari e di integrazione, il repository contiene
 test di proprietà, target di fuzzing, prove Kani, esecuzioni Miri, test di
 mutazione, benchmark, una suite API Bruno (`test/bruno`) e una suite di rapporti
-Playwright (`test/playwright`). La
-[guida per gli sviluppatori](documentation/Developer_Guide.md) spiega come
+Playwright (`test/playwright`). I fuzzer, Kani, Miri e i test di mutazione
+vengono eseguiti ogni notte in `.github/workflows/deep-testing.yml`; il
+punteggio di mutazione di `bomscan-core` deve essere pari o superiore al 90 %.
+La [guida per gli sviluppatori](documentation/Developer_Guide.md) spiega come
 eseguirli.
 
 ## Contribuire

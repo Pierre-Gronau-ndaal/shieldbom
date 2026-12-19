@@ -42,6 +42,8 @@ Estos errores dan el código de salida 1 y empiezan por `Error:`:
 - Una base de datos sin conexión ausente durante `bomscan scan --offline`.
 - Todos los errores de `--sync`.
 - Los errores de `bomscan init`.
+- Una salida estándar que se cierra antes de que se escriba el informe, por
+  ejemplo en `bomscan scan ... | head`: `Error: Broken pipe (os error 32)`.
 
 `bomscan validate` da el código de salida 2 y el mensaje `Validation failed:` si
 el archivo no es un SBOM válido.
@@ -847,6 +849,30 @@ bloqueo, el bloqueo queda inutilizable para todas las peticiones posteriores.
 | 500    | `{"error":"<message>"}`                    | Un error de base de datos                        | Leer el registro del servidor. Comprobar el archivo de base de datos. |
 
 La descripción completa de la API está en [REFERENCE.md](../REFERENCE.md).
+
+## Fallos de la salida
+
+### El informe termina con `Broken pipe`
+
+**Síntoma:** `bomscan scan` se detiene con `Error: Broken pipe (os error 32)` y
+el código de salida 1. El informe queda cortado.
+
+**Causa:** El programa que lee la salida la cerró antes de que bomscan terminara
+de escribir, por ejemplo `head`, un `less` cerrado antes de tiempo o un paso de
+CI que dejó de leer. bomscan 0.3.8 y anteriores se detenían en este caso con un
+pánico (`failed printing to stdout`) y el código de salida 101.
+
+**Remedio:**
+
+1. Escribir el informe en un archivo y leer el archivo:
+
+   ```bash
+   bomscan scan sbom.json --format json > report.json
+   ```
+
+2. Si una canalización debe usar el código de salida, no decidir en función de
+   él cuando la salida de error estándar muestra `Broken pipe`: el resultado del
+   análisis no está completo.
 
 ## Fallos de la configuración del proyecto
 

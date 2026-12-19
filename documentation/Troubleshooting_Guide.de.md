@@ -41,6 +41,9 @@ Diese Fehler führen zu Exit-Code 1 und beginnen mit `Error:`:
 - Eine fehlende Offline-Datenbank bei `bomscan scan --offline`.
 - Alle Fehler von `--sync`.
 - Fehler von `bomscan init`.
+- Eine Standardausgabe, die geschlossen wird, bevor der Bericht geschrieben ist,
+  zum Beispiel bei `bomscan scan ... | head`:
+  `Error: Broken pipe (os error 32)`.
 
 `bomscan validate` endet mit Exit-Code 2 und der Meldung `Validation failed:`,
 wenn die Datei kein gültiges SBOM ist.
@@ -847,6 +850,31 @@ Sperre für alle späteren Anfragen unbrauchbar.
 | 500    | `{"error":"<message>"}`                    | Ein Datenbankfehler                                         | Das Serverprotokoll lesen. Die Datenbankdatei prüfen.                             |
 
 Die vollständige API-Beschreibung steht in [REFERENCE.md](../REFERENCE.md).
+
+## Fehler bei der Ausgabe
+
+### Der Bericht endet mit `Broken pipe`
+
+**Symptom:** `bomscan scan` bricht mit `Error: Broken pipe (os error 32)` und
+Exit-Code 1 ab. Der Bericht ist unvollständig.
+
+**Ursache:** Das Programm, das die Ausgabe liest, hat sie geschlossen, bevor
+bomscan mit dem Schreiben fertig war, zum Beispiel `head`, ein vorzeitig
+beendetes `less` oder ein CI-Schritt, der nicht mehr liest. bomscan 0.3.8 und
+älter brach in diesem Fall mit einer Panik (`failed printing to stdout`) und
+Exit-Code 101 ab.
+
+**Abhilfe:**
+
+1. Den Bericht in eine Datei schreiben und die Datei lesen:
+
+   ```bash
+   bomscan scan sbom.json --format json > report.json
+   ```
+
+2. Muss eine Pipeline den Exit-Code auswerten, nicht danach entscheiden, wenn
+   die Standardfehlerausgabe `Broken pipe` zeigt: Das Scan-Ergebnis ist nicht
+   vollständig.
 
 ## Fehler bei der Projekteinrichtung
 

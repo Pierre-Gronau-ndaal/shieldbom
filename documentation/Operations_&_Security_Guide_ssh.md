@@ -1,25 +1,25 @@
-# 🔐 Operations & Security Guide ssh
+# Operations & Security Guide ssh
 
-> 🧭 **A practical field guide for OpenSSH clients and servers on modern Linux
+> **A practical field guide for OpenSSH clients and servers on modern Linux
 > systems.**
 >
-> 🔍 **Observe** → 🧠 **Analyse** → 🎯 **Isolate** → 🔧 **Fix** →\
-> 🧪 **Verify** → 📡 **Monitor** → 📝 **Document**
+> **Observe** → **Analyse** → **Isolate** → **Fix** →\
+> **Verify** → **Monitor** → **Document**
 >
-> ⚖️ SSH is both a remote-access *service* and a security *boundary*. The safest
+> SSH is both a remote-access *service* and a security *boundary*. The safest
 > SSH change is one that is validated **before** it can lock you out.
 
 ## How to read this guide
 
-| If you…                                | Go to                                                                                                                 |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| 🚨 Are locked out **right now**        | [§3 Server triage](#3-server-side-triage-60-seconds) · [§40 Emergency recovery](#40-emergency-lockout-recovery)       |
-| ❓ Have an exact error string          | [§48 Error-string index](#48-error-string-index)                                                                      |
-| 🔑 Get `Permission denied (publickey)` | [§6 Decision tree](#6-permission-denied-publickey--decision-tree)                                                     |
-| 🐌 Have a slow or hanging session      | [§20–22](#20-slow-before-authentication)                                                                              |
-| 🛡️ Are hardening a server              | [§11–13](#11-establish-the-threat-model-first) · [§41 Brute-force defence](#41-brute-force-defence-and-rate-limiting) |
-| 🚢 Are rolling out a config change     | [§37 Production procedure](#37-safe-ssh-configuration-rollout)                                                        |
-| 📋 Want the closing checklist          | [§49 Final checklist](#49-final-checklist)                                                                            |
+| If you…                             | Go to                                                                                                                 |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Are locked out **right now**        | [§3 Server triage](#3-server-side-triage-60-seconds) · [§40 Emergency recovery](#40-emergency-lockout-recovery)       |
+| Have an exact error string          | [§48 Error-string index](#48-error-string-index)                                                                      |
+| Get `Permission denied (publickey)` | [§6 Decision tree](#6-permission-denied-publickey--decision-tree)                                                     |
+| Have a slow or hanging session      | [§20–22](#20-slow-before-authentication)                                                                              |
+| Are hardening a server              | [§11–13](#11-establish-the-threat-model-first) · [§41 Brute-force defence](#41-brute-force-defence-and-rate-limiting) |
+| Are rolling out a config change     | [§37 Production procedure](#37-safe-ssh-configuration-rollout)                                                        |
+| Want the closing checklist          | [§49 Final checklist](#49-final-checklist)                                                                            |
 
 ## Emoji legend
 
@@ -28,36 +28,16 @@ decoration.
 
 | Icon | Meaning                                   |
 | ---- | ----------------------------------------- |
-| 🧠   | Concept / mental model                    |
-| 🔍   | Observation, read-only diagnosis          |
-| 🧪   | Test / verification step                  |
 | ✅   | Recommended practice                      |
 | ❌   | Anti-pattern, or a refused/failed outcome |
 | ⛔   | Forbidden — destructive or removed        |
 | ⚠️   | Caution: easy to get wrong                |
 | 🚨   | Danger: can lock you out or destroy state |
-| 🔑   | Keys and key material                     |
-| 🎫   | Certificates / CA                         |
-| 🌐   | Network layer                             |
-| 🧱   | Firewall / filtering                      |
-| ⏱️   | Performance and capacity                  |
-| 🧰   | Tooling                                   |
+| 💡   | Tip                                       |
 | 📝   | Documentation duty                        |
-| 🆕   | Modern-OpenSSH behaviour worth knowing    |
 
-Forensics and incident-response material is labelled in words rather than with
-an icon: the catalogue glyph for it (`🕵️`) is the base of a ZWJ sequence and is
-marked *avoid*, and `📋` already means "closing checklist" in this document.
-
-**Distribution markers** (used wherever behaviour differs by distro — the full
-comparison is in [§2.1](#21-distribution-matrix)):
-
-| Icon | Distribution                                       |
-| ---- | -------------------------------------------------- |
-| 🌀   | Debian                                             |
-| 🟧   | Ubuntu                                             |
-| 🎩   | RHEL family — RHEL, AlmaLinux, Rocky, Oracle Linux |
-| 🦎   | SUSE — SLES 12 / 15 / 16, openSUSE                 |
+Inside code blocks the same markers appear in ASCII, so that copied lines stay
+plain text: `[ok]`, `[xx]`, `[!]`, `[!!]` and `[i]`.
 
 ## 0. Scope and safety model
 
@@ -69,23 +49,23 @@ maps the per-distro differences in one table.
 
 **It covers:**
 
-- 🔍 SSH client and `sshd` diagnostics
-- 🔑 authentication and authorization
-- 🏷️ host keys and user keys
-- ⚙️ `sshd_config`, `ssh_config`, and drop-in include precedence
-- 🎛️ `Match` rules
-- 📄 `authorized_keys` and its option syntax
-- 🎫 certificates, CA-based authentication and revocation lists (KRLs)
-- 🔐 FIDO/U2F security keys (`*-sk`)
-- 🧳 SSH agent and agent forwarding
-- 🔀 TCP / X11 / Unix-socket forwarding
-- 📁 SFTP and restricted accounts
-- 🌐 DNS, routing, firewall and MTU failures
-- 🧩 systemd, socket activation, journald and SELinux/AppArmor interactions
-- 🐌 connection failures, slow sessions and intermittent disconnects
-- 🔒 cryptographic configuration, hardening and post-quantum key exchange
-- 📊 logging, auditing, brute-force defence and incident response
-- 🚢 safe configuration rollout, rollback and emergency recovery
+- SSH client and `sshd` diagnostics
+- authentication and authorization
+- host keys and user keys
+- `sshd_config`, `ssh_config`, and drop-in include precedence
+- `Match` rules
+- `authorized_keys` and its option syntax
+- certificates, CA-based authentication and revocation lists (KRLs)
+- FIDO/U2F security keys (`*-sk`)
+- SSH agent and agent forwarding
+- TCP / X11 / Unix-socket forwarding
+- SFTP and restricted accounts
+- DNS, routing, firewall and MTU failures
+- systemd, socket activation, journald and SELinux/AppArmor interactions
+- connection failures, slow sessions and intermittent disconnects
+- cryptographic configuration, hardening and post-quantum key exchange
+- logging, auditing, brute-force defence and incident response
+- safe configuration rollout, rollback and emergency recovery
 
 **It deliberately does not cover:** commercial SSH implementations (Tectia),
 Windows `sshd` specifics beyond passing mentions, or full digital-forensic
@@ -95,32 +75,33 @@ methodology.
 
 Classify every action *before* you run it.
 
-| Level                 | Examples                                                               | Typical risk |
-| --------------------- | ---------------------------------------------------------------------- | ------------ |
-| 🟢 **READ-ONLY**      | `ssh -G`, `sshd -T`, `ss -lntp`, reading logs                          | Low          |
-| 🔵 **DIAGNOSTIC**     | `ssh -vvv`, `sshd -T -C`, packet capture, second `sshd` on an alt port | Low–medium   |
-| 🟡 **RUNTIME CHANGE** | firewall rule, service reload/restart                                  | Medium–high  |
-| 🟠 **CONFIG CHANGE**  | `sshd_config`, PAM stack, SELinux policy                               | High         |
-| 🔴 **ACCESS CHANGE**  | disabling passwords / root login / removing keys                       | Very high    |
-| ⛔ **DESTRUCTIVE**    | deleting keys, accounts, host keys or firewall state                   | Critical     |
+| Level              | Examples                                                               | Typical risk |
+| ------------------ | ---------------------------------------------------------------------- | ------------ |
+| **READ-ONLY**      | `ssh -G`, `sshd -T`, `ss -lntp`, reading logs                          | Low          |
+| **DIAGNOSTIC**     | `ssh -vvv`, `sshd -T -C`, packet capture, second `sshd` on an alt port | Low–medium   |
+| **RUNTIME CHANGE** | firewall rule, service reload/restart                                  | Medium–high  |
+| **CONFIG CHANGE**  | `sshd_config`, PAM stack, SELinux policy                               | High         |
+| **ACCESS CHANGE**  | disabling passwords / root login / removing keys                       | Very high    |
+| **DESTRUCTIVE**    | deleting keys, accounts, host keys or firewall state                   | Critical     |
 
 ### Golden rule
 
 > 🚨 **Never close your known-good SSH session until a second, independent
 > session has successfully authenticated with the intended configuration.**
 
-For 🟠/🔴 changes, follow this order every time:
+For **CONFIG CHANGE** and **ACCESS CHANGE** actions, follow this order every
+time:
 
-1. 🔓 Keep an existing administrative session open (and know your out-of-band
-   path — see [§40](#40-emergency-lockout-recovery)).
-2. 💾 Back up the relevant configuration.
-3. ✅ Validate syntax (`sshd -t`).
-4. 🔍 Validate the *effective* configuration (`sshd -T`, plus `-C` for the
-   specific connection).
-5. ♻️ **Reload** rather than restart where appropriate.
-6. 🧪 Test a new connection from another terminal or host.
-7. 🚪 Only then terminate the old session.
-8. 📝 Record what changed, why, and how to roll it back.
+1. Keep an existing administrative session open (and know your out-of-band path
+   — see [§40](#40-emergency-lockout-recovery)).
+2. Back up the relevant configuration.
+3. Validate syntax (`sshd -t`).
+4. Validate the *effective* configuration (`sshd -T`, plus `-C` for the specific
+   connection).
+5. **Reload** rather than restart where appropriate.
+6. Test a new connection from another terminal or host.
+7. Only then terminate the old session.
+8. Record what changed, why, and how to roll it back.
 
 ### Have a rollback ready before you start
 
@@ -133,8 +114,8 @@ sudo tar -czf "/root/ssh-config-$(date +%Y%m%d-%H%M%S).tar.gz" \
 #    no-op: the `&&` short-circuits, the reload never runs, nothing reverts.
 sudo cp -a /etc/ssh/sshd_config /root/sshd_config.known-good
 test -f /root/sshd_config.known-good \
-  && echo "✅ rollback armed" \
-  || { echo "🚨 NOT ARMED — stop here"; exit 1; }
+  && echo "[ok] rollback armed" \
+  || { echo "[!!] NOT ARMED — stop here"; exit 1; }
 
 # 2. Dead-man's switch (systemd first: its disarm is documented and reliable)
 sudo systemd-run --on-active=10min --unit=ssh-rollback \
@@ -161,47 +142,47 @@ An SSH connection is a **sequence of layers**. Each one can fail independently,
 and each fails with a *characteristic* symptom.
 
 ```text
- 1. 🌐 DNS / name resolution
- 2. 🛣️  Routing
- 3. 🔌 TCP connection to the configured port
- 4. 🤝 SSH protocol banner + version negotiation
- 5. 🏷️  Server host-key algorithm negotiation
- 6. 🔐 Key exchange (KEX) → shared session keys
- 7. ✅ Server identity verification (known_hosts / CA / DNSSEC SSHFP)
- 8. 👤 User authentication (publickey / password / keyboard-interactive / GSSAPI)
- 9. 🚪 Authorization (AllowUsers, AllowGroups, Match, account state, PAM account)
-10. 📺 Session / channel setup (pty, env, agent, forwarding requests)
-11. 🐚 Shell, remote command, SFTP subsystem or pure forwarding
-12. ♻️  Connection maintenance, keepalives and rekeying
-13. 👋 Orderly or failed disconnect
+ 1. DNS / name resolution
+ 2. Routing
+ 3. TCP connection to the configured port
+ 4. SSH protocol banner + version negotiation
+ 5. Server host-key algorithm negotiation
+ 6. Key exchange (KEX) → shared session keys
+ 7. Server identity verification (known_hosts / CA / DNSSEC SSHFP)
+ 8. User authentication (publickey / password / keyboard-interactive / GSSAPI)
+ 9. Authorization (AllowUsers, AllowGroups, Match, account state, PAM account)
+10. Session / channel setup (pty, env, agent, forwarding requests)
+11. Shell, remote command, SFTP subsystem or pure forwarding
+12. Connection maintenance, keepalives and rekeying
+13. Orderly or failed disconnect
 ```
 
-> 🎯 **When debugging, determine which layer fails *before* changing
+> **When debugging, determine which layer fails *before* changing
 > configuration.** Roughly 80 % of "SSH is broken" tickets never reach layer 8 —
 > they are network, DNS or firewall problems wearing an SSH costume.
 
 #### Symptom → first layer to investigate
 
-| Symptom                                  | First layer                                    | Jump to                                                                |
-| ---------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------- |
-| `Could not resolve hostname`             | 🌐 DNS                                         | [§4](#4-client-side-triage)                                            |
-| `Network is unreachable`                 | 🛣️ Routing                                     | [§18](#18-connection-timeout)                                          |
-| `Connection refused`                     | 🔌 Listener / service / firewall REJECT        | [§17](#17-connection-refused)                                          |
-| `Connection timed out`                   | 🧱 Network path / firewall DROP                | [§18](#18-connection-timeout)                                          |
-| `Connection reset by peer` before banner | 🧱 Middlebox, TCP wrappers, `MaxStartups` drop | [§17](#17-connection-refused) · [§28](#28-ssh-server-saturation)       |
-| `kex_exchange_identification: ...`       | 🤝 Banner/KEX phase, often rate-limiting       | [§41](#41-brute-force-defence-and-rate-limiting)                       |
-| `no matching host key type found`        | 🏷️ Algorithm negotiation                       | [§29](#29-inspect-capabilities)                                        |
-| `no matching key exchange method`        | 🔐 KEX mismatch                                | [§29](#29-inspect-capabilities)                                        |
-| Host-key warning                         | ✅ Host identity / `known_hosts`               | [§8](#8-host-key-verification)                                         |
-| `Permission denied (publickey)`          | 👤 Authentication / authorization              | [§6](#6-permission-denied-publickey--decision-tree)                    |
-| `Too many authentication failures`       | 👤 Client offering too many keys               | [§5](#5-public-key-authentication)                                     |
-| Authentication succeeds, shell fails     | 🚪 PAM / session / shell / account             | [§21](#21-authentication-succeeds-but-shell-hangs)                     |
-| SFTP works, shell does not               | 📁 Subsystem / shell / `ForceCommand`          | [§27](#27-sftp-only-design)                                            |
-| SSH connects but forwarding fails        | 🔀 Channel / forwarding policy                 | [§13](#13-forwarding-controls)                                         |
-| Connection hangs *after* login           | 🌐 DNS, PAM, shell startup, MTU or application | [§20–21](#20-slow-before-authentication)                               |
-| Disconnects after inactivity             | ♻️ Keepalive, NAT/firewall idle timeout        | [§22](#22-sessions-freeze-or-disconnect)                               |
-| Works for one user only                  | 🎛️ `Match` block / account policy              | [§10](#10-match-blocks)                                                |
-| Works from one network only              | 🧱 `Match Address` / firewall / `from=`        | [§10](#10-match-blocks) · [§42](#42-authorized_keys-options-reference) |
+| Symptom                                  | First layer                                 | Jump to                                                                |
+| ---------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------- |
+| `Could not resolve hostname`             | DNS                                         | [§4](#4-client-side-triage)                                            |
+| `Network is unreachable`                 | Routing                                     | [§18](#18-connection-timeout)                                          |
+| `Connection refused`                     | Listener / service / firewall REJECT        | [§17](#17-connection-refused)                                          |
+| `Connection timed out`                   | Network path / firewall DROP                | [§18](#18-connection-timeout)                                          |
+| `Connection reset by peer` before banner | Middlebox, TCP wrappers, `MaxStartups` drop | [§17](#17-connection-refused) · [§28](#28-ssh-server-saturation)       |
+| `kex_exchange_identification: ...`       | Banner/KEX phase, often rate-limiting       | [§41](#41-brute-force-defence-and-rate-limiting)                       |
+| `no matching host key type found`        | Algorithm negotiation                       | [§29](#29-inspect-capabilities)                                        |
+| `no matching key exchange method`        | KEX mismatch                                | [§29](#29-inspect-capabilities)                                        |
+| Host-key warning                         | Host identity / `known_hosts`               | [§8](#8-host-key-verification)                                         |
+| `Permission denied (publickey)`          | Authentication / authorization              | [§6](#6-permission-denied-publickey--decision-tree)                    |
+| `Too many authentication failures`       | Client offering too many keys               | [§5](#5-public-key-authentication)                                     |
+| Authentication succeeds, shell fails     | PAM / session / shell / account             | [§21](#21-authentication-succeeds-but-shell-hangs)                     |
+| SFTP works, shell does not               | Subsystem / shell / `ForceCommand`          | [§27](#27-sftp-only-design)                                            |
+| SSH connects but forwarding fails        | Channel / forwarding policy                 | [§13](#13-forwarding-controls)                                         |
+| Connection hangs *after* login           | DNS, PAM, shell startup, MTU or application | [§20–21](#20-slow-before-authentication)                               |
+| Disconnects after inactivity             | Keepalive, NAT/firewall idle timeout        | [§22](#22-sessions-freeze-or-disconnect)                               |
+| Works for one user only                  | `Match` block / account policy              | [§10](#10-match-blocks)                                                |
+| Works from one network only              | `Match Address` / firewall / `from=`        | [§10](#10-match-blocks) · [§42](#42-authorized_keys-options-reference) |
 
 ### 2. Establish the baseline
 
@@ -348,25 +329,25 @@ discarding any line with those words in a comment. And a clean exit proves a
 command parses and runs on Debian 13 as root; it does not prove the guide's
 surrounding advice is right.
 
-|                                 | 🌀 Debian 12/13                                                                                    | 🟧 Ubuntu LTS                                                                   | 🎩 RHEL-family 8/9/10 (Alma/Rocky/Oracle)                          | 🦎 SLES 12                                             | 🦎 SLES 15                                                                            | 🦎 SLES 16                                              |
-| ------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| 📦 OpenSSH                      | 9.2p1 (Deb 12) / **10.0p2** (Deb 13)                                                               | 8.9p1 (22.04) / 9.6p1 (24.04) / **10.2p1** (26.04)                              | 8.0p1 (EL8) / 8.7p1→**9.9p1** (EL9, rebased in 9.8) / 9.9p1 (EL10) | 7.2p2 (SP5) ⚠️                                         | 8.4p1 (SP3–5) / 9.6p1 (SP6–7)                                                         | 10.0p2                                                  |
-| 🔌 Service unit                 | `ssh.service`                                                                                      | `ssh.service`                                                                   | `sshd.service`                                                     | `sshd.service` (+ `rcsshd`)                            | `sshd.service` (+ `rcsshd`)                                                           | `sshd.service`                                          |
-| 🆕 Socket activation            | Optional — **check `ssh.socket`**                                                                  | ✅ **Default since 22.10** ([§9.2](#92-socket-activation-when-port-is-ignored)) | No                                                                 | No                                                     | No                                                                                    | No (classic daemon)                                     |
-| ⚙️ Drop-ins (`sshd_config.d/`)  | ✅ Included at **top** of main file                                                                | ✅ At top — plus cloud-image drop-ins ⚠️                                        | ❌ **EL8: none** — no `Include`, no dir; ✅ at top on EL9/10       | ❌ **None** — OpenSSH 7.2 has no `Include`             | ✅ SP3+; vendor defaults in `/usr/etc/ssh/` ⚠️                                        | ✅; vendor defaults in `/usr/etc/ssh/`                  |
-| 🧱 Default firewall             | None enabled (nftables framework)                                                                  | ufw installed, **disabled** by default                                          | firewalld enabled                                                  | **SuSEfirewall2**                                      | firewalld                                                                             | firewalld (nftables backend)                            |
-| 🛡️ MAC framework                | AppArmor                                                                                           | AppArmor                                                                        | **SELinux enforcing**                                              | AppArmor                                               | AppArmor (SELinux optional SP4+)                                                      | **SELinux enforcing** 🆕                                |
-| 📊 Auth log file                | ⚠️ Deb 12+: **journal-only** (no rsyslog by default)                                               | `/var/log/auth.log` (rsyslog still shipped)                                     | `/var/log/secure`                                                  | `/var/log/messages`                                    | `/var/log/messages`                                                                   | journal-only (check for rsyslog)                        |
-| 📦 Package manager / server pkg | `apt` / `openssh-server`                                                                           | `apt` / `openssh-server`                                                        | `dnf` / `openssh-server`                                           | `zypper` / `openssh` (combined)                        | `zypper` / `openssh-server` (SP3+ split)                                              | `zypper` / `openssh-server`                             |
-| 🔐 System crypto policy         | No (per-service)                                                                                   | No (per-service)                                                                | ✅ `update-crypto-policies` (8/9/10; EL10 adds ML-KEM PQ KEX)      | No                                                     | `crypto-policies` exists SP4+, not primary; SSH crypto via `/usr/etc/ssh/*_config.d/` | ✅ `update-crypto-policies` — **PQC KEX on by default** |
-| 🕰️ Support (Aug 2026)           | ⚠️ Deb 12: regular security support ended 2026-07, **LTS continues to 2028-06**; Deb 13 to 2028-08 | 22.04 to 2027-04 (ESM 2032) / 24.04 to 2029-05 / 26.04 to 2031-04               | EL8 maint. ends 2029-05 / EL9 2032-05 / EL10 2035-05               | ⚠️ Gen. support ended 2024-10 — **LTSS until 2027-10** | SP7 current; to 2031-07                                                               | 16.0 GA 2025-11-04                                      |
+|                              | Debian 12/13                                                                                       | Ubuntu LTS                                                                      | RHEL-family 8/9/10 (Alma/Rocky/Oracle)                             | SLES 12                                                | SLES 15                                                                               | SLES 16                                                 |
+| ---------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| OpenSSH                      | 9.2p1 (Deb 12) / **10.0p2** (Deb 13)                                                               | 8.9p1 (22.04) / 9.6p1 (24.04) / **10.2p1** (26.04)                              | 8.0p1 (EL8) / 8.7p1→**9.9p1** (EL9, rebased in 9.8) / 9.9p1 (EL10) | ⚠️ 7.2p2 (SP5), legacy                                 | 8.4p1 (SP3–5) / 9.6p1 (SP6–7)                                                         | 10.0p2                                                  |
+| Service unit                 | `ssh.service`                                                                                      | `ssh.service`                                                                   | `sshd.service`                                                     | `sshd.service` (+ `rcsshd`)                            | `sshd.service` (+ `rcsshd`)                                                           | `sshd.service`                                          |
+| Socket activation            | Optional — **check `ssh.socket`**                                                                  | ✅ **Default since 22.10** ([§9.2](#92-socket-activation-when-port-is-ignored)) | No                                                                 | No                                                     | No                                                                                    | No (classic daemon)                                     |
+| Drop-ins (`sshd_config.d/`)  | ✅ Included at **top** of main file                                                                | ✅ At top — ⚠️ plus cloud-image drop-ins                                        | ❌ **EL8: none** — no `Include`, no dir; ✅ at top on EL9/10       | ❌ **None** — OpenSSH 7.2 has no `Include`             | ✅ SP3+; ⚠️ vendor defaults in `/usr/etc/ssh/`                                        | ✅ Yes; vendor defaults in `/usr/etc/ssh/`              |
+| Default firewall             | None enabled (nftables framework)                                                                  | ufw installed, **disabled** by default                                          | firewalld enabled                                                  | **SuSEfirewall2**                                      | firewalld                                                                             | firewalld (nftables backend)                            |
+| MAC framework                | AppArmor                                                                                           | AppArmor                                                                        | **SELinux enforcing**                                              | AppArmor                                               | AppArmor (SELinux optional SP4+)                                                      | **SELinux enforcing** (new)                             |
+| Auth log file                | ⚠️ Deb 12+: **journal-only** (no rsyslog by default)                                               | `/var/log/auth.log` (rsyslog still shipped)                                     | `/var/log/secure`                                                  | `/var/log/messages`                                    | `/var/log/messages`                                                                   | journal-only (check for rsyslog)                        |
+| Package manager / server pkg | `apt` / `openssh-server`                                                                           | `apt` / `openssh-server`                                                        | `dnf` / `openssh-server`                                           | `zypper` / `openssh` (combined)                        | `zypper` / `openssh-server` (SP3+ split)                                              | `zypper` / `openssh-server`                             |
+| System crypto policy         | No (per-service)                                                                                   | No (per-service)                                                                | ✅ `update-crypto-policies` (8/9/10; EL10 adds ML-KEM PQ KEX)      | No                                                     | `crypto-policies` exists SP4+, not primary; SSH crypto via `/usr/etc/ssh/*_config.d/` | ✅ `update-crypto-policies` — **PQC KEX on by default** |
+| Support (Aug 2026)           | ⚠️ Deb 12: regular security support ended 2026-07, **LTS continues to 2028-06**; Deb 13 to 2028-08 | 22.04 to 2027-04 (ESM 2032) / 24.04 to 2029-05 / 26.04 to 2031-04               | EL8 maint. ends 2029-05 / EL9 2032-05 / EL10 2035-05               | ⚠️ Gen. support ended 2024-10 — **LTSS until 2027-10** | SP7 current; to 2031-07                                                               | 16.0 GA 2025-11-04                                      |
 
 #### Debian quick orientation
 
 ```bash
 cat /etc/os-release | grep -E 'PRETTY_NAME|VERSION_ID'      # 12 bookworm / 13 trixie?
 sudo systemctl status ssh --no-pager -l                     # unit is 'ssh', not 'sshd'
-systemctl is-enabled ssh.socket 2>/dev/null                 # ⚠️ verify — optional but check it
+systemctl is-enabled ssh.socket 2>/dev/null                 # [!] verify — optional but check it
 sudo journalctl -u ssh --since today                        # Deb 12+: journal-ONLY by default
 sudo nft list ruleset | head -40                            # no firewall enabled out of the box
 apt policy openssh-server                                   # package state
@@ -385,10 +366,10 @@ Debian answers on 22 from everywhere until you add nftables rules.
 
 ```bash
 cat /etc/os-release | grep -E 'PRETTY_NAME|VERSION_ID'      # 22.04 / 24.04 / 26.04?
-sudo systemctl status ssh.socket ssh.service --no-pager     # ✅ socket activation is the DEFAULT
+sudo systemctl status ssh.socket ssh.service --no-pager     # [ok] socket activation is the DEFAULT
 sudo journalctl -u ssh -u ssh.socket --since today
 sudo tail -f /var/log/auth.log                              # rsyslog still shipped
-ls -la /etc/ssh/sshd_config.d/                              # ⚠️ cloud-init drop-ins live here
+ls -la /etc/ssh/sshd_config.d/                              # [!] cloud-init drop-ins live here
 sudo ufw status verbose                                     # installed but disabled by default
 ```
 
@@ -449,22 +430,22 @@ zypper info openssh-server 2>/dev/null || zypper info openssh
 
 ⚠️ **SLES gotchas:**
 
-- 🦎 **SLES 12 has no `Include` support** (OpenSSH 7.2): everything in this guide
+- **SLES 12 has no `Include` support** (OpenSSH 7.2): everything in this guide
   about drop-in files does not apply there — edit `/etc/ssh/sshd_config`
   directly, and note that many modern directives (`PerSourceMaxStartups`,
   `Include`, `*-sk` keys, `mlkem768…`) simply do not exist in that build. Its
   SHA-1 era defaults also mean modern clients may need a compatibility stanza to
   reach it ([§29](#29-inspect-capabilities)).
-- 🦎 **SLES 15 SP4+ / SLES 16** moved vendor defaults to
+- **SLES 15 SP4+ / SLES 16** moved vendor defaults to
   **`/usr/etc/ssh/sshd_config`** — see
   [§9.1](#91-drop-in-precedence-the-first-value-wins). Never edit
   `/usr/etc/ssh/*`; package updates overwrite it.
-- 🦎 SUSE's shipped defaults are historically **more permissive** than
-  Debian/RHEL: `UsePAM yes` with password/keyboard-interactive enabled,
+- SUSE's shipped defaults are historically **more permissive** than Debian/RHEL:
+  `UsePAM yes` with password/keyboard-interactive enabled,
   `AllowAgentForwarding yes`, historically `X11Forwarding yes` (and on SLES 12,
   `PermitRootLogin yes` was shipped explicitly). Audit with `sshd -T` rather
   than assuming upstream defaults.
-- 🦎 **SLES 16** flips the posture: SELinux enforcing, remote root password login
+- **SLES 16** flips the posture: SELinux enforcing, remote root password login
   disabled, and the Agama installer **only enables `sshd` if a root SSH key was
   configured during installation** — a freshly installed SLES 16 may have `sshd`
   disabled entirely (`systemctl enable --now sshd`). YaST is gone; use Cockpit
@@ -475,25 +456,25 @@ zypper info openssh-server 2>/dev/null || zypper info openssh
 ### 3. Server-side triage (60 seconds)
 
 ```bash
-# 1⃣ Is the service running at all?
+# 1. Is the service running at all?
 sudo systemctl is-active ssh 2>/dev/null || sudo systemctl is-active sshd
 
-# 2⃣ Is it listening where you expect?
+# 2. Is it listening where you expect?
 sudo ss -lntp | grep -E ':(22|2222)\b'
 
-# 3⃣ Is the configuration even parseable?
+# 3. Is the configuration even parseable?
 sudo sshd -t
 
-# 4⃣ What do the logs say, right now?
+# 4. What do the logs say, right now?
 sudo journalctl -u ssh -u sshd --since "10 minutes ago" --no-pager
 sudo journalctl -u ssh -u sshd -b --no-pager | tail -100
 
-# 5⃣ Who is currently connected?
+# 5. Who is currently connected?
 sudo ss -tnp | grep -E ':(22|2222)\b'
 who -a
 ```
 
-🧱 Then inspect the firewall **that is actually present** — do not guess:
+Then inspect the firewall **that is actually present** — do not guess:
 
 ```bash
 sudo firewall-cmd --list-all      2>/dev/null || true    # firewalld (RHEL-family, SLES 15/16)
@@ -501,15 +482,15 @@ sudo ufw status verbose           2>/dev/null || true    # ufw (Ubuntu)
 sudo nft list ruleset             2>/dev/null | head -80 # nftables (modern default)
 sudo iptables -S                  2>/dev/null | head -40 # legacy / compat layer
 sudo SuSEfirewall2 status         2>/dev/null || \
-  grep FW_SERVICES_EXT_TCP /etc/sysconfig/SuSEfirewall2 2>/dev/null || true   # 🦎 SLES 12
+  grep FW_SERVICES_EXT_TCP /etc/sysconfig/SuSEfirewall2 2>/dev/null || true   # SLES 12
 ```
 
 Cloud hosts have a **second** firewall you cannot see from inside the box:
 
-- ☁️ AWS security groups + network ACLs
-- ☁️ Azure network security groups
-- ☁️ GCP VPC firewall rules
-- 🏢 On-prem: upstream ACLs, IPS/IDS, "SSH inspection" middleboxes
+- AWS security groups + network ACLs
+- Azure network security groups
+- GCP VPC firewall rules
+- On-prem: upstream ACLs, IPS/IDS, "SSH inspection" middleboxes
 
 ❌ **Do not blindly modify a firewall just because one command is unavailable.**
 `firewall-cmd: command not found` means firewalld is not installed — it does not
@@ -520,28 +501,28 @@ mean there is no filtering.
 Walk the layers bottom-up; stop at the first failure.
 
 ```bash
-# 1⃣ Name resolution
+# 1. Name resolution
 getent hosts server.example.com
 resolvectl query server.example.com 2>/dev/null || getent ahosts server.example.com
 
-# 2⃣ Routing — which interface and source address will be used?
+# 2. Routing — which interface and source address will be used?
 ip route get 203.0.113.20
 
-# 3⃣ TCP reachability
+# 3. TCP reachability
 nc -vz -w 5 server.example.com 22
 # no netcat? bash's /dev/tcp is the near-universal fallback:
-timeout 5 bash -c '</dev/tcp/server.example.com/22' && echo "✅ TCP open" || echo "❌ TCP failed"
+timeout 5 bash -c '</dev/tcp/server.example.com/22' && echo "[ok] TCP open" || echo "[xx] TCP failed"
 # last-resort exotic alternative when only curl exists (containers):
 curl -sv telnet://server.example.com:22 2>&1 | head -5
 
-# 4⃣ Does the server speak SSH, and which version?
+# 4. Does the server speak SSH, and which version?
 nc -w 5 server.example.com 22 </dev/null | head -1     # e.g. SSH-2.0-OpenSSH_9.6p1
 
-# 5⃣ Full verbose handshake
+# 5. Full verbose handshake
 ssh -vvv user@server.example.com
 ```
 
-🌐 Test address families independently — dual-stack hosts fail asymmetrically all
+Test address families independently — dual-stack hosts fail asymmetrically all
 the time:
 
 ```bash
@@ -549,7 +530,7 @@ ssh -4 -vvv user@server.example.com
 ssh -6 -vvv user@server.example.com
 ```
 
-🧪 Isolate *client configuration* as a variable by ignoring it entirely:
+Isolate *client configuration* as a variable by ignoring it entirely:
 
 ```bash
 # Bypass ~/.ssh/config and /etc/ssh/ssh_config completely
@@ -662,7 +643,7 @@ while IFS= read -r line; do
   n=$((n+1))
   case "$line" in ''|'#'*) continue ;; esac
   printf 'line %2d: ' "$n"
-  ssh-keygen -lf /dev/stdin <<< "$line" 2>/dev/null || echo "🚨 UNPARSEABLE"
+  ssh-keygen -lf /dev/stdin <<< "$line" 2>/dev/null || echo "[!!] UNPARSEABLE"
 done < ~/.ssh/authorized_keys
 ```
 
@@ -756,10 +737,10 @@ ssh -vvv -o IdentitiesOnly=yes -i ~/.ssh/id_ed25519 user@server 2>&1 \
 sudo journalctl -u ssh -u sshd --since "5 minutes ago" --no-pager   # works everywhere; Debian 12+ is journal-only
 sudo tail -f /var/log/auth.log   2>/dev/null    # Ubuntu / Debian with rsyslog
 sudo tail -f /var/log/secure     2>/dev/null    # RHEL-family
-sudo grep sshd /var/log/messages 2>/dev/null | tail -20   # 🦎 SLES 12/15
+sudo grep sshd /var/log/messages 2>/dev/null | tail -20   # SLES 12/15
 ```
 
-🔍 With `LogLevel VERBOSE` the server logs the **fingerprint** it received —
+With `LogLevel VERBOSE` the server logs the **fingerprint** it received —
 compare it directly with `ssh-keygen -lf`:
 
 ```text
@@ -784,15 +765,15 @@ sudo journalctl -u ssh -u sshd | grep -iE 'authentication refused|bad ownership|
 
 Typical server-side messages and what they mean:
 
-| Log line                                                                         | Meaning                                                  |
-| -------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `Authentication refused: bad ownership or modes for directory /home/user`        | 🔏 `StrictModes` — fix permissions                       |
-| `Could not open authorized keys '/home/user/.ssh/authorized_keys': No such file` | 📄 File missing or `AuthorizedKeysFile` points elsewhere |
-| `User alice not allowed because not listed in AllowUsers`                        | 🚪 Authorization policy                                  |
-| `User alice not allowed because account is locked`                               | 🔒 `passwd -l` / `usermod -L` / expired                  |
-| `User alice not allowed because shell /sbin/nologin does not exist`              | 🐚 Invalid shell (see `/etc/shells`)                     |
-| `userauth_pubkey: key type ssh-rsa not in PubkeyAcceptedAlgorithms`              | 🔐 Algorithm policy ([§29](#29-inspect-capabilities))    |
-| `error: Received disconnect … Too many authentication failures`                  | 🔁 `MaxAuthTries` exhausted                              |
+| Log line                                                                         | Meaning                                               |
+| -------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `Authentication refused: bad ownership or modes for directory /home/user`        | `StrictModes` — fix permissions                       |
+| `Could not open authorized keys '/home/user/.ssh/authorized_keys': No such file` | File missing or `AuthorizedKeysFile` points elsewhere |
+| `User alice not allowed because not listed in AllowUsers`                        | Authorization policy                                  |
+| `User alice not allowed because account is locked`                               | `passwd -l` / `usermod -L` / expired                  |
+| `User alice not allowed because shell /sbin/nologin does not exist`              | Invalid shell (see `/etc/shells`)                     |
+| `userauth_pubkey: key type ssh-rsa not in PubkeyAcceptedAlgorithms`              | Algorithm policy ([§29](#29-inspect-capabilities))    |
+| `error: Received disconnect … Too many authentication failures`                  | `MaxAuthTries` exhausted                              |
 
 #### Step 5 — Is authorization restricted?
 
@@ -846,7 +827,7 @@ PasswordAuthentication no
 KbdInteractiveAuthentication no
 ```
 
-🧪 Prove it, rather than assuming:
+Prove it, rather than assuming:
 
 ```bash
 # Should fail immediately with 'Permission denied (publickey)'
@@ -873,7 +854,7 @@ Match Group automation
     AuthenticationMethods publickey
 ```
 
-🧠 Syntax matters: **comma** = AND (all required, in order); **space** = OR (any
+Syntax matters: **comma** = AND (all required, in order); **space** = OR (any
 one list suffices).
 
 ```text
@@ -961,18 +942,18 @@ aws ec2 get-console-output --instance-id i-0123456789abcdef0 --output text | gre
 
 Before touching `known_hosts`, determine which of these is true:
 
-- 🏗️ the server was rebuilt or reimaged
-- 🔄 host keys were intentionally rotated
-- 🌐 DNS now points to a different machine
-- ⚖️ a load balancer or anycast address fronts several hosts
-- 🔁 a reused IP address (DHCP, cloud address recycling, container churn)
-- 🧳 an SSH bastion / jump proxy was introduced
+- the server was rebuilt or reimaged
+- host keys were intentionally rotated
+- DNS now points to a different machine
+- a load balancer or anycast address fronts several hosts
+- a reused IP address (DHCP, cloud address recycling, container churn)
+- an SSH bastion / jump proxy was introduced
 - 🚨 **interception is possible**
 
 Only after independent verification should you remove the stale entry:
 
 ```bash
-ssh-keygen -R server.example.com          # ✅ removes only that host
+ssh-keygen -R server.example.com          # [ok] removes only that host
 ssh-keygen -R 203.0.113.20                # remember the address entry too
 ```
 
@@ -981,12 +962,12 @@ ever made ([§36](#36-what-not-to-do)).
 
 #### Scaling host-key trust
 
-| Approach                     | How                                                       | Best for                                                                   |
-| ---------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------- |
-| 🎫 **SSH CA**                | `@cert-authority` in `known_hosts`, host certs on servers | Fleets — the only approach that truly scales ([§15](#15-ssh-certificates)) |
-| 📦 **Managed `known_hosts`** | Config-management-distributed `/etc/ssh/ssh_known_hosts`  | Medium estates                                                             |
-| 🌍 **SSHFP + DNSSEC**        | `ssh-keygen -r host` → DNS; client `VerifyHostKeyDNS yes` | DNSSEC-signed zones                                                        |
-| 🆕 **`accept-new`**          | `StrictHostKeyChecking=accept-new`                        | Ephemeral/CI hosts — trusts first use, still alerts on *change*            |
+| Approach                  | How                                                       | Best for                                                                   |
+| ------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------- |
+| **SSH CA**                | `@cert-authority` in `known_hosts`, host certs on servers | Fleets — the only approach that truly scales ([§15](#15-ssh-certificates)) |
+| **Managed `known_hosts`** | Config-management-distributed `/etc/ssh/ssh_known_hosts`  | Medium estates                                                             |
+| **SSHFP + DNSSEC**        | `ssh-keygen -r host` → DNS; client `VerifyHostKeyDNS yes` | DNSSEC-signed zones                                                        |
+| **`accept-new`**          | `StrictHostKeyChecking=accept-new`                        | Ephemeral/CI hosts — trusts first use, still alerts on *change*            |
 
 ⚠️ `StrictHostKeyChecking=no` is **not** the same as `accept-new`: `no` also
 silently accepts *changed* keys. Never use `no` outside a throwaway lab.
@@ -1000,7 +981,7 @@ the scary mismatch banner. Since OpenSSH 8.5 it is **enabled by default**
 (`UpdateHostKeys yes`).
 
 ```bash
-ssh -G host | grep -i updatehostkeys      # 🔍 is it active for this host?
+ssh -G host | grep -i updatehostkeys      # is it active for this host?
 ```
 
 ```text
@@ -1008,7 +989,7 @@ Host *
     UpdateHostKeys yes        # or 'ask' to review each learned key
 ```
 
-🧠 Because the update happens **inside an authenticated, verified session**, it
+Because the update happens **inside an authenticated, verified session**, it
 does not weaken trust — the server proves ownership of each new key over a
 channel already anchored to an old trusted key. This is the mechanism to lean on
 when migrating an estate to fresh key types (or toward certificates,
@@ -1060,7 +1041,7 @@ no longer find entries — use `ssh-keygen -F`.
 
 ### 9. Editing `sshd_config` safely
 
-💾 **Back up first — always:**
+**Back up first — always:**
 
 ```bash
 sudo cp -a /etc/ssh/sshd_config \
@@ -1070,7 +1051,7 @@ sudo cp -a /etc/ssh/sshd_config \
 ⚠️ Store backups **outside** `/etc/ssh/sshd_config.d/` and never with a `.conf`
 extension — a stray `sshd_config.d/backup.conf` becomes live configuration.
 
-🔍 Inspect the whole picture, includes and all:
+Inspect the whole picture, includes and all:
 
 ```bash
 # Every active directive across the include tree
@@ -1116,19 +1097,19 @@ out-of-band path ([§40](#40-emergency-lockout-recovery)).
 
 This trips up almost everyone migrating from older systems.
 
-> 🧠 In both `ssh_config` and `sshd_config`, **for each keyword the first
-> obtained value is used.** Later occurrences are ignored (except for a few
-> list-style keywords).
+> In both `ssh_config` and `sshd_config`, **for each keyword the first obtained
+> value is used.** Later occurrences are ignored (except for a few list-style
+> keywords).
 
 ⚠️ If you come from systemd, sysctl or most layered-config systems, this is
 **backwards** — there, last wins. In OpenSSH, *first* wins:
 
 ```text
-/etc/ssh/sshd_config.d/50-cloud-init.conf :  PasswordAuthentication yes   ← read 1st → 🏆 WINS
+/etc/ssh/sshd_config.d/50-cloud-init.conf :  PasswordAuthentication yes   ← read 1st → WINS
 /etc/ssh/sshd_config.d/60-hardening.conf  :  PasswordAuthentication no    ← read 2nd → ignored
 /etc/ssh/sshd_config (below the Include)  :  PasswordAuthentication no    ← read 3rd → ignored
 
-sshd -T → passwordauthentication yes      # 😬 despite two files saying "no"
+sshd -T → passwordauthentication yes      # despite two files saying "no"
 ```
 
 To beat that cloud-init drop-in you must sort **before** it: name yours
@@ -1144,15 +1125,15 @@ Include /etc/ssh/sshd_config.d/*.conf
 
 …**at the top of the file**. Consequences:
 
-- ✅ A drop-in in `sshd_config.d/` **overrides** the main file — that is the
+- A drop-in in `sshd_config.d/` **overrides** the main file — that is the
   intended mechanism.
-- ❌ Editing `PasswordAuthentication` in `/etc/ssh/sshd_config` does nothing if\
+- Editing `PasswordAuthentication` in `/etc/ssh/sshd_config` does nothing if\
   a drop-in already set it. (Ubuntu/Debian cloud images ship
   `50-cloud-init.conf` and `60-cloudimg-settings.conf` doing exactly this — and
   since drop-ins read in lexical order, `50-cloud-init.conf` beats
   `60-cloudimg-settings.conf`, which beats the main file.)
-- 🔢 Drop-ins are read in **lexical order**, so `10-*.conf` beats `50-*.conf`.
-- ⚠️ Only files matching the glob (usually `*.conf`) are read.
+- Drop-ins are read in **lexical order**, so `10-*.conf` beats `50-*.conf`.
+- ⚠️ **Caution:** Only files matching the glob (usually `*.conf`) are read.
 
 ```bash
 # Find who actually set a directive
@@ -1194,22 +1175,22 @@ On SLES 15 SP4+ / SLES 16 (and openSUSE Leap 15.4+), the packaged defaults moved
 out of `/etc` entirely:
 
 ```text
-/etc/ssh/sshd_config.d/*.conf     ← ✅ your overrides — read FIRST, always win
+/etc/ssh/sshd_config.d/*.conf     ← your overrides — read FIRST, always win
 /etc/ssh/sshd_config              ← only if the admin created one
-/usr/etc/ssh/sshd_config          ← 📦 vendor defaults — read LAST
-/usr/etc/ssh/sshd_config.d/*.conf ← 📦 vendor drop-ins (SP6+ crypto policy lives here)
+/usr/etc/ssh/sshd_config          ← vendor defaults — read LAST
+/usr/etc/ssh/sshd_config.d/*.conf ← vendor drop-ins (SP6+ crypto policy lives here)
 ```
 
 Because the first obtained value still wins, a file in `/etc/ssh/sshd_config.d/`
 overrides everything below it. Consequences:
 
-- ❌ **Never edit `/usr/etc/ssh/*`** — `zypper` updates overwrite it without an
+- ⛔ **Never edit `/usr/etc/ssh/*`** — `zypper` updates overwrite it without an
   `.rpmnew` courtesy.
-- 🔍 An `sshd_config` missing from `/etc/ssh/` on SLES is **normal**, not a
-  broken install — look in `/usr/etc/ssh/`.
-- ⚙️ The same split applies to the client: `/etc/ssh/ssh_config.d/` vs
+- An `sshd_config` missing from `/etc/ssh/` on SLES is **normal**, not a broken
+  install — look in `/usr/etc/ssh/`.
+- The same split applies to the client: `/etc/ssh/ssh_config.d/` vs
   `/usr/etc/ssh/ssh_config`.
-- 🦎 **SLES 12 predates all of this**: OpenSSH 7.2 has no `Include` at all — one
+- **SLES 12 predates all of this**: OpenSSH 7.2 has no `Include` at all — one
   monolithic `/etc/ssh/sshd_config`, edited directly.
 
 ```bash
@@ -1217,7 +1198,7 @@ overrides everything below it. Consequences:
 sudo grep -RniE '^[[:space:]]*PasswordAuthentication' \
     /etc/ssh/sshd_config /etc/ssh/sshd_config.d/ \
     /usr/etc/ssh/sshd_config /usr/etc/ssh/sshd_config.d/ 2>/dev/null
-sudo sshd -T | grep -i passwordauthentication      # 🧪 …and what won
+sudo sshd -T | grep -i passwordauthentication      # …and what won
 ```
 
 ⚠️ `Match` blocks in a drop-in extend to the end of that file. Always put
@@ -1231,7 +1212,7 @@ RHEL-family and SLES use the classic always-running daemon. Under socket
 activation the *socket unit* — not `sshd_config` alone — controls the listening
 port and address.
 
-🆕 Nuance by release: on Ubuntu 22.10–23.10 the socket unit's `ListenStream` is
+Nuance by release: on Ubuntu 22.10–23.10 the socket unit's `ListenStream` is
 authoritative and `Port` in `sshd_config` is ignored outright; from **Ubuntu
 24.04** a systemd generator reads `Port`/`ListenAddress` out of `sshd_config`
 and rewrites the socket, so edits to `sshd_config` *do* work — but only take
@@ -1260,7 +1241,7 @@ ListenStream=2222
 ```bash
 sudo systemctl daemon-reload
 sudo systemctl restart ssh.socket
-ss -lntp | grep -E ':2222\b'      # 🧪 verify
+ss -lntp | grep -E ':2222\b'      # verify
 ```
 
 To go back to a classic always-running daemon:
@@ -1285,7 +1266,7 @@ Match User backup
     AllowTcpForwarding no
 ```
 
-🧠 **Rules to internalise:**
+**Rules to internalise:**
 
 1. A `Match` block runs until the **next `Match`** or **end of file** —
    indentation is cosmetic.
@@ -1326,7 +1307,7 @@ Match all
     # back to global scope
 ```
 
-🧪 **Always verify a `Match` block by simulation, never by reading:**
+**Always verify a `Match` block by simulation, never by reading:**
 
 ```bash
 diff -u \
@@ -1344,30 +1325,30 @@ anything that matters.
 
 ### 11. Establish the threat model first
 
-🧠 Hardening is a **policy exercise**, not a magic list of directives. Answer
-these before you edit anything:
+Hardening is a **policy exercise**, not a magic list of directives. Answer these
+before you edit anything:
 
-| #   | Question                              | Why it matters                                                           |
-| --- | ------------------------------------- | ------------------------------------------------------------------------ |
-| 1   | 👥 Who should connect?                | Drives `AllowGroups`                                                     |
-| 2   | 🌍 From where?                        | Drives `Match Address`, `from=`, firewall                                |
-| 3   | 🔑 With which authentication method?  | Drives `AuthenticationMethods`                                           |
-| 4   | 🐚 Is shell access required?          | Drives `ForceCommand`, `PermitTTY`                                       |
-| 5   | 📁 Is SFTP required?                  | Drives `Subsystem`, `ChrootDirectory`                                    |
-| 6   | 🔀 Is port forwarding required?       | Drives `AllowTcpForwarding`, `PermitOpen`                                |
-| 7   | 🧳 Is agent forwarding required?      | Drives `AllowAgentForwarding`                                            |
-| 8   | 👑 Is root access required?           | Drives `PermitRootLogin`                                                 |
-| 9   | 🌐 Is the service Internet-facing?    | Drives rate limiting, exposure, monitoring                               |
-| 10  | 🔢 Is MFA available?                  | Drives `KbdInteractiveAuthentication`                                    |
-| 11  | ♻️ How are credentials revoked?       | Drives CA + KRL design ([§43](#43-key-revocation-lists-krl))             |
-| 12  | 🚑 How is emergency access recovered? | Drives [§40](#40-emergency-lockout-recovery) — **answer this one first** |
+| #   | Question                           | Why it matters                                                           |
+| --- | ---------------------------------- | ------------------------------------------------------------------------ |
+| 1   | Who should connect?                | Drives `AllowGroups`                                                     |
+| 2   | From where?                        | Drives `Match Address`, `from=`, firewall                                |
+| 3   | With which authentication method?  | Drives `AuthenticationMethods`                                           |
+| 4   | Is shell access required?          | Drives `ForceCommand`, `PermitTTY`                                       |
+| 5   | Is SFTP required?                  | Drives `Subsystem`, `ChrootDirectory`                                    |
+| 6   | Is port forwarding required?       | Drives `AllowTcpForwarding`, `PermitOpen`                                |
+| 7   | Is agent forwarding required?      | Drives `AllowAgentForwarding`                                            |
+| 8   | Is root access required?           | Drives `PermitRootLogin`                                                 |
+| 9   | Is the service Internet-facing?    | Drives rate limiting, exposure, monitoring                               |
+| 10  | Is MFA available?                  | Drives `KbdInteractiveAuthentication`                                    |
+| 11  | How are credentials revoked?       | Drives CA + KRL design ([§43](#43-key-revocation-lists-krl))             |
+| 12  | How is emergency access recovered? | Drives [§40](#40-emergency-lockout-recovery) — **answer this one first** |
 
 ⚠️ Question 12 is not optional. A hardening project without a tested recovery
 path is an outage waiting for a schedule.
 
 ### 12. High-value controls
 
-🔍 Inspect what is currently in force:
+Inspect what is currently in force:
 
 ```bash
 sudo sshd -T | grep -iE 'permitrootlogin|passwordauthentication|kbdinteractiveauthentication|pubkeyauthentication|x11forwarding|allowtcpforwarding|allowagentforwarding|disableforwarding|maxauthtries|maxstartups|logingracetime|strictmodes|permituserenvironment|permitemptypasswords|usedns|allowusers|allowgroups|logl'
@@ -1381,21 +1362,21 @@ environment:
 PermitRootLogin no                  # or 'prohibit-password' if automation needs root
 PubkeyAuthentication yes
 PasswordAuthentication no
-KbdInteractiveAuthentication no     # ⚠️ MFA deployments often need this ON
+KbdInteractiveAuthentication no     # [!] MFA deployments often need this ON
 PermitEmptyPasswords no
 AuthenticationMethods publickey
 MaxAuthTries 3
-LoginGraceTime 30                   # ⏱️ shrinks the pre-auth attack window
+LoginGraceTime 30                   # shrinks the pre-auth attack window
 StrictModes yes
 
 # ── Authorization ───────────────────────────────────────────
 AllowGroups sshusers
-PermitUserEnvironment no            # ⚠️ 'yes' lets authorized_keys set LD_PRELOAD
-UseDNS no                           # ⏱️ avoids reverse-DNS stalls; breaks hostname-based rules
+PermitUserEnvironment no            # [!] 'yes' lets authorized_keys set LD_PRELOAD
+UseDNS no                           # avoids reverse-DNS stalls; breaks hostname-based rules
 
 # ── Forwarding & session ────────────────────────────────────
 X11Forwarding no
-AllowTcpForwarding no               # ⚠️ bastions need this ON
+AllowTcpForwarding no               # [!] bastions need this ON
 AllowAgentForwarding no
 AllowStreamLocalForwarding no
 GatewayPorts no
@@ -1405,7 +1386,7 @@ PermitTunnel no
 MaxStartups 10:30:60
 MaxSessions 4
 ClientAliveInterval 300
-ClientAliveCountMax 2               # ⏱️ ≈10 min to reap a dead session
+ClientAliveCountMax 2               # ≈10 min to reap a dead session
 
 # ── Observability ───────────────────────────────────────────
 LogLevel VERBOSE                    # logs key fingerprints — worth it
@@ -1420,12 +1401,12 @@ LogLevel VERBOSE                    # logs key fingerprints — worth it
 - `ClientAliveCountMax 2` will disconnect legitimately idle sessions on lossy
   links.
 
-🚨 **`AuthenticationMethods publickey` (and `PasswordAuthentication no`) are 🔴
+🚨 **`AuthenticationMethods publickey` (and `PasswordAuthentication no`) are
 ACCESS CHANGES with no fallback.** The moment they apply, an account whose
 `authorized_keys` is missing, stale, or permission-broken is locked out —
 including yours. Sequence it:
 
-1. 🔑 Install and **test** the key path first:
+1. Install and **test** the key path first:
 
    ```bash
    ssh -o PreferredAuthentications=publickey \
@@ -1434,9 +1415,9 @@ including yours. Sequence it:
 
    must succeed for every account that matters.
 
-2. ✏️ Only then enforce key-only authentication.
+2. Only then enforce key-only authentication.
 
-3. 🧪 Verify again from a second session **before** closing the one you have
+3. Verify again from a second session **before** closing the one you have
    (Golden rule, [§0](#0-scope-and-safety-model)) — with a rollback armed
    ([§37](#37-safe-ssh-configuration-rollout)) and a break-glass path known
    ([§40](#40-emergency-lockout-recovery)).
@@ -1451,7 +1432,7 @@ or, for very small estates:
 
 ```text
 AllowUsers alice bob
-AllowUsers deploy@10.10.0.0/24        # 🆕 user@pattern restricts source too
+AllowUsers deploy@10.10.0.0/24        # user@pattern restricts source too
 ```
 
 ⚠️ **Deny wins, and it is evaluated first.** `sshd_config(5)` gives the order
@@ -1502,17 +1483,17 @@ require keys, and add rate limiting
 
 ### 13. Forwarding controls
 
-| Directive                    | Controls                           | Notes                                                    |
-| ---------------------------- | ---------------------------------- | -------------------------------------------------------- |
-| `AllowTcpForwarding`         | `-L`, `-R`, `-D`                   | `local` / `remote` / `yes` / `no`                        |
-| `AllowAgentForwarding`       | `-A`                               | 🧳 Trust-boundary decision ([§16](#16-agent-forwarding)) |
-| `AllowStreamLocalForwarding` | Unix-socket forwarding             | Often forgotten                                          |
-| `X11Forwarding`              | `-X`, `-Y`                         | Historically a rich attack surface                       |
-| `GatewayPorts`               | Binding forwards to non-loopback   | `no` / `yes` / `clientspecified`                         |
-| `PermitOpen`                 | Which destinations `-L` may reach  | ✅ Allow-list, e.g. `PermitOpen 10.0.0.5:5432`           |
-| `PermitListen`               | Which addresses `-R` may bind      | ✅ Allow-list for reverse tunnels                        |
-| `PermitTunnel`               | `tun` device forwarding (VPN mode) | Usually `no`                                             |
-| `DisableForwarding`          | 🔒 **All of the above at once**    | Simplest correct answer for restricted accounts          |
+| Directive                    | Controls                           | Notes                                                 |
+| ---------------------------- | ---------------------------------- | ----------------------------------------------------- |
+| `AllowTcpForwarding`         | `-L`, `-R`, `-D`                   | `local` / `remote` / `yes` / `no`                     |
+| `AllowAgentForwarding`       | `-A`                               | Trust-boundary decision ([§16](#16-agent-forwarding)) |
+| `AllowStreamLocalForwarding` | Unix-socket forwarding             | Often forgotten                                       |
+| `X11Forwarding`              | `-X`, `-Y`                         | Historically a rich attack surface                    |
+| `GatewayPorts`               | Binding forwards to non-loopback   | `no` / `yes` / `clientspecified`                      |
+| `PermitOpen`                 | Which destinations `-L` may reach  | ✅ Allow-list, e.g. `PermitOpen 10.0.0.5:5432`        |
+| `PermitListen`               | Which addresses `-R` may bind      | ✅ Allow-list for reverse tunnels                     |
+| `PermitTunnel`               | `tun` device forwarding (VPN mode) | Usually `no`                                          |
+| `DisableForwarding`          | **All of the above at once**       | Simplest correct answer for restricted accounts       |
 
 🚨 **`ForceCommand` does not disable forwarding.** An account with
 `ForceCommand internal-sftp` can still open TCP tunnels, forward the agent and
@@ -1522,11 +1503,11 @@ misconfiguration.
 ```text
 Match Group sftpusers
     ForceCommand internal-sftp
-    DisableForwarding yes        # ✅ the line people forget
+    DisableForwarding yes        # [ok] the line people forget
     PermitTTY no
 ```
 
-🧪 **Test that prohibited forwarding is actually prohibited** — never assume:
+**Test that prohibited forwarding is actually prohibited** — never assume:
 
 ```bash
 # Should FAIL with "administratively prohibited"
@@ -1560,11 +1541,11 @@ ssh-keygen -t rsa -b 4096 -a 100 -C "alice@legacy"
 | `ed25519`     | ✅ **Preferred**            | Fast, small, no parameter choices to get wrong                      |
 | `ed25519-sk`  | ✅ **Preferred + hardware** | FIDO2-backed; private key cannot be exfiltrated                     |
 | `ecdsa-sk`    | ✅ Acceptable               | For authenticators without Ed25519 support                          |
-| `rsa` (≥3072) | 🟡 Acceptable               | Only for interoperability; ensure `rsa-sha2-256/512`, not `ssh-rsa` |
-| `ecdsa`       | 🟡 Tolerated                | NIST curves; no advantage over Ed25519                              |
+| `rsa` (≥3072) | ⚠️ Acceptable               | Only for interoperability; ensure `rsa-sha2-256/512`, not `ssh-rsa` |
+| `ecdsa`       | ⚠️ Tolerated                | NIST curves; no advantage over Ed25519                              |
 | `dsa`         | ⛔ **Removed**              | Disabled by default since OpenSSH 7.0; support removed in 10.0      |
 
-🔍 Inspect and verify:
+Inspect and verify:
 
 ```bash
 ssh-keygen -lf ~/.ssh/id_ed25519.pub                    # fingerprint
@@ -1573,7 +1554,7 @@ ssh-keygen -y -f ~/.ssh/id_ed25519 | ssh-keygen -lf -   # derive from private, m
 
 # Is this private key passphrase-protected?
 ssh-keygen -y -f ~/.ssh/id_ed25519 </dev/null >/dev/null 2>&1 \
-  && echo "🚨 NO passphrase" || echo "✅ passphrase set"
+  && echo "[!!] NO passphrase" || echo "[ok] passphrase set"
 
 # Add or change a passphrase on an existing key
 ssh-keygen -p -a 100 -f ~/.ssh/id_ed25519
@@ -1588,7 +1569,7 @@ order of preference.
 # Audit: find private keys that should not be on a server
 sudo find /home /root /opt /srv -type f \
   \( -name 'id_*' ! -name '*.pub' -o -name '*.pem' \) \
-  -exec sh -c 'head -1 "$1" | grep -q "PRIVATE KEY" && echo "⚠️  $1"' _ {} \; 2>/dev/null
+  -exec sh -c 'head -1 "$1" | grep -q "PRIVATE KEY" && echo "[!] $1"' _ {} \; 2>/dev/null
 ```
 
 #### Hardware-backed keys (FIDO/U2F)
@@ -1607,7 +1588,7 @@ ssh-keygen -t ed25519-sk -O verify-required
 | Option                    | Effect                                                                              |
 | ------------------------- | ----------------------------------------------------------------------------------- |
 | `-O resident`             | Key stored **on the token** — recoverable on a new machine with `ssh-keygen -K`     |
-| `-O verify-required`      | 🔢 PIN required in addition to touch                                                |
+| `-O verify-required`      | PIN required in addition to touch                                                   |
 | `-O no-touch-required`    | ⚠️ Removes the presence check — weakens the main benefit; server must also allow it |
 | `-O application=ssh:name` | Namespaces multiple keys on one token                                               |
 
@@ -1622,7 +1603,7 @@ keys mandatory, and keep a break-glass path
 ([§40](#40-emergency-lockout-recovery)).
 
 ```bash
-ssh-keygen -K            # 🔄 recover resident keys from a token onto a new machine
+ssh-keygen -K            # recover resident keys from a token onto a new machine
 ```
 
 ⚠️ `*-sk` keys need `libfido2` and a working `ssh-sk-helper`; some minimal
@@ -1630,16 +1611,16 @@ distro builds omit them. Verify with `ssh -Q key | grep sk`.
 
 ### 15. SSH certificates
 
-🧠 Certificates replace *"copy this public key to every server"* with *"trust
-this CA, issue short-lived credentials."* This is the single biggest structural
+Certificates replace *"copy this public key to every server"* with *"trust this
+CA, issue short-lived credentials."* This is the single biggest structural
 improvement available to an SSH estate.
 
 ```text
-        🏛️  CA private key (offline / HSM / vault)
+            CA private key (offline / HSM / vault)
                      │ signs
        ┌─────────────┴─────────────┐
        ▼                           ▼
-  👤 User certificates       🖥️ Host certificates
+  User certificates         Host certificates
   (short-lived, principals) (removes known_hosts churn)
        │                           │
        ▼                           ▼
@@ -1667,15 +1648,15 @@ ssh-keygen -s user_ca \
 # → produces ~/.ssh/id_ed25519-cert.pub
 ```
 
-| Flag                 | Meaning                                                                                |
-| -------------------- | -------------------------------------------------------------------------------------- |
-| `-I`                 | 🏷️ Key ID — appears in server logs; make it identifying and unique                     |
-| `-n`                 | 👥 Principals: which usernames this cert may log in as                                 |
-| `-V +8h`             | ⏱️ Validity window — short is the whole point                                          |
-| `-O clear`           | 🔒 Strip all default permissions, then re-add only what is needed                      |
-| `-O source-address=` | 🌍 Network restriction baked into the credential                                       |
-| `-O force-command=`  | 🔨 Pin the cert to one command                                                         |
-| `-z`                 | 🔢 Serial number — needed for precise revocation ([§43](#43-key-revocation-lists-krl)) |
+| Flag                 | Meaning                                                                             |
+| -------------------- | ----------------------------------------------------------------------------------- |
+| `-I`                 | Key ID — appears in server logs; make it identifying and unique                     |
+| `-n`                 | Principals: which usernames this cert may log in as                                 |
+| `-V +8h`             | Validity window — short is the whole point                                          |
+| `-O clear`           | Strip all default permissions, then re-add only what is needed                      |
+| `-O source-address=` | Network restriction baked into the credential                                       |
+| `-O force-command=`  | Pin the cert to one command                                                         |
+| `-z`                 | Serial number — needed for precise revocation ([§43](#43-key-revocation-lists-krl)) |
 
 #### Issue a host certificate
 
@@ -1697,7 +1678,7 @@ RevokedKeys        /etc/ssh/revoked_keys.krl
 @cert-authority *.example.com ssh-ed25519 AAAAC3NzaC1... host-ca@example.com
 ```
 
-🔍 Inspect any certificate before trusting it:
+Inspect any certificate before trusting it:
 
 ```bash
 ssh-keygen -L -f ~/.ssh/id_ed25519-cert.pub
@@ -1707,7 +1688,7 @@ Review: **principals**, **validity window**, **serial**, **key ID**, **critical
 options** and **extensions**. An empty principals list on a *user* cert means
 "any user" — almost always wrong.
 
-🧪 Verify the client is actually presenting the cert:
+Verify the client is actually presenting the cert:
 
 ```bash
 ssh -vvv user@server 2>&1 | grep -iE 'certificate|cert-|Offering'
@@ -1726,13 +1707,13 @@ fast will reject every freshly issued short-lived certificate. Deploy
 
 ### 16. Agent forwarding
 
-🧠 Agent forwarding is a **trust-boundary decision**, not a convenience setting.
+Agent forwarding is a **trust-boundary decision**, not a convenience setting.
 Anyone with root on the remote host — or any process able to reach the forwarded
 socket — can use your agent to authenticate **as you**, to anywhere your keys
 are accepted, for as long as the session lasts.
 
 ```bash
-ssh-add -l                 # 🔍 what would be exposed?
+ssh-add -l                 # what would be exposed?
 ssh -A user@bastion        # only where genuinely required
 ```
 
@@ -1743,25 +1724,25 @@ Host bastion.example.com
     ForwardAgent yes
 
 Host *
-    ForwardAgent no          # ✅ default-deny
+    ForwardAgent no          # [ok] default-deny
 ```
 
 #### Better alternatives, in order of preference
 
 | Approach                      | Why it is better                                                   |
 | ----------------------------- | ------------------------------------------------------------------ |
-| 🥇 `ProxyJump` (`-J`)         | Keys never leave your workstation; the bastion only forwards bytes |
-| 🥈 Confirmation-required keys | `ssh-add -c` prompts locally for **every** use                     |
-| 🥉 Time-limited agent keys    | `ssh-add -t 1h` auto-expires                                       |
-| 4️⃣ Certificates               | Short validity limits the damage window                            |
-| 5️⃣ Agent forwarding           | Last resort, to trusted hosts only                                 |
+| 1. `ProxyJump` (`-J`)         | Keys never leave your workstation; the bastion only forwards bytes |
+| 2. Confirmation-required keys | `ssh-add -c` prompts locally for **every** use                     |
+| 3. Time-limited agent keys    | `ssh-add -t 1h` auto-expires                                       |
+| 4. Certificates               | Short validity limits the damage window                            |
+| 5. Agent forwarding           | Last resort, to trusted hosts only                                 |
 
 ```bash
-ssh-add -c -t 4h ~/.ssh/id_ed25519      # ✅ confirm each use, expire after 4 h
-ssh -J bastion.example.com internal.example.com   # 🥇 no agent exposure at all
+ssh-add -c -t 4h ~/.ssh/id_ed25519      # [ok] confirm each use, expire after 4 h
+ssh -J bastion.example.com internal.example.com   # best: no agent exposure at all
 ```
 
-🔍 Detect exposure on a host you are logged into:
+Detect exposure on a host you are logged into:
 
 ```bash
 echo "$SSH_AUTH_SOCK"
@@ -1807,12 +1788,12 @@ sudo ss -lntp | grep sshd
 
 Other causes of RST:
 
-- 🧱 A firewall configured to **REJECT** rather than DROP
+- A firewall configured to **REJECT** rather than DROP
   (`--reject-with tcp-reset`)
-- 🧩 `ListenAddress` on an interface that no longer exists → daemon started but
+- `ListenAddress` on an interface that no longer exists → daemon started but
   bound nothing
-- 🐳 Container/NAT port mapping missing
-- 🆕 Socket activation disabled or masked
+- Container/NAT port mapping missing
+- Socket activation disabled or masked
   ([§9.2](#92-socket-activation-when-port-is-ignored))
 
 ```bash
@@ -1821,8 +1802,8 @@ ssh -vvv -o ProxyCommand=none localhost
 nc -vz 127.0.0.1 22
 ```
 
-If localhost works and remote does not, the problem is 🧱 network filtering or 🔌
-bind address — not `sshd`.
+If localhost works and remote does not, the problem is network filtering or bind
+address — not `sshd`.
 
 ### 18. Connection timeout
 
@@ -1832,7 +1813,7 @@ signature.
 ```bash
 # Client side
 ip route get SERVER_IP
-ping -c 3 SERVER_IP                 # ⚠️ ICMP is often blocked; a failure here proves nothing
+ping -c 3 SERVER_IP                 # [!] ICMP is often blocked; a failure here proves nothing
 nc -vz -w 5 SERVER_IP 22
 tracepath SERVER_IP
 traceroute -T -p 22 SERVER_IP 2>/dev/null    # TCP traceroute follows the SSH path
@@ -1845,12 +1826,12 @@ On the server, watch for the client's packets:
 sudo tcpdump -ni any 'host CLIENT_IP and tcp port 22' -c 50
 ```
 
-| What you see                                  | Interpretation                                                    |
-| --------------------------------------------- | ----------------------------------------------------------------- |
-| ❌ Nothing at all                             | Blocked **upstream** — cloud SG, ACL, ISP, or wrong host entirely |
-| ✅ SYN in, ❌ no SYN/ACK out                  | Host firewall dropping, or nothing listening in a way that RSTs   |
-| ✅ SYN in, ✅ SYN/ACK out, 🔁 SYN retransmits | **Asymmetric routing** or return path blocked                     |
-| ✅ Handshake, then stall after ~few KB        | 🧩 **MTU / PMTU black hole** — see below                          |
+| What you see                               | Interpretation                                                    |
+| ------------------------------------------ | ----------------------------------------------------------------- |
+| ❌ Nothing at all                          | Blocked **upstream** — cloud SG, ACL, ISP, or wrong host entirely |
+| ✅ SYN in, ❌ no SYN/ACK out               | Host firewall dropping, or nothing listening in a way that RSTs   |
+| ✅ SYN in, ✅ SYN/ACK out, SYN retransmits | **Asymmetric routing** or return path blocked                     |
+| ✅ Handshake, then stall after ~few KB     | **MTU / PMTU black hole** — see below                             |
 
 #### The MTU black hole
 
@@ -1886,12 +1867,12 @@ getent ahosts host           # what does resolution actually return, and in what
 ss -lntp | grep ':22'        # is sshd listening on both families?
 ```
 
-| Finding                                 | Likely cause                                                                     |
-| --------------------------------------- | -------------------------------------------------------------------------------- |
-| `-4` works, `-6` times out              | 🧱 IPv6 firewall rule missing (`ip6tables`/`nft inet` vs `ip`), or no IPv6 route |
-| `-6` works, `-4` fails                  | 🧱 IPv4 NAT/SG rule missing                                                      |
-| Both work, plain `ssh` is slow to start | ⏱️ Happy-eyeballs style fallback after an IPv6 timeout                           |
-| Different host key per family           | ⚠️ **Two different machines** behind one name — load balancer or split DNS       |
+| Finding                                 | Likely cause                                                                  |
+| --------------------------------------- | ----------------------------------------------------------------------------- |
+| `-4` works, `-6` times out              | IPv6 firewall rule missing (`ip6tables`/`nft inet` vs `ip`), or no IPv6 route |
+| `-6` works, `-4` fails                  | IPv4 NAT/SG rule missing                                                      |
+| Both work, plain `ssh` is slow to start | Happy-eyeballs style fallback after an IPv6 timeout                           |
+| Different host key per family           | ⚠️ **Two different machines** behind one name — load balancer or split DNS    |
 
 ```text
 # Pin a family for one host, in ~/.ssh/config
@@ -1924,16 +1905,16 @@ ssh -vvv user@host 2>&1 | ts '[%H:%M:%.S]' 2>/dev/null \
 
 Common culprits, and how to test each **one at a time**:
 
-| Suspect                     | Test                                                                                                                            | Fix direction                                                       |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| 🌐 Reverse DNS              | `sudo sshd -T \| grep -i usedns`                                                                                                | `UseDNS no` — very common ~5–30 s stall                             |
-| 🎟️ GSSAPI/Kerberos          | `ssh -o GSSAPIAuthentication=no user@host`                                                                                      | Disable if unused (client and server)                               |
-| 🧩 PAM / LDAP / SSSD        | `time getent passwd user` on the server                                                                                         | Fix directory timeouts, enable caching                              |
-| 🔍 NSS lookups              | `strace -f -c -p $(pgrep -of sshd)` — `-o` picks the oldest (parent) PID; `pgrep -f 'sshd: '` can return several and break `-p` | Identify the blocking source                                        |
-| 🔢 MFA backend              | Watch `journalctl` during login                                                                                                 | Check RADIUS/TOTP service reachability                              |
-| 🧱 Firewall inspection      | Compare from another network                                                                                                    | "SSH inspection" middleboxes add latency                            |
-| 🧩 MTU                      | [§18](#18-connection-timeout)                                                                                                   | Clamp MSS                                                           |
-| 🎲 Entropy (legacy kernels) | `cat /proc/sys/kernel/random/entropy_avail`                                                                                     | Rare on modern kernels; install `haveged` only if genuinely starved |
+| Suspect                  | Test                                                                                                                            | Fix direction                                                       |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Reverse DNS              | `sudo sshd -T \| grep -i usedns`                                                                                                | `UseDNS no` — very common ~5–30 s stall                             |
+| GSSAPI/Kerberos          | `ssh -o GSSAPIAuthentication=no user@host`                                                                                      | Disable if unused (client and server)                               |
+| PAM / LDAP / SSSD        | `time getent passwd user` on the server                                                                                         | Fix directory timeouts, enable caching                              |
+| NSS lookups              | `strace -f -c -p $(pgrep -of sshd)` — `-o` picks the oldest (parent) PID; `pgrep -f 'sshd: '` can return several and break `-p` | Identify the blocking source                                        |
+| MFA backend              | Watch `journalctl` during login                                                                                                 | Check RADIUS/TOTP service reachability                              |
+| Firewall inspection      | Compare from another network                                                                                                    | "SSH inspection" middleboxes add latency                            |
+| MTU                      | [§18](#18-connection-timeout)                                                                                                   | Clamp MSS                                                           |
+| Entropy (legacy kernels) | `cat /proc/sys/kernel/random/entropy_avail`                                                                                     | Rare on modern kernels; install `haveged` only if genuinely starved |
 
 ```bash
 # Bisect the client's contribution
@@ -1961,26 +1942,26 @@ ssh user@host '/bin/echo alive'
 ssh -tt user@host 'echo tty-ok'
 ```
 
-🔍 Then investigate the server:
+Then investigate the server:
 
 ```bash
 sudo journalctl -u ssh -u sshd --since "5 minutes ago" --no-pager
-getent passwd user            # 🐚 valid shell? 🏠 home directory that exists?
+getent passwd user            # valid shell? home directory that exists?
 ls -la /home/user
 sudo -u user timeout 10 bash -lc 'echo login-shell-ok'   # times out? shell startup is the problem
-mount | grep -E 'nfs|cifs|autofs'                        # 🐌 network home directories
+mount | grep -E 'nfs|cifs|autofs'                        # network home directories
 ```
 
-| Cause                   | Signature                                                                       |
-| ----------------------- | ------------------------------------------------------------------------------- |
-| 🐚 Broken/missing shell | `getent passwd` shows a nonexistent path                                        |
-| 🏠 Inaccessible home    | `ls` hangs or permission denied                                                 |
-| 🗄️ NFS/automount stall  | `mount` shows NFS; `df` hangs                                                   |
-| 🧩 PAM/NSS timeout      | `journalctl` shows `pam_` delays; `getent` slow                                 |
-| 📜 Shell startup files  | `.bashrc`/`.profile` blocking on network or prompting                           |
-| 🛡️ SELinux/AppArmor     | AVC denials at session setup ([§25](#25-selinux))                               |
-| 💾 Storage latency      | High `iowait` in `vmstat 1`                                                     |
-| 📺 `motd`/`update-motd` | A slow `/etc/update-motd.d/` script — test with `run-parts /etc/update-motd.d/` |
+| Cause                | Signature                                                                       |
+| -------------------- | ------------------------------------------------------------------------------- |
+| Broken/missing shell | `getent passwd` shows a nonexistent path                                        |
+| Inaccessible home    | `ls` hangs or permission denied                                                 |
+| NFS/automount stall  | `mount` shows NFS; `df` hangs                                                   |
+| PAM/NSS timeout      | `journalctl` shows `pam_` delays; `getent` slow                                 |
+| Shell startup files  | `.bashrc`/`.profile` blocking on network or prompting                           |
+| SELinux/AppArmor     | AVC denials at session setup ([§25](#25-selinux))                               |
+| Storage latency      | High `iowait` in `vmstat 1`                                                     |
+| `motd`/`update-motd` | A slow `/etc/update-motd.d/` script — test with `run-parts /etc/update-motd.d/` |
 
 ```bash
 # Isolate shell startup files without locking the user out
@@ -2007,7 +1988,7 @@ Client-side keepalive:
 ```text
 Host *
     ServerAliveInterval 60
-    ServerAliveCountMax 3      # ⏱️ declares the link dead after ~3 min
+    ServerAliveCountMax 3      # declares the link dead after ~3 min
     TCPKeepAlive yes
 ```
 
@@ -2018,13 +1999,13 @@ ClientAliveInterval 300
 ClientAliveCountMax 2
 ```
 
-🧠 The two do different jobs:
+The two do different jobs:
 
-| Setting                        | Layer           | Purpose                                                |
-| ------------------------------ | --------------- | ------------------------------------------------------ |
-| `ServerAliveInterval` (client) | 🔐 SSH protocol | Keeps NAT/firewall state alive; detects a dead server  |
-| `ClientAliveInterval` (server) | 🔐 SSH protocol | Reaps abandoned sessions; frees resources              |
-| `TCPKeepAlive`                 | 🔌 TCP          | Coarse (hours by default); spoofable; not a substitute |
+| Setting                        | Layer        | Purpose                                                |
+| ------------------------------ | ------------ | ------------------------------------------------------ |
+| `ServerAliveInterval` (client) | SSH protocol | Keeps NAT/firewall state alive; detects a dead server  |
+| `ClientAliveInterval` (server) | SSH protocol | Reaps abandoned sessions; frees resources              |
+| `TCPKeepAlive`                 | TCP          | Coarse (hours by default); spoofable; not a substitute |
 
 ⚠️ These are **security-relevant, not just comfort settings**.
 `ClientAliveInterval` is how you make idle sessions expire;
@@ -2037,12 +2018,12 @@ sudo tcpdump -ni any 'host CLIENT_IP and tcp port 22' -w /tmp/ssh.pcap
 # then: tshark -r /tmp/ssh.pcap -q -z io,stat,10
 ```
 
-| Capture shows                | Conclusion                                                                     |
-| ---------------------------- | ------------------------------------------------------------------------------ |
-| 🔁 Retransmissions, no ACKs  | 🌐 Network loss / path failure                                                 |
-| ❌ RST from a middlebox      | 🧱 Firewall idle timeout or IPS reset                                          |
-| ✅ Clean FIN from the server | 🔐 SSH-layer decision — check `ClientAlive*`, `LoginGraceTime`, session limits |
-| 🔇 Silence both ways         | 💤 NAT state expiry — increase keepalive frequency                             |
+| Capture shows                | Conclusion                                                                  |
+| ---------------------------- | --------------------------------------------------------------------------- |
+| Retransmissions, no ACKs     | Network loss / path failure                                                 |
+| ❌ RST from a middlebox      | Firewall idle timeout or IPS reset                                          |
+| ✅ Clean FIN from the server | SSH-layer decision — check `ClientAlive*`, `LoginGraceTime`, session limits |
+| Silence both ways            | NAT state expiry — increase keepalive frequency                             |
 
 🚨 **Keepalives detect dead paths and defeat idle timeouts. They do not fix
 packet loss.** If `mtr` shows 20 % loss, no SSH setting will help — and `mosh`
@@ -2069,12 +2050,12 @@ sudo journalctl -t sshd -t sshd-session -t sshd-auth --since today --no-pager
 # Traditional files, where present
 sudo tail -f /var/log/auth.log      # Ubuntu (rsyslog still shipped) / Debian only if rsyslog installed
 sudo tail -f /var/log/secure        # RHEL-family
-sudo grep sshd /var/log/messages    # 🦎 SLES 12/15 (auth goes to messages, not secure/auth.log)
+sudo grep sshd /var/log/messages    # SLES 12/15 (auth goes to messages, not secure/auth.log)
 # Debian 12+ installs NO rsyslog by default — journal-only: journalctl -u ssh
 # SLES 16 is likewise journal-centric: journalctl -u sshd — rsyslog may not be installed at all
 ```
 
-🔍 Useful searches:
+Useful searches:
 
 ```bash
 # Successful logins with fingerprints (requires LogLevel VERBOSE)
@@ -2093,7 +2074,7 @@ sudo journalctl -u ssh -u sshd --since "24 hours ago" \
 sudo journalctl --since today | grep -Ei 'sshd|authentication|failed password|publickey|invalid user|break-in'
 ```
 
-📡 **Correlate** SSH events with firewall logs, DNS query logs, identity-provider
+**Correlate** SSH events with firewall logs, DNS query logs, identity-provider
 (LDAP/AD/IdP) logs, and endpoint telemetry. A single log source rarely tells the
 whole story.
 
@@ -2104,14 +2085,14 @@ whole story.
 | `Accepted publickey for u from IP port N ssh2: ED25519 SHA256:…`                 | ✅ Successful key login; fingerprint identifies **which** key      |
 | `Accepted publickey for u … ID alice@2026-08-23 (serial 42) CA ED25519 SHA256:…` | ✅ Certificate login — key ID and serial are your audit trail      |
 | `Failed publickey for u from IP`                                                 | ❌ Key offered and rejected                                        |
-| `Invalid user admin from IP`                                                     | 🌐 Commodity scanning (or a typo)                                  |
+| `Invalid user admin from IP`                                                     | Commodity scanning (or a typo)                                     |
 | `Connection closed by authenticating user u IP [preauth]`                        | Client gave up during authentication — often a `MaxAuthTries` walk |
 | `Disconnected from invalid user … [preauth]`                                     | Scanner                                                            |
 | `error: kex_exchange_identification: Connection closed by remote host`           | ⚠️ Rate limiting, scanner, or a middlebox                          |
-| `error: maximum authentication attempts exceeded`                                | 🔁 `MaxAuthTries`                                                  |
-| `drop connection #N` / `beginning of a random early drop`                        | ⏱️ `MaxStartups` engaged ([§28](#28-ssh-server-saturation))        |
-| `Authentication refused: bad ownership or modes`                                 | 🔏 `StrictModes`                                                   |
-| `Timeout before authentication`                                                  | ⏱️ `LoginGraceTime` expired                                        |
+| `error: maximum authentication attempts exceeded`                                | `MaxAuthTries`                                                     |
+| `drop connection #N` / `beginning of a random early drop`                        | `MaxStartups` engaged ([§28](#28-ssh-server-saturation))           |
+| `Authentication refused: bad ownership or modes`                                 | `StrictModes`                                                      |
+| `Timeout before authentication`                                                  | `LoginGraceTime` expired                                           |
 | `fatal: Timeout before authentication for IP`                                    | Same, at the fatal level                                           |
 
 ### 24. Temporary verbose logging
@@ -2127,8 +2108,8 @@ permanently for audit purposes, at modest log volume.
 | ------------------- | ------------------------------------------------ |
 | `INFO`              | Distribution default                             |
 | ✅ `VERBOSE`        | **Recommended baseline** — logs key fingerprints |
-| `DEBUG`             | 🔧 Troubleshooting only, short windows           |
-| `DEBUG2` / `DEBUG3` | 🔧 Deep protocol debugging                       |
+| `DEBUG`             | Troubleshooting only, short windows              |
+| `DEBUG2` / `DEBUG3` | Deep protocol debugging                          |
 
 🚨 **`DEBUG` levels can log sensitive material and are explicitly not recommended
 for production.** They also generate very high volume. Set a reminder to revert.
@@ -2170,7 +2151,7 @@ sudo sshd -t -f /tmp/candidate_sshd_config
 sudo /usr/sbin/sshd -d -e -p 2222 -f /tmp/candidate_sshd_config
 ```
 
-🧱 Remember to open port 2222 in the firewall for the duration, and to close it
+Remember to open port 2222 in the firewall for the duration, and to close it
 again.
 
 ⚠️ SELinux may deny `sshd` on a non-standard port — either use
@@ -2181,8 +2162,8 @@ again.
 
 ### 25. SELinux
 
-*(RHEL, AlmaLinux, Rocky, Fedora, Oracle Linux — and 🦎 **SLES 16**, where
-SELinux is enforcing by default; optional on SLES 15 SP4+)*
+*(RHEL, AlmaLinux, Rocky, Fedora, Oracle Linux — and **SLES 16**, where SELinux
+is enforcing by default; optional on SLES 15 SP4+)*
 
 ```bash
 getenforce                                   # Enforcing / Permissive / Disabled
@@ -2212,21 +2193,21 @@ sudo setsebool -P ssh_chroot_rw_homedirs on     # if using ChrootDirectory with 
 🚨 **Do not disable SELinux as a troubleshooting shortcut.** ✅ Instead:
 
 ```bash
-# 1⃣ Temporarily set permissive for just the sshd domain, not the whole system
+# 1. Temporarily set permissive for just the sshd domain, not the whole system
 sudo semanage permissive -a sshd_t
 #    …reproduce, collect denials, then:
 sudo semanage permissive -d sshd_t
 
-# 2⃣ Turn collected denials into a scoped policy module — review before installing
+# 2. Turn collected denials into a scoped policy module — review before installing
 sudo ausearch -m AVC -ts recent | audit2allow -M my-sshd-fix
-cat my-sshd-fix.te            # ⚠️ READ THIS — audit2allow will happily grant too much
+cat my-sshd-fix.te            # [!] READ THIS — audit2allow will happily grant too much
 sudo semodule -i my-sshd-fix.pp
 ```
 
 ⚠️ `audit2allow` output is a *suggestion*. If it proposes broad permissions, the
 real problem is usually a wrong file context — fix that instead.
 
-🦎 **SLES 16 note:** admins coming from SLES 12/15 are used to AppArmor and often
+**SLES 16 note:** admins coming from SLES 12/15 are used to AppArmor and often
 overlook that SLES 16 enforces SELinux out of the box. The same rules apply as
 on RHEL — `restorecon` for contexts,
 `semanage port -a -t ssh_port_t -p tcp 2222` for non-standard ports — and the
@@ -2238,14 +2219,14 @@ same prohibition on `setenforce 0` as a "fix".
 getsebool -a | grep -iE 'ssh|nfs_home|samba_home'
 ```
 
-| Boolean                  | Default | Effect when `on`                                                                                                               |
-| ------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `ssh_sysadm_login`       | off     | 👑 Allows confined admin users (`sysadm_u`/`staff_u` mapped) to log in via SSH directly into `sysadm_r`                        |
-| `ssh_chroot_rw_homedirs` | off     | 📁 Lets chrooted SFTP users write in home directories ([§27](#27-sftp-only-design))                                            |
-| `ssh_keysign`            | off     | 🏷️ Enables `ssh-keysign` for host-based authentication                                                                         |
-| `use_nfs_home_dirs`      | off     | 🗄️ **Read `authorized_keys` from NFS-mounted homes** — the classic "keys work for local users but not directory users" mystery |
-| `use_samba_home_dirs`    | off     | Same, for CIFS-mounted homes                                                                                                   |
-| `nis_enabled`            | off     | Legacy NIS lookups during login                                                                                                |
+| Boolean                  | Default | Effect when `on`                                                                                                            |
+| ------------------------ | ------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `ssh_sysadm_login`       | off     | Allows confined admin users (`sysadm_u`/`staff_u` mapped) to log in via SSH directly into `sysadm_r`                        |
+| `ssh_chroot_rw_homedirs` | off     | Lets chrooted SFTP users write in home directories ([§27](#27-sftp-only-design))                                            |
+| `ssh_keysign`            | off     | Enables `ssh-keysign` for host-based authentication                                                                         |
+| `use_nfs_home_dirs`      | off     | **Read `authorized_keys` from NFS-mounted homes** — the classic "keys work for local users but not directory users" mystery |
+| `use_samba_home_dirs`    | off     | Same, for CIFS-mounted homes                                                                                                |
+| `nis_enabled`            | off     | Legacy NIS lookups during login                                                                                             |
 
 ```bash
 # The NFS-home failure signature: StrictModes and permissions are fine, yet:
@@ -2260,18 +2241,18 @@ non-persistent boolean.
 
 #### 25.2 SELinux user confinement over SSH
 
-🧠 By default every Linux account maps to the unconfined `unconfined_u` SELinux
+By default every Linux account maps to the unconfined `unconfined_u` SELinux
 user — SELinux then does almost nothing for interactive SSH sessions.
 **Confinement** maps accounts to restricted SELinux users so that even a
 hijacked session is boxed in.
 
-| SELinux user   | Intended for                                | Can it…?                                                                  |
-| -------------- | ------------------------------------------- | ------------------------------------------------------------------------- |
-| `unconfined_u` | Default                                     | Everything the DAC layer allows                                           |
-| `staff_u`      | 🧑‍💼 Admins who escalate via `sudo`/`newrole` | No direct admin actions; can transition to `sysadm_r`                     |
-| `user_u`       | 👤 Ordinary users                           | ❌ No `su`/`sudo`, no system administration                               |
-| `guest_u`      | 🔒 Minimal accounts                         | ❌ No X11, **no network-facing execution**, no scripts in home by default |
-| `sysadm_u`     | 👑 Direct admin login                       | Full admin — SSH login only if `ssh_sysadm_login` is on                   |
+| SELinux user   | Intended for                             | Can it…?                                                                  |
+| -------------- | ---------------------------------------- | ------------------------------------------------------------------------- |
+| `unconfined_u` | Default                                  | Everything the DAC layer allows                                           |
+| `staff_u`      | Admins who escalate via `sudo`/`newrole` | No direct admin actions; can transition to `sysadm_r`                     |
+| `user_u`       | Ordinary users                           | ❌ No `su`/`sudo`, no system administration                               |
+| `guest_u`      | Minimal accounts                         | ❌ No X11, **no network-facing execution**, no scripts in home by default |
+| `sysadm_u`     | Direct admin login                       | Full admin — SSH login only if `ssh_sysadm_login` is on                   |
 
 ```bash
 # Current mappings
@@ -2307,7 +2288,7 @@ downloaded binary from its home directory.
 
 ### 26. AppArmor
 
-(Debian, Ubuntu — and 🦎 SLES 12/15, where AppArmor is the default MAC framework;
+(Debian, Ubuntu — and SLES 12/15, where AppArmor is the default MAC framework;
 on SLES 16 it is available but SELinux took its place)
 
 ```bash
@@ -2330,10 +2311,10 @@ script).
 
 #### 26.1 Confining what SSH runs with AppArmor
 
-🧠 The high-value AppArmor move is not confining `sshd` itself (risky: a
-too-tight profile on the daemon is a lockout, and distributions deliberately
-ship it unconfined). It is confining the **things SSH executes on behalf of
-semi-trusted accounts** — forced commands, SFTP helpers, automation wrappers.
+The high-value AppArmor move is not confining `sshd` itself (risky: a too-tight
+profile on the daemon is a lockout, and distributions deliberately ship it
+unconfined). It is confining the **things SSH executes on behalf of semi-trusted
+accounts** — forced commands, SFTP helpers, automation wrappers.
 
 Example: lock down the `rsync` wrapper from
 [§42](#42-authorized_keys-options-reference) so that even if the forced command
@@ -2358,11 +2339,11 @@ profile rsync-restricted {
   include <abstractions/base>
   /usr/bin/rsync mr,
 
-  # 📁 The ONLY data this account may serve
+  # The ONLY data this account may serve
   /srv/backup/ r,
   /srv/backup/** r,
 
-  # 🚨 Explicit audit-denials for the crown jewels
+  # [!!] Explicit audit-denials for the crown jewels
   audit deny /home/** rwklx,
   audit deny /etc/ssh/** rwklx,
   audit deny /root/** rwklx,
@@ -2424,7 +2405,7 @@ without copying libraries into the chroot. Do **not** point `Subsystem sftp` at
 ```text
 /srv                    root:root  0755   ← root-owned
 /srv/sftp               root:root  0755   ← root-owned
-/srv/sftp/alice         root:root  0755   ← root-owned  ⚠️ the user CANNOT write here
+/srv/sftp/alice         root:root  0755   ← root-owned  [!] the user CANNOT write here
 /srv/sftp/alice/upload  alice:alice 0755  ← writable target lives INSIDE
 ```
 
@@ -2440,14 +2421,14 @@ sudo chmod 755         /srv/sftp/alice/upload
 namei -l /srv/sftp/alice/upload
 ```
 
-🧪 **Test both the intended and the prohibited behaviour:**
+**Test both the intended and the prohibited behaviour:**
 
 ```bash
-sftp alice@server                   # ✅ should work
-ssh  alice@server                   # ❌ should be refused / immediately closed
-ssh  alice@server 'id'              # ❌ should not execute
+sftp alice@server                   # [ok] should work
+ssh  alice@server                   # [xx] should be refused / immediately closed
+ssh  alice@server 'id'              # [xx] should not execute
 scp  file alice@server:/upload/     # depends: modern scp uses the SFTP protocol
-ssh -N -L 8080:127.0.0.1:80 alice@server   # ❌ should be administratively prohibited
+ssh -N -L 8080:127.0.0.1:80 alice@server   # [xx] should be administratively prohibited
 ```
 
 ⚠️ `scp` in OpenSSH ≥ 9.0 uses the **SFTP protocol** by default, so `scp` now
@@ -2481,26 +2462,25 @@ pgrep -c sshd
 ps -eo pid,etimes,cmd | grep -E 'sshd.*\[(priv|net|preauth)\]' | head -20
 ```
 
-🔍 Relevant limits:
+Relevant limits:
 
 ```bash
 sudo sshd -T | grep -iE 'maxstartups|logingracetime|maxauthtries|maxsessions|perssourcemaxstartups|persourcepenalt'
 ```
 
-| Directive                  | Default     | Effect                                                                                           |
-| -------------------------- | ----------- | ------------------------------------------------------------------------------------------------ |
-| `MaxStartups`              | `10:30:100` | Concurrent **unauthenticated** connections: start dropping at 10, 30 % probability, hard cap 100 |
-| `LoginGraceTime`           | `120`       | ⏱️ Seconds allowed to authenticate — lower is better                                             |
-| `MaxAuthTries`             | `6`         | Attempts per connection                                                                          |
-| `MaxSessions`              | `10`        | Multiplexed sessions per connection                                                              |
-| 🆕 `PerSourceMaxStartups`  | `none`      | Unauthenticated connections **per source address**                                               |
-| 🆕 `PerSourceNetBlockSize` | `32:128`    | Prefix length used to group sources                                                              |
+| Directive               | Default     | Effect                                                                                           |
+| ----------------------- | ----------- | ------------------------------------------------------------------------------------------------ |
+| `MaxStartups`           | `10:30:100` | Concurrent **unauthenticated** connections: start dropping at 10, 30 % probability, hard cap 100 |
+| `LoginGraceTime`        | `120`       | Seconds allowed to authenticate — lower is better                                                |
+| `MaxAuthTries`          | `6`         | Attempts per connection                                                                          |
+| `MaxSessions`           | `10`        | Multiplexed sessions per connection                                                              |
+| `PerSourceMaxStartups`  | `none`      | Unauthenticated connections **per source address**                                               |
+| `PerSourceNetBlockSize` | `32:128`    | Prefix length used to group sources                                                              |
 
-🧠 **`MaxStartups` is a denial-of-service control, not a performance tuning
-knob.** Raising it under attack makes things worse — it lets more
-unauthenticated work through. Instead, lower `LoginGraceTime`, set
-`PerSourceMaxStartups`, and filter at the network edge
-([§41](#41-brute-force-defence-and-rate-limiting)).
+**`MaxStartups` is a denial-of-service control, not a performance tuning knob.**
+Raising it under attack makes things worse — it lets more unauthenticated work
+through. Instead, lower `LoginGraceTime`, set `PerSourceMaxStartups`, and filter
+at the network edge ([§41](#41-brute-force-defence-and-rate-limiting)).
 
 ```text
 # Better than raising MaxStartups
@@ -2510,7 +2490,7 @@ PerSourceMaxStartups 3
 PerSourceNetBlockSize 24:64
 ```
 
-⏱️ Authentication cost is often **not** SSH's: it can depend on LDAP, Kerberos,
+Authentication cost is often **not** SSH's: it can depend on LDAP, Kerberos,
 DNS, MFA backends, PAM modules and cryptographic operations.
 
 ```bash
@@ -2550,7 +2530,7 @@ everything behind it (`ssh -O exit`); and the socket grants anyone who can read
 it access to the session — keep the directory `0700`.
 
 ```text
-    ControlPath ~/.ssh/cm/%C      # ✅ hashed, short, collision-free
+    ControlPath ~/.ssh/cm/%C      # [ok] hashed, short, collision-free
 ```
 
 ## Part XVI — Cryptography
@@ -2566,7 +2546,7 @@ ssh -Q key
 ssh -Q HostKeyAlgorithms
 ssh -Q PubkeyAcceptedAlgorithms
 ssh -Q sig                  # signature algorithms
-ssh -Q help                 # 🆕 list every queryable category
+ssh -Q help                 # list every queryable category
 ```
 
 ```bash
@@ -2582,8 +2562,8 @@ interoperability or compliance requirement. Modern OpenSSH defaults are good;
 hand-rolled algorithm lists copied from blog posts age badly and are a common
 source of self-inflicted outages.
 
-⚠️ RHEL-family systems — and 🦎 **SLES 16** — apply **system-wide crypto
-policies** that override `sshd_config` in ways that surprise people:
+⚠️ RHEL-family systems — and **SLES 16** — apply **system-wide crypto policies**
+that override `sshd_config` in ways that surprise people:
 
 ```bash
 update-crypto-policies --show          # DEFAULT / LEGACY / FUTURE / FIPS
@@ -2592,20 +2572,20 @@ ls -l /etc/crypto-policies/back-ends/opensshserver.config
 sudo update-crypto-policies --set DEFAULT:SHA1        # example only — understand before applying
 ```
 
-🎩 **RHEL-family specifics:** `update-crypto-policies` exists on EL8, EL9 and
-EL10; **EL10's DEFAULT policy enables ML-KEM post-quantum KEX for SSH**. Also
-note the mid-life rebase: RHEL 9 carried OpenSSH 8.7p1 until 9.7, then **jumped
-to 9.9 in RHEL 9.8** — a routine `dnf update` can therefore bring the
-`ssh-rsa`/`scp` behaviour changes of [§39](#39-patch-and-cve-hygiene).
-Alma/Rocky/Oracle inherit all of this 1:1.
+**RHEL-family specifics:** `update-crypto-policies` exists on EL8, EL9 and EL10;
+**EL10's DEFAULT policy enables ML-KEM post-quantum KEX for SSH**. Also note the
+mid-life rebase: RHEL 9 carried OpenSSH 8.7p1 until 9.7, then **jumped to 9.9 in
+RHEL 9.8** — a routine `dnf update` can therefore bring the `ssh-rsa`/`scp`
+behaviour changes of [§39](#39-patch-and-cve-hygiene). Alma/Rocky/Oracle inherit
+all of this 1:1.
 
-🌀 **Debian/Ubuntu specifics:** there is **no system-wide crypto policy** — each
+**Debian/Ubuntu specifics:** there is **no system-wide crypto policy** — each
 service is configured on its own, so `sshd_config`/drop-ins are the whole story.
 Debian 13 (OpenSSH 10.0p2) and Ubuntu 26.04 (10.2p1) ship post-quantum KEX as
 default; Ubuntu 26.04 additionally **removed legacy GSS-API KEX algorithms**,
 which can surface as a KEX mismatch against old Kerberos-integrated peers.
 
-🦎 **SUSE specifics:**
+**SUSE specifics:**
 
 - **SLES 16** uses `update-crypto-policies` much like RHEL, and its default
   policy **enables post-quantum KEX for SSH out of the box**
@@ -2628,13 +2608,13 @@ ssh -vvv legacy-host 2>&1 | grep -iE 'no matching|peer server offers|peer client
 
 Typical errors and their meaning:
 
-| Error                                   | Missing on one side                                                       |
-| --------------------------------------- | ------------------------------------------------------------------------- |
-| `no matching key exchange method found` | 🔐 KEX algorithm                                                          |
-| `no matching host key type found`       | 🏷️ Host key algorithm (very common: `ssh-rsa` disabled since OpenSSH 8.8) |
-| `no matching cipher found`              | 🔒 Cipher                                                                 |
-| `no matching MAC found`                 | 🧾 MAC                                                                    |
-| `Unable to negotiate … offer: …`        | The error text **lists what the peer offers** — read it                   |
+| Error                                   | Missing on one side                                                    |
+| --------------------------------------- | ---------------------------------------------------------------------- |
+| `no matching key exchange method found` | KEX algorithm                                                          |
+| `no matching host key type found`       | Host key algorithm (very common: `ssh-rsa` disabled since OpenSSH 8.8) |
+| `no matching cipher found`              | Cipher                                                                 |
+| `no matching MAC found`                 | MAC                                                                    |
+| `Unable to negotiate … offer: …`        | The error text **lists what the peer offers** — read it                |
 
 ✅ Create the **narrowest possible** per-host exception rather than weakening
 global policy:
@@ -2646,10 +2626,10 @@ Host old-switch.mgmt.example.com
     PubkeyAcceptedAlgorithms +ssh-rsa
     KexAlgorithms +diffie-hellman-group14-sha1
     Ciphers +aes128-cbc
-    # ⚠️ Documented exception: vendor firmware X, EOL 2027-06, ticket OPS-1234
+    # [!] Documented exception: vendor firmware X, EOL 2027-06, ticket OPS-1234
 ```
 
-🧠 The `+` prefix **appends** to the default list; `-` removes; `^` moves to the
+The `+` prefix **appends** to the default list; `-` removes; `^` moves to the
 front; a bare list **replaces** entirely. Using a bare list is how people
 accidentally disable everything modern.
 
@@ -2663,9 +2643,8 @@ later" attacks:
 | `sntrup761x25519-sha512` | OpenSSH 8.5 (default from 9.0)  | NTRU Prime + X25519 hybrid                             |
 | `mlkem768x25519-sha256`  | OpenSSH 9.9 (default from 10.0) | ML-KEM (FIPS 203) + X25519 hybrid — ✅ current default |
 
-🧠 Both are **hybrids**: they combine a post-quantum KEM with classical X25519,
-so the session is no weaker than X25519 even if the PQ component is later
-broken.
+Both are **hybrids**: they combine a post-quantum KEM with classical X25519, so
+the session is no weaker than X25519 even if the PQ component is later broken.
 
 ```bash
 # Is PQ KEX available here?
@@ -2678,10 +2657,10 @@ ssh -vvv host 2>&1 | grep -E '^debug1: kex: algorithm'
 ssh -o KexAlgorithms=mlkem768x25519-sha256,sntrup761x25519-sha512 host
 ```
 
-🆕 **OpenSSH 10.1+ warns** when a connection negotiates a key exchange
-**without** post-quantum protection. The client option `WarnWeakCrypto` (default
-`yes`) controls it, and is expected to gate further weak-crypto warnings in
-future releases.
+**OpenSSH 10.1+ warns** when a connection negotiates a key exchange **without**
+post-quantum protection. The client option `WarnWeakCrypto` (default `yes`)
+controls it, and is expected to gate further weak-crypto warnings in future
+releases.
 
 ✅ Treat the warning as a prompt to upgrade the peer — not as something to
 silence.
@@ -2722,11 +2701,11 @@ ssh -G host.example.com
 ssh -G host.example.com | grep -iE 'hostname|user|port|identityfile|identitiesonly|proxyjump|proxycommand|forwardagent|stricthostkeychecking|controlmaster|serveralive'
 ```
 
-🧠 Client precedence, highest first:
+Client precedence, highest first:
 
-1. 🥇 Command-line options (`-o`, `-p`, `-i`, …)
-2. 🥈 `~/.ssh/config`
-3. 🥉 `/etc/ssh/ssh_config`
+1. Command-line options (`-o`, `-p`, `-i`, …)
+2. `~/.ssh/config`
+3. `/etc/ssh/ssh_config`
 
 …and **within** those files, **the first obtained value wins**. Therefore:
 
@@ -2747,7 +2726,7 @@ Host *
 ❌ A `Host *` block at the **top** of `~/.ssh/config` silently overrides
 everything below it — a classic self-inflicted mystery.
 
-🆕 **The client supports `Include` too** (since OpenSSH 7.3) — and it is another
+**The client supports `Include` too** (since OpenSSH 7.3) — and it is another
 way an alias "mysteriously doesn't apply":
 
 ```text
@@ -2767,7 +2746,7 @@ the client-side twin of the server's drop-in surprise in
 ```bash
 # Which files are actually being read?
 ssh -vvv host 2>&1 | grep -iE 'Reading configuration|include'
-ssh -G host | head -30          # 🧪 …and what the merged result is
+ssh -G host | head -30          # …and what the merged result is
 ```
 
 ```bash
@@ -2793,7 +2772,7 @@ Host bastion
     HostName bastion.example.com
     User jump
     IdentityFile ~/.ssh/id_ed25519_bastion
-    ForwardAgent no                # ✅ explicit
+    ForwardAgent no                # [ok] explicit
 
 Host internal-*
     User admin
@@ -2811,12 +2790,12 @@ ssh -J user1@host1:2222,user2@host2 admin@final-host # multi-hop chain
 ssh -vvv internal-db 2>&1 | grep -iE 'proxy|jump|Executing'
 ```
 
-🧠 **`ProxyJump` vs `ProxyCommand` vs agent forwarding:**
+**`ProxyJump` vs `ProxyCommand` vs agent forwarding:**
 
 | Method                             | Where your key is used                 | Bastion sees            | Verdict                                     |
 | ---------------------------------- | -------------------------------------- | ----------------------- | ------------------------------------------- |
-| 🥇 `ProxyJump`                     | Locally, for **both** hops             | Encrypted bytes only    | ✅ Preferred                                |
-| 🥈 `ProxyCommand` with `nc`/`-W`   | Locally                                | Encrypted bytes only    | ✅ Equivalent; needed for exotic transports |
+| `ProxyJump`                        | Locally, for **both** hops             | Encrypted bytes only    | ✅ Preferred                                |
+| `ProxyCommand` with `nc`/`-W`      | Locally                                | Encrypted bytes only    | ✅ Equivalent; needed for exotic transports |
 | ❌ `ssh bastion` then `ssh target` | On the **bastion**                     | Your plaintext session  | Avoid                                       |
 | ⚠️ `ForwardAgent yes`              | Locally, but usable **by** the bastion | Can authenticate as you | Last resort ([§16](#16-agent-forwarding))   |
 
@@ -2836,10 +2815,10 @@ Host internal-db
 # /etc/ssh/sshd_config on the bastion
 Match Group jumpusers
     AllowTcpForwarding yes
-    PermitOpen 10.0.0.11:22 10.0.0.12:22 10.0.0.20:22   # 🎯 explicit hosts only
+    PermitOpen 10.0.0.11:22 10.0.0.12:22 10.0.0.20:22   # explicit hosts only
     ForceCommand /usr/sbin/nologin   # no shell on the bastion itself
 
-🚨 `PermitOpen` takes **`host:port` pairs only — never CIDR.** `PermitOpen
+[!!] `PermitOpen` takes **`host:port` pairs only — never CIDR.** `PermitOpen
 10.0.0.0/24:22` is not a silent mismatch, it is a parse fatal: `sshd -t` exits
 **255** with `PermitOpen missing host` and refuses the whole file, so the next
 `systemctl reload` takes the bastion down for every user. List the hosts, or use
@@ -2850,7 +2829,7 @@ Match Group jumpusers
     X11Forwarding no
 ```
 
-🧠 That combination gives you a jump host that **cannot be used as a shell** and
+That combination gives you a jump host that **cannot be used as a shell** and
 **cannot tunnel to arbitrary destinations** — the bastion becomes a router for
 SSH, not a foothold.
 
@@ -2858,25 +2837,25 @@ SSH, not a foothold.
 
 ### 32. Suspected compromised SSH credentials
 
-⏱️ **Order matters.** Do not start by deleting things — you will destroy the
+**Order matters.** Do not start by deleting things — you will destroy the
 evidence that tells you how far the compromise reached.
 
 ```text
-1️⃣ Preserve access   → 2️⃣ Scope   → 3️⃣ Contain   → 4️⃣ Evict   → 5️⃣ Recover   → 6️⃣ Learn
+1. Preserve access   → 2. Scope   → 3. Contain   → 4. Evict   → 5. Recover   → 6. Learn
 ```
 
-1. 🚪 **Establish an alternate trusted access path** *before* revoking anything
+1. **Establish an alternate trusted access path** *before* revoking anything
    (console, cloud serial console, out-of-band management).
-2. 🔍 **Identify where the credential is authorized** — every host, every
+2. **Identify where the credential is authorized** — every host, every
    `authorized_keys`, every CI system, every Git forge.
-3. 🚨 **Revoke / remove** the compromised credential (KRL entry, key removal,
-   cert revocation, account lock).
-4. 📜 **Inspect authentication logs** across the estate, not just the host you
+3. **Revoke / remove** the compromised credential (KRL entry, key removal, cert
+   revocation, account lock).
+4. **Inspect authentication logs** across the estate, not just the host you
    noticed.
-5. 👤 **Check for unexpected accounts, keys and persistence.**
-6. 🔄 **Rotate dependent credentials** if the host itself may be compromised —
+5. **Check for unexpected accounts, keys and persistence.**
+6. **Rotate dependent credentials** if the host itself may be compromised —
    anything that host could read is suspect.
-7. 🧊 **Preserve evidence** (disk/memory images, log copies with hashes) when
+7. **Preserve evidence** (disk/memory images, log copies with hashes) when
    formal incident response is required.
 
 #### Find authorized keys everywhere
@@ -2920,8 +2899,8 @@ sudo find /etc/systemd /usr/lib/systemd /home/*/.config/systemd -newer /etc/host
 
 # Accounts that should not have logins
 awk -F: '($3>=1000 || $3==0) && $7 !~ /(nologin|false)$/ {print}' /etc/passwd
-awk -F: '$3==0 {print "🚩 UID 0: "$1}' /etc/passwd       # should be root only
-sudo grep -nE '^[^:]+::' /etc/shadow                     # 🚩 empty password fields
+awk -F: '$3==0 {print "[!] UID 0: "$1}' /etc/passwd       # should be root only
+sudo grep -nE '^[^:]+::' /etc/shadow                     # [!] empty password fields
 
 # SSH-specific persistence
 sudo grep -RniE 'command=|AuthorizedKeysCommand|ForceCommand' /etc/ssh/ /root/.ssh /home/*/.ssh 2>/dev/null
@@ -2970,7 +2949,7 @@ ssh -o BatchMode=yes user@server true
 echo "exit=$?"        # 0 = success; non-zero = investigate before closing anything
 ```
 
-🧪 Then test the **real workflow**, not just "can I log in":
+Then test the **real workflow**, not just "can I log in":
 
 ```bash
 ssh user@server                                  # interactive shell
@@ -2981,19 +2960,19 @@ git ls-remote ssh://git@server/repo.git          # Git over SSH, if relevant
 ansible -i inventory server -m ping              # automation path, if relevant
 ```
 
-🔀 And test forwarding **in both directions of the policy**:
+And test forwarding **in both directions of the policy**:
 
 ```bash
 # If forwarding IS intended, prove it works
-ssh -o ExitOnForwardFailure=yes -L 15432:10.0.0.5:5432 -N -f user@server && echo "✅ local forward OK"
+ssh -o ExitOnForwardFailure=yes -L 15432:10.0.0.5:5432 -N -f user@server && echo "[ok] local forward OK"
 
 # If forwarding is PROHIBITED, prove it is rejected
 ssh -o ExitOnForwardFailure=yes -L 9999:127.0.0.1:80 -N user@server \
-  && echo "🚨 forwarding was ALLOWED — policy failure" \
-  || echo "✅ correctly refused"
+  && echo "[!!] forwarding was ALLOWED — policy failure" \
+  || echo "[ok] correctly refused"
 ```
 
-📊 And confirm it is all **observable**:
+And confirm it is all **observable**:
 
 ```bash
 sudo journalctl -u ssh -u sshd --since "5 minutes ago" | tail -20   # your test should appear
@@ -3049,14 +3028,14 @@ sshd -T | sort > "$CURRENT"
 
 if [[ ! -f "$BASELINE" ]]; then
   install -D -m 0600 "$CURRENT" "$BASELINE"
-  echo "ℹ️  baseline created at $BASELINE"
+  echo "[i] baseline created at $BASELINE"
   exit 0
 fi
 
 if diff -q "$BASELINE" "$CURRENT" >/dev/null; then
-  echo "✅ sshd configuration matches baseline"
+  echo "[ok] sshd configuration matches baseline"
 else
-  echo "⚠️  sshd configuration DRIFT detected:"
+  echo "[!] sshd configuration DRIFT detected:"
   diff -u "$BASELINE" "$CURRENT" || true
   exit 1
 fi
@@ -3075,30 +3054,30 @@ find /home /root -name authorized_keys -mmin -60    # new keys in the last hour?
 
 ### 35. Symptom → evidence → next action
 
-| Symptom                               | Evidence to collect                 | Next action                                                                                                         |
-| ------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| 🌐 DNS failure                        | `getent hosts` fails                | Fix DNS/NSS; try the literal IP                                                                                     |
-| ⏳ Timeout                            | No TCP handshake in `tcpdump`       | Trace route / firewall / cloud SG ([§18](#18-connection-timeout))                                                   |
-| ❌ Refused                            | RST returned, or no listener        | Check `sshd`, bind address, firewall REJECT ([§17](#17-connection-refused))                                         |
-| 🤝 `kex_exchange_identification`      | Connection closed pre-banner        | Rate limiting, `MaxStartups`, middlebox ([§41](#41-brute-force-defence-and-rate-limiting))                          |
-| 🔐 Algorithm mismatch                 | `Unable to negotiate…` lists offers | Narrow per-host exception ([§29](#29-inspect-capabilities))                                                         |
-| 🏷️ Host key changed                   | `known_hosts` mismatch              | **Verify identity independently** before changing anything ([§8](#8-host-key-verification))                         |
-| 🔑 Public key rejected                | `Permission denied (publickey)`     | Check offered key, permissions, authorization ([§6](#6-permission-denied-publickey--decision-tree))                 |
-| 🔁 `Too many authentication failures` | Client offers many keys             | `IdentitiesOnly=yes -i <key>`                                                                                       |
-| 🔢 Password rejected                  | PAM/auth logs                       | Check account state, PAM, password policy, faillock                                                                 |
-| 🕐 MFA hangs                          | Verbose client + PAM logs           | Check MFA backend reachability and **clock skew**                                                                   |
-| 🚪 Shell hangs after auth             | Auth succeeded, no prompt           | NSS/home/PAM/shell/SELinux ([§21](#21-authentication-succeeds-but-shell-hangs))                                     |
-| 📁 SFTP fails                         | Subsystem error                     | Check `Subsystem`, `ForceCommand`, chroot ownership ([§27](#27-sftp-only-design))                                   |
-| 🔀 Forwarding fails                   | `administratively prohibited`       | Check forwarding policy ([§13](#13-forwarding-controls))                                                            |
-| 💤 Idle connection drops              | Keepalive/network evidence          | Middleboxes + `ServerAliveInterval` ([§22](#22-sessions-freeze-or-disconnect))                                      |
-| 🧩 Hangs after a few KB               | Handshake OK then stall             | 🧩 MTU/PMTU black hole ([§18](#18-connection-timeout))                                                              |
-| 6️⃣ Only IPv6 fails                    | `ssh -6` fails                      | Fix IPv6 route/firewall/listener ([§19](#19-ipv4-versus-ipv6))                                                      |
-| 💻 Only one client fails              | Client debug differs                | Compare `ssh -G`, versions, algorithms ([§30](#30-ssh--g))                                                          |
-| 👤 Only one user fails                | `sshd -T -C` differs                | Check `Match`/account/key policy ([§10](#10-match-blocks))                                                          |
-| 🌍 Only from one network              | Works elsewhere                     | `Match Address`, `from=`, firewall, cloud SG                                                                        |
-| 🎲 Intermittent failures              | Sometimes works                     | Load balancer with mismatched host keys; DNS round-robin; `MaxStartups`                                             |
-| ⚙️ Config edit had no effect          | File says X, `sshd -T` says Y       | Drop-in precedence; 🦎 SLES: vendor config in `/usr/etc/ssh/` ([§9.1](#91-drop-in-precedence-the-first-value-wins)) |
-| 🔌 `Port` change ignored              | `ss` shows old port                 | Socket activation ([§9.2](#92-socket-activation-when-port-is-ignored))                                              |
+| Symptom                            | Evidence to collect                 | Next action                                                                                                      |
+| ---------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| DNS failure                        | `getent hosts` fails                | Fix DNS/NSS; try the literal IP                                                                                  |
+| Timeout                            | No TCP handshake in `tcpdump`       | Trace route / firewall / cloud SG ([§18](#18-connection-timeout))                                                |
+| ❌ Refused                         | RST returned, or no listener        | Check `sshd`, bind address, firewall REJECT ([§17](#17-connection-refused))                                      |
+| `kex_exchange_identification`      | Connection closed pre-banner        | Rate limiting, `MaxStartups`, middlebox ([§41](#41-brute-force-defence-and-rate-limiting))                       |
+| Algorithm mismatch                 | `Unable to negotiate…` lists offers | Narrow per-host exception ([§29](#29-inspect-capabilities))                                                      |
+| Host key changed                   | `known_hosts` mismatch              | **Verify identity independently** before changing anything ([§8](#8-host-key-verification))                      |
+| Public key rejected                | `Permission denied (publickey)`     | Check offered key, permissions, authorization ([§6](#6-permission-denied-publickey--decision-tree))              |
+| `Too many authentication failures` | Client offers many keys             | `IdentitiesOnly=yes -i <key>`                                                                                    |
+| Password rejected                  | PAM/auth logs                       | Check account state, PAM, password policy, faillock                                                              |
+| MFA hangs                          | Verbose client + PAM logs           | Check MFA backend reachability and **clock skew**                                                                |
+| Shell hangs after auth             | Auth succeeded, no prompt           | NSS/home/PAM/shell/SELinux ([§21](#21-authentication-succeeds-but-shell-hangs))                                  |
+| SFTP fails                         | Subsystem error                     | Check `Subsystem`, `ForceCommand`, chroot ownership ([§27](#27-sftp-only-design))                                |
+| Forwarding fails                   | `administratively prohibited`       | Check forwarding policy ([§13](#13-forwarding-controls))                                                         |
+| Idle connection drops              | Keepalive/network evidence          | Middleboxes + `ServerAliveInterval` ([§22](#22-sessions-freeze-or-disconnect))                                   |
+| Hangs after a few KB               | Handshake OK then stall             | MTU/PMTU black hole ([§18](#18-connection-timeout))                                                              |
+| Only IPv6 fails                    | `ssh -6` fails                      | Fix IPv6 route/firewall/listener ([§19](#19-ipv4-versus-ipv6))                                                   |
+| Only one client fails              | Client debug differs                | Compare `ssh -G`, versions, algorithms ([§30](#30-ssh--g))                                                       |
+| Only one user fails                | `sshd -T -C` differs                | Check `Match`/account/key policy ([§10](#10-match-blocks))                                                       |
+| Only from one network              | Works elsewhere                     | `Match Address`, `from=`, firewall, cloud SG                                                                     |
+| Intermittent failures              | Sometimes works                     | Load balancer with mismatched host keys; DNS round-robin; `MaxStartups`                                          |
+| Config edit had no effect          | File says X, `sshd -T` says Y       | Drop-in precedence; SLES: vendor config in `/usr/etc/ssh/` ([§9.1](#91-drop-in-precedence-the-first-value-wins)) |
+| `Port` change ignored              | `ss` shows old port                 | Socket activation ([§9.2](#92-socket-activation-when-port-is-ignored))                                           |
 
 ## Part XXII — Anti-patterns
 
@@ -3107,19 +3086,19 @@ find /home /root -name authorized_keys -mmin -60    # new keys in the last hour?
 #### Randomly change algorithms
 
 Do not paste a cipher list from a blog because SSH reported an algorithm
-mismatch. 🔍 Identify what each side actually supports first (`ssh -Q`,
-`ssh -vvv`, `sshd -T`), then make the **narrowest** possible exception
+mismatch. Identify what each side actually supports first (`ssh -Q`, `ssh -vvv`,
+`sshd -T`), then make the **narrowest** possible exception
 ([§29](#29-inspect-capabilities)).
 
 #### Disable security controls to make the problem disappear
 
 ```bash
-setenforce 0                    # 🚨 hides the denial, keeps the misconfiguration
-PasswordAuthentication yes      # 🚨 reopens the estate to credential stuffing
-PermitRootLogin yes             # 🚨 removes accountability and adds risk
-StrictModes no                  # 🚨 papers over a permissions bug
-StrictHostKeyChecking no        # 🚨 silently accepts CHANGED host keys
-chmod -R 777 ~/.ssh             # 🚨 guarantees SSH will refuse the key anyway
+setenforce 0                    # [!!] hides the denial, keeps the misconfiguration
+PasswordAuthentication yes      # [!!] reopens the estate to credential stuffing
+PermitRootLogin yes             # [!!] removes accountability and adds risk
+StrictModes no                  # [!!] papers over a permissions bug
+StrictHostKeyChecking no        # [!!] silently accepts CHANGED host keys
+chmod -R 777 ~/.ssh             # [!!] guarantees SSH will refuse the key anyway
 ```
 
 ✅ Find the **exact** denial and make the **smallest** required change.
@@ -3127,26 +3106,26 @@ chmod -R 777 ~/.ssh             # 🚨 guarantees SSH will refuse the key anyway
 #### Delete `known_hosts` globally
 
 ```bash
-rm ~/.ssh/known_hosts           # 🚨 destroys every trust decision you have made
+rm ~/.ssh/known_hosts           # [!!] destroys every trust decision you have made
 ```
 
 ```bash
-ssh-keygen -F host              # ✅ inspect the specific entry
-ssh-keygen -R host              # ✅ remove only that entry — after verifying
+ssh-keygen -F host              # [ok] inspect the specific entry
+ssh-keygen -R host              # [ok] remove only that entry — after verifying
 ```
 
 #### Restart SSH without testing
 
 ```bash
-sudo systemctl restart sshd     # 🚨 immediately after editing = coin flip
+sudo systemctl restart sshd     # [!!] immediately after editing = coin flip
 ```
 
 ```bash
-sudo sshd -t                    # ✅ 1. syntax
-sudo sshd -T                    # ✅ 2. effective config
+sudo sshd -t                    # [ok] 1. syntax
+sudo sshd -T                    # [ok] 2. effective config
 # 3. keep the existing session open
 # 4. open an independent test session
-sudo systemctl reload ssh       # ✅ 5. reload, not restart
+sudo systemctl reload ssh       # [ok] 5. reload, not restart
 # 6. verify, then close the old session
 ```
 
@@ -3250,12 +3229,12 @@ already have:**
 ssh -vvv user@server
 ```
 
-Verify, in order: 🏷️ host identity · 🔑 authentication · 🚪 authorization ·\
-🐚 shell/SFTP · 🔀 required forwarding works · ❌ prohibited forwarding is refused
-· 📊 logging shows it.
+Verify, in order: host identity · authentication · authorization ·\
+shell/SFTP · required forwarding works · prohibited forwarding is refused ·
+logging shows it.
 
 ```bash
-ssh -o BatchMode=yes user@server 'id' && echo "✅ verified"
+ssh -o BatchMode=yes user@server 'id' && echo "[ok] verified"
 ```
 
 #### Phase 6 — Disarm the rollback
@@ -3272,15 +3251,15 @@ sudo journalctl -u ssh -u sshd --since "5 minutes ago" --no-pager
 sudo journalctl -u ssh -u sshd -f | grep -iE 'fail|refus|error|denied'
 ```
 
-⏱️ Watch long enough to catch the workloads that connect on a schedule — the
-backup job at 02:00 is exactly what breaks after a forwarding change.
+Watch long enough to catch the workloads that connect on a schedule — the backup
+job at 02:00 is exactly what breaks after a forwarding change.
 
 #### Phase 8 — Document and close
 
 Record: what changed, why, the diff, who verified it, and how to roll back. Then
 — and only then — close the old administrative session.
 
-🌍 **For fleets:** roll out in rings — one canary host → one non-critical group\
+**For fleets:** roll out in rings — one canary host → one non-critical group\
 → the rest — with verification between each. Never change the bastion and the
 hosts behind it in the same window.
 
@@ -3288,22 +3267,22 @@ hosts behind it in the same window.
 
 ### 38. Break-glass and out-of-band access design
 
-🧠 Every SSH hardening decision is safe only in proportion to the recovery path
+Every SSH hardening decision is safe only in proportion to the recovery path
 behind it. Design that path **first**, and **test it before you need it**.
 
-| Path                               | Applies to                                                           | Test it by                                            |
-| ---------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------- |
-| 🖥️ Physical/IPMI/iDRAC/iLO console | Bare metal                                                           | Logging in via console once per quarter               |
-| ☁️ Cloud serial console            | AWS EC2 Serial Console, Azure Serial Console, GCP interactive serial | Enabling it *before* you need it, and connecting once |
-| 🧰 Cloud agent                     | AWS SSM Session Manager, Azure Bastion/Run Command, GCP OS Login     | Running a command through it                          |
-| 🚪 Second `sshd`                   | A second instance on an alternate port with an independent config    | Connecting to it                                      |
-| 🛟 Rescue/recovery mode            | Provider rescue image, single-user mode                              | A scheduled drill                                     |
-| 🤖 Config management               | Ansible/Salt/Puppet reaching in over a *different* transport         | An out-of-band run                                    |
+| Path                            | Applies to                                                           | Test it by                                            |
+| ------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------- |
+| Physical/IPMI/iDRAC/iLO console | Bare metal                                                           | Logging in via console once per quarter               |
+| Cloud serial console            | AWS EC2 Serial Console, Azure Serial Console, GCP interactive serial | Enabling it *before* you need it, and connecting once |
+| Cloud agent                     | AWS SSM Session Manager, Azure Bastion/Run Command, GCP OS Login     | Running a command through it                          |
+| Second `sshd`                   | A second instance on an alternate port with an independent config    | Connecting to it                                      |
+| Rescue/recovery mode            | Provider rescue image, single-user mode                              | A scheduled drill                                     |
+| Config management               | Ansible/Salt/Puppet reaching in over a *different* transport         | An out-of-band run                                    |
 
 #### A second, independent `sshd` — the cheapest insurance there is
 
 ```bash
-# 1⃣ A minimal, deliberately conservative rescue configuration
+# 1. A minimal, deliberately conservative rescue configuration
 sudo tee /etc/ssh/sshd_config.rescue >/dev/null <<'EOF'
 Port 2222
 PermitRootLogin prohibit-password
@@ -3326,10 +3305,10 @@ ssh-ed25519 AAAA...your-break-glass-public-key... rescue@ops
 KEY
 
 sudo sshd -t -f /etc/ssh/sshd_config.rescue     # syntax only — see the note above
-getent passwd rescueadmin >/dev/null && echo "✅ rescueadmin exists" || echo "🚨 missing"
-test -s /etc/ssh/rescue_authorized_keys && echo "✅ rescue key present" || echo "🚨 empty"
+getent passwd rescueadmin >/dev/null && echo "[ok] rescueadmin exists" || echo "[!!] missing"
+test -s /etc/ssh/rescue_authorized_keys && echo "[ok] rescue key present" || echo "[!!] empty"
 
-# 2⃣ A unit for it
+# 2. A unit for it
 sudo tee /etc/systemd/system/sshd-rescue.service >/dev/null <<'EOF'
 [Unit]
 Description=Rescue SSH daemon (port 2222)
@@ -3344,10 +3323,10 @@ EOF
 
 sudo systemctl daemon-reload
 sudo systemctl enable --now sshd-rescue
-ss -lntp | grep ':2222'                          # 🧪 verify
+ss -lntp | grep ':2222'                          # verify
 ```
 
-🧱 Restrict it at the firewall to the management network only:
+Restrict it at the firewall to the management network only:
 
 ```bash
 sudo firewall-cmd --permanent --add-rich-rule='rule family=ipv4 source address=10.10.0.0/24 port port=2222 protocol=tcp accept'
@@ -3368,14 +3347,14 @@ ssh -V
 sshd -V 2>&1 | head -1
 dpkg -l openssh-server 2>/dev/null | tail -1
 rpm -q openssh-server   2>/dev/null
-zypper info openssh-server 2>/dev/null | grep -E 'Version|Status'   # 🦎 SLES 15 SP3+/16
-zypper info openssh        2>/dev/null | grep -E 'Version|Status'   # 🦎 SLES 12 (combined package)
+zypper info openssh-server 2>/dev/null | grep -E 'Version|Status'   # SLES 15 SP3+/16
+zypper info openssh        2>/dev/null | grep -E 'Version|Status'   # SLES 12 (combined package)
 
 # Is the RUNNING daemon still using a deleted (pre-upgrade) binary?
 sudo lsof -p "$(pgrep -of sshd)" 2>/dev/null | grep -i deleted
 sudo needs-restarting -s 2>/dev/null    # RHEL-family
 sudo checkrestart       2>/dev/null     # Debian (debian-goodies)
-sudo zypper ps -s       2>/dev/null     # 🦎 SLES — processes using deleted files after update
+sudo zypper ps -s       2>/dev/null     # SLES — processes using deleted files after update
 ```
 
 ⚠️ **Upgrading the package does not restart the daemon on every distribution.**
@@ -3383,7 +3362,7 @@ A host can report a patched version while still running the vulnerable process.
 Check for `(deleted)` mappings after every OpenSSH update, and reload/restart
 deliberately with a verified access path.
 
-🧠 Upstream version facts worth carrying in your head (verify against your own
+Upstream version facts worth carrying in your head (verify against your own
 build with `ssh -V`; what each distribution actually **ships** is in the matrix
 at [§2.1](#21-distribution-matrix) — e.g. Debian 12 = 9.2p1, Debian 13 = 10.0p2,
 Ubuntu 24.04 = 9.6p1, Ubuntu 26.04 = 10.2p1, EL9 = 8.7p1 rebased to 9.9p1 in
@@ -3398,7 +3377,7 @@ number**, so `ssh -V` alone does not prove exposure to a CVE):
 | 8.8                             | ⚠️ `ssh-rsa` (SHA-1) **disabled by default** — the cause of countless "it stopped working after the upgrade" tickets                                                                                                                                                                                                                                                                                                           |
 | 9.0                             | `sntrup761x25519` hybrid PQ KEX by default; `scp` uses the SFTP protocol                                                                                                                                                                                                                                                                                                                                                       |
 | 8.5                             | `PerSourceMaxStartups` / `PerSourceNetBlockSize` added                                                                                                                                                                                                                                                                                                                                                                         |
-| 9.8 (2024-07)                   | 🆕 Daemon split into listener `sshd` + per-session `sshd-session`; `PerSourcePenalties` added; fix for CVE-2024-6387 (the race condition Qualys nicknamed "regreSSHion", affecting 8.5p1–9.7p1)                                                                                                                                                                                                                                |
+| 9.8 (2024-07)                   | Daemon split into listener `sshd` + per-session `sshd-session`; `PerSourcePenalties` added; fix for CVE-2024-6387 (the race condition Qualys nicknamed "regreSSHion", affecting 8.5p1–9.7p1)                                                                                                                                                                                                                                   |
 | 9.9 (2024-09)                   | `mlkem768x25519-sha256` ML-KEM hybrid KEX added; pre-auth compression removed; DSA disabled at compile time by default                                                                                                                                                                                                                                                                                                         |
 | 10.0 (2025-04)                  | DSA support **removed entirely**; `mlkem768x25519-sha256` becomes the default KEX; authentication split into `sshd-auth`; finite-field DH KEX no longer supported by `sshd` by default                                                                                                                                                                                                                                         |
 | 10.1 (2025-10)                  | ⚠️ Warns when a connection negotiates **without** post-quantum key agreement; new `WarnWeakCrypto` client option (default on)                                                                                                                                                                                                                                                                                                  |
@@ -3410,7 +3389,7 @@ number**, so `ssh -V` alone does not prove exposure to a CVE):
 ssh -vvv legacy-host 2>&1 | grep -i 'no matching host key type'
 ```
 
-🌀🟧🎩 **Debian/Ubuntu/RHEL lifecycle reality check (Aug 2026):** Debian 12 **left
+**Debian/Ubuntu/RHEL lifecycle reality check (Aug 2026):** Debian 12 **left
 regular security support in July 2026** — bookworm hosts are now on Debian LTS
 (to mid-2028); the move to Debian 13 brings OpenSSH 9.2 → 10.0 in one step, so
 plan for the ≥8.8 algorithm breakpoints. Ubuntu 22.04 standard support ends
@@ -3419,7 +3398,7 @@ to 2031. RHEL maintenance support ends May 2029 (EL8), May 2032 (EL9) and May
 2035 (EL10) — and EL9's OpenSSH rebase in 9.8 means "we're on RHEL 9, nothing
 changed" is no longer a safe assumption.
 
-🦎 **SLES lifecycle reality check (Aug 2026):** SLES 12 SP5 (OpenSSH 7.2p2) left
+**SLES lifecycle reality check (Aug 2026):** SLES 12 SP5 (OpenSSH 7.2p2) left
 general support in October 2024 and runs on **LTSS until October 2027** (with
 paid "LTSS Extended Security" beyond that) — treat every remaining SLES 12 box
 as a legacy peer needing a documented compatibility exception and a migration
@@ -3477,23 +3456,23 @@ sudo sshd -t -f /etc/ssh/sshd_config.emergency && sudo /usr/sbin/sshd -f /etc/ss
 
 #### Cause-specific fixes
 
-| Cause                                      | Symptom from the console                       | Fix                                                                                                                                                                                                                                     |
-| ------------------------------------------ | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ⚙️ Syntax error                            | `sshd -t` reports a line number                | Fix or remove that line                                                                                                                                                                                                                 |
-| 🧱 Firewall                                | `sshd` listening, no packets arrive            | `firewall-cmd --add-service=ssh --permanent && firewall-cmd --reload` / `ufw allow ssh` / 🦎 SLES 12: add `ssh` to `FW_SERVICES_EXT_TCP` in `/etc/sysconfig/SuSEfirewall2`, then `SuSEfirewall2`                                        |
-| 🔑 Removed your own key                    | `Permission denied (publickey)`                | Re-add via console: `mkdir -p ~/.ssh && echo 'ssh-ed25519 …' >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys`                                                                                                             |
-| 🚪 `AllowUsers`/`AllowGroups` excludes you | Log: `not listed in AllowUsers`                | Add your account or your group                                                                                                                                                                                                          |
-| 🔏 Permissions                             | Log: `bad ownership or modes`                  | `chmod 700 ~/.ssh; chmod 600 ~/.ssh/authorized_keys; chmod 750 ~`                                                                                                                                                                       |
-| 🔐 `AuthenticationMethods` too strict      | Auth loop, never completes                     | Relax temporarily, fix MFA, re-tighten                                                                                                                                                                                                  |
-| 🔒 Account locked                          | Log: `account is locked`                       | `usermod -U alice; chage -E -1 alice`                                                                                                                                                                                                   |
-| 🌐 Wrong bind address                      | `ss` shows `127.0.0.1:22`                      | Fix/remove `ListenAddress`                                                                                                                                                                                                              |
-| 🔌 Port ignored                            | `ss` shows the old port                        | Socket activation ([§9.2](#92-socket-activation-when-port-is-ignored))                                                                                                                                                                  |
-| 🛡️ SELinux                                 | AVC denials in `ausearch`                      | `restorecon -Rv /etc/ssh /home/*/.ssh`                                                                                                                                                                                                  |
-| ❌ fail2ban banned you                     | `Connection refused/timeout` from your IP only | `fail2ban-client set sshd unbanip YOUR_IP`                                                                                                                                                                                              |
-| 🆕 Source penalty                          | Repeated refusals after failed attempts        | Wait it out, or connect from another address; check `PerSourcePenalties`                                                                                                                                                                |
-| 🏷️ Host keys missing/deleted               | `sshd` won't start: `no hostkeys available`    | `ssh-keygen -A` — regenerates **all missing** default host-key types into `/etc/ssh/` (empty passphrase, default bits), skipping any that exist; then `sshd -t` and warn users the fingerprint changed ([§8](#8-host-key-verification)) |
-| 💾 Full disk                               | Auth fails oddly; logs stop                    | `df -h; journalctl --vacuum-size=200M`                                                                                                                                                                                                  |
-| ⏰ Clock skew                              | Certificates/MFA rejected                      | `timedatectl set-ntp true; chronyc makestep`                                                                                                                                                                                            |
+| Cause                                   | Symptom from the console                       | Fix                                                                                                                                                                                                                                     |
+| --------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Syntax error                            | `sshd -t` reports a line number                | Fix or remove that line                                                                                                                                                                                                                 |
+| Firewall                                | `sshd` listening, no packets arrive            | `firewall-cmd --add-service=ssh --permanent && firewall-cmd --reload` / `ufw allow ssh` / SLES 12: add `ssh` to `FW_SERVICES_EXT_TCP` in `/etc/sysconfig/SuSEfirewall2`, then `SuSEfirewall2`                                           |
+| Removed your own key                    | `Permission denied (publickey)`                | Re-add via console: `mkdir -p ~/.ssh && echo 'ssh-ed25519 …' >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys`                                                                                                             |
+| `AllowUsers`/`AllowGroups` excludes you | Log: `not listed in AllowUsers`                | Add your account or your group                                                                                                                                                                                                          |
+| Permissions                             | Log: `bad ownership or modes`                  | `chmod 700 ~/.ssh; chmod 600 ~/.ssh/authorized_keys; chmod 750 ~`                                                                                                                                                                       |
+| `AuthenticationMethods` too strict      | Auth loop, never completes                     | Relax temporarily, fix MFA, re-tighten                                                                                                                                                                                                  |
+| Account locked                          | Log: `account is locked`                       | `usermod -U alice; chage -E -1 alice`                                                                                                                                                                                                   |
+| Wrong bind address                      | `ss` shows `127.0.0.1:22`                      | Fix/remove `ListenAddress`                                                                                                                                                                                                              |
+| Port ignored                            | `ss` shows the old port                        | Socket activation ([§9.2](#92-socket-activation-when-port-is-ignored))                                                                                                                                                                  |
+| SELinux                                 | AVC denials in `ausearch`                      | `restorecon -Rv /etc/ssh /home/*/.ssh`                                                                                                                                                                                                  |
+| ❌ fail2ban banned you                  | `Connection refused/timeout` from your IP only | `fail2ban-client set sshd unbanip YOUR_IP`                                                                                                                                                                                              |
+| Source penalty                          | Repeated refusals after failed attempts        | Wait it out, or connect from another address; check `PerSourcePenalties`                                                                                                                                                                |
+| Host keys missing/deleted               | `sshd` won't start: `no hostkeys available`    | `ssh-keygen -A` — regenerates **all missing** default host-key types into `/etc/ssh/` (empty passphrase, default bits), skipping any that exist; then `sshd -t` and warn users the fingerprint changed ([§8](#8-host-key-verification)) |
+| Full disk                               | Auth fails oddly; logs stop                    | `df -h; journalctl --vacuum-size=200M`                                                                                                                                                                                                  |
+| Clock skew                              | Certificates/MFA rejected                      | `timedatectl set-ntp true; chronyc makestep`                                                                                                                                                                                            |
 
 #### Offline repair (rescue image, filesystem mounted)
 
@@ -3503,7 +3482,7 @@ sudo vi /mnt/etc/ssh/sshd_config
 sudo mkdir -p /mnt/root/.ssh
 echo 'ssh-ed25519 AAAAC3... recovery@ops' | sudo tee -a /mnt/root/.ssh/authorized_keys
 sudo chmod 700 /mnt/root/.ssh && sudo chmod 600 /mnt/root/.ssh/authorized_keys
-sudo chroot /mnt /usr/sbin/sshd -t          # ✅ validate before rebooting
+sudo chroot /mnt /usr/sbin/sshd -t          # [ok] validate before rebooting
 ```
 
 📝 Afterwards, write down which recovery path worked and how long it took. That
@@ -3511,12 +3490,12 @@ number is the real measure of your operational resilience.
 
 ### 41. Brute-force defence and rate limiting
 
-🧠 **Layer the defences.** Any single one of these is bypassable; together they
+**Layer the defences.** Any single one of these is bypassable; together they
 make commodity attacks irrelevant.
 
 ```text
-🧱 Network filter  →  ⏱️ SSH rate limits  →  🔑 Key-only auth  →  📊 Detection
-   (best ROI)          (built-in)            (the real control)   (fail2ban, SIEM)
+Network filter  →  SSH rate limits  →  Key-only auth  →  Detection
+(best ROI)         (built-in)          (the real control) (fail2ban, SIEM)
 ```
 
 #### Layer 1 — Do not expose it
@@ -3567,7 +3546,7 @@ PerSourcePenaltyExemptList 10.10.0.0/24
 sudo sshd -T | grep -i persource
 ```
 
-🧠 `PerSourcePenalties` accumulates penalties for failed authentications, crashes
+`PerSourcePenalties` accumulates penalties for failed authentications, crashes
 and protocol errors, and refuses that source for an increasing period. It
 replaces much of what `fail2ban` was invented for — with no extra daemon, no log
 parsing and no race conditions.
@@ -3612,7 +3591,7 @@ sudo systemctl enable --now fail2ban
 
 # Operate it
 sudo fail2ban-client status sshd
-sudo fail2ban-client set sshd unbanip 203.0.113.55     # 🚑 unban yourself
+sudo fail2ban-client set sshd unbanip 203.0.113.55     # unban yourself
 sudo fail2ban-client get sshd banned
 ```
 
@@ -3633,7 +3612,7 @@ sudo journalctl -u ssh -u sshd --since "24 hours ago" \
 # Ratio worth watching: successful vs failed authentications
 ```
 
-🧠 On a key-only server, brute force is **noise, not risk** — an attacker cannot
+On a key-only server, brute force is **noise, not risk** — an attacker cannot
 guess an Ed25519 key. Rate limiting is there to protect log volume, CPU and your
 alerting signal-to-noise, not to be the thing standing between you and
 compromise.
@@ -3651,19 +3630,19 @@ restrict,from="10.0.0.0/8",command="/usr/local/bin/backup",expiry-time="20261231
 
 | Option                                 | Effect                                                                                                                           |
 | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| 🔒 `restrict`                          | **Deny everything**: no port/agent/X11/StreamLocal forwarding, no pty, no user RC. ✅ Start here, then re-enable what is needed. |
+| `restrict`                             | **Deny everything**: no port/agent/X11/StreamLocal forwarding, no pty, no user RC. ✅ Start here, then re-enable what is needed. |
 | `permit-pty`                           | Re-allow a pty after `restrict`                                                                                                  |
 | `permit-port-forwarding`               | Re-allow `-L`/`-R` after `restrict`                                                                                              |
 | `permit-agent-forwarding`              | Re-allow `-A` after `restrict`                                                                                                   |
 | `permit-X11-forwarding`                | Re-allow X11 after `restrict`                                                                                                    |
 | `permit-user-rc`                       | Re-allow `~/.ssh/rc` execution                                                                                                   |
-| 🌍 `from="pattern-list"`               | Source restriction; supports CIDR, wildcards and `!` negation                                                                    |
-| 🔨 `command="cmd"`                     | Force this command; the client's request lands in `$SSH_ORIGINAL_COMMAND`                                                        |
-| ⏱️ `expiry-time="YYYYMMDDHHMM"`        | Key stops working after this time                                                                                                |
+| `from="pattern-list"`                  | Source restriction; supports CIDR, wildcards and `!` negation                                                                    |
+| `command="cmd"`                        | Force this command; the client's request lands in `$SSH_ORIGINAL_COMMAND`                                                        |
+| `expiry-time="YYYYMMDDHHMM"`           | Key stops working after this time                                                                                                |
 | `environment="K=V"`                    | Set an env var — ⚠️ requires `PermitUserEnvironment yes` (avoid)                                                                 |
 | `no-port-forwarding` etc.              | Legacy negative forms; `restrict` is clearer                                                                                     |
 | `tunnel="n"`                           | Force a specific tun device                                                                                                      |
-| 🔐 `verify-required`                   | Require a FIDO PIN/UV for `*-sk` keys                                                                                            |
+| `verify-required`                      | Require a FIDO PIN/UV for `*-sk` keys                                                                                            |
 | `touch-required` / `no-touch-required` | Control the FIDO presence check                                                                                                  |
 | `principals="a,b"`                     | For CA lines: which principals this CA may certify                                                                               |
 | `cert-authority`                       | Treat the key as a CA that signs user certificates                                                                               |
@@ -3684,7 +3663,7 @@ restrict,permit-port-forwarding,command="/bin/false" ssh-ed25519 AAAAC3... tunne
 restrict,permit-pty,expiry-time="20261231",from="203.0.113.0/24" ssh-ed25519 AAAAC3... contractor
 ```
 
-🔨 A `command=` wrapper should validate, not trust, what the client asked for:
+A `command=` wrapper should validate, not trust, what the client asked for:
 
 ```bash
 #!/usr/bin/env bash
@@ -3692,7 +3671,7 @@ restrict,permit-pty,expiry-time="20261231",from="203.0.113.0/24" ssh-ed25519 AAA
 set -euo pipefail
 case "${SSH_ORIGINAL_COMMAND:-}" in
   "rsync --server --sender "*) exec ${SSH_ORIGINAL_COMMAND} ;;
-  *) printf '🚨 rejected: %s\n' "${SSH_ORIGINAL_COMMAND:-<none>}" >&2; exit 1 ;;
+  *) printf '[!!] rejected: %s\n' "${SSH_ORIGINAL_COMMAND:-<none>}" >&2; exit 1 ;;
 esac
 ```
 
@@ -3706,13 +3685,13 @@ container.
 Both force a command server-side; they live in different places, are set by
 different people, and interact:
 
-|                  | `command="…"`                                                                                                            | `ForceCommand …`                                               |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
-| 📍 Lives in      | One line of `authorized_keys`                                                                                            | `sshd_config` (usually inside `Match`)                         |
-| 🎚️ Scope         | **This one key** — other keys on the same account are unaffected                                                         | Every login the block matches, all keys, all methods           |
-| 👤 Set by        | Whoever manages that key line (possibly the user)                                                                        | The administrator only                                         |
-| 🥊 If both apply | **`ForceCommand` wins** — the `command=` value is ignored (the original client request stays in `$SSH_ORIGINAL_COMMAND`) | —                                                              |
-| ✅ Use for       | Per-credential restriction: backup key, deploy key, tunnel key                                                           | Account/group policy: SFTP-only groups, no-shell bastion users |
+|               | `command="…"`                                                                                                            | `ForceCommand …`                                               |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
+| Lives in      | One line of `authorized_keys`                                                                                            | `sshd_config` (usually inside `Match`)                         |
+| Scope         | **This one key** — other keys on the same account are unaffected                                                         | Every login the block matches, all keys, all methods           |
+| Set by        | Whoever manages that key line (possibly the user)                                                                        | The administrator only                                         |
+| If both apply | **`ForceCommand` wins** — the `command=` value is ignored (the original client request stays in `$SSH_ORIGINAL_COMMAND`) | —                                                              |
+| Use for       | Per-credential restriction: backup key, deploy key, tunnel key                                                           | Account/group policy: SFTP-only groups, no-shell bastion users |
 
 ⚠️ Practical consequences: on accounts where users write their own
 `authorized_keys`, `command=` is a *user-editable* control — policy you must
@@ -3723,7 +3702,7 @@ is `restrict` / `DisableForwarding` ([§13](#13-forwarding-controls)).
 
 ### 43. Key revocation lists (KRL)
 
-🧠 Removing a key from one `authorized_keys` file is not revocation — it is
+Removing a key from one `authorized_keys` file is not revocation — it is
 housekeeping on one host. A **KRL** revokes a credential estate-wide from a
 single distributed file.
 
@@ -3757,7 +3736,7 @@ sudo sshd -t && sudo systemctl reload ssh 2>/dev/null || sudo systemctl reload s
 
 # Prove it: a revoked key must now fail
 ssh -o IdentitiesOnly=yes -i ./compromised1 user@server true \
-  && echo "🚨 REVOCATION FAILED" || echo "✅ revoked key refused"
+  && echo "[!!] REVOCATION FAILED" || echo "[ok] revoked key refused"
 ```
 
 ⚠️ `RevokedKeys` pointing at a **missing or unreadable** file causes `sshd` to
@@ -3811,27 +3790,27 @@ ssh -o BatchMode=yes \
     deploy@host 'set -euo pipefail; /opt/deploy/run.sh'
 ```
 
-| Option                                                    | Why                                                          |
-| --------------------------------------------------------- | ------------------------------------------------------------ |
-| `BatchMode=yes`                                           | 🔇 Never prompt — fail instead of hanging a pipeline forever |
-| `ConnectTimeout`                                          | ⏱️ Bounded failure                                           |
-| `StrictHostKeyChecking=yes` + pinned `UserKnownHostsFile` | ✅ Real host verification in CI                              |
-| `PasswordAuthentication=no`                               | 🔑 Keys only                                                 |
-| `ExitOnForwardFailure=yes`                                | 🔀 Fail if a required tunnel does not come up                |
+| Option                                                    | Why                                                       |
+| --------------------------------------------------------- | --------------------------------------------------------- |
+| `BatchMode=yes`                                           | Never prompt — fail instead of hanging a pipeline forever |
+| `ConnectTimeout`                                          | Bounded failure                                           |
+| `StrictHostKeyChecking=yes` + pinned `UserKnownHostsFile` | ✅ Real host verification in CI                           |
+| `PasswordAuthentication=no`                               | Keys only                                                 |
+| `ExitOnForwardFailure=yes`                                | Fail if a required tunnel does not come up                |
 
-🔑 Pin host keys properly instead of disabling checking:
+Pin host keys properly instead of disabling checking:
 
 ```bash
 # Generate a CI known_hosts from a trusted source, once
 ssh-keyscan -t ed25519 host1 host2 host3 > /etc/ci/known_hosts
-ssh-keygen -lf /etc/ci/known_hosts        # 🧪 verify fingerprints out-of-band, then commit
+ssh-keygen -lf /etc/ci/known_hosts        # verify fingerprints out-of-band, then commit
 ```
 
 ✅ Better still, use a **host CA** so CI trusts one `@cert-authority` line
 forever ([§15](#15-ssh-certificates)).
 
-🕐 In ephemeral CI runners, prefer **short-lived certificates** minted per job
-over long-lived deploy keys:
+In ephemeral CI runners, prefer **short-lived certificates** minted per job over
+long-lived deploy keys:
 
 ```bash
 # The job requests a 10-minute credential from the CA service
@@ -3864,7 +3843,7 @@ done | sort
 
 # Keys weaker than 3072 bits, or of deprecated types
 sudo find /home /root -name authorized_keys -exec ssh-keygen -lf {} \; 2>/dev/null \
-  | awk '$1 < 3072 || /\(DSA\)|\(RSA1\)/ {print "⚠️  "$0}'
+  | awk '$1 < 3072 || /\(DSA\)|\(RSA1\)/ {print "[!] "$0}'
 
 # Host keys older than two years
 for k in /etc/ssh/ssh_host_*_key.pub; do
@@ -3882,7 +3861,7 @@ for h in $(cat hosts.txt); do
   printf '── %s: ' "$h"
   ssh -o BatchMode=yes -o ConnectTimeout=5 "$h" \
     'sshd -T 2>/dev/null | grep -i "^passwordauthentication\|^permitrootlogin" | tr "\n" " "' \
-    || echo "❌ unreachable"
+    || echo "[xx] unreachable"
   echo
 done
 ```
@@ -3894,17 +3873,17 @@ common SSH settings onto the frameworks that ask for them. ⚠️ Always defer t
 the current text of the standard and your own audit scope; these are
 orientation, not a substitute for the source.
 
-| Control area                        | Typical SSH implementation                                                        | Commonly referenced in                                                                 |
-| ----------------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| 🔑 Strong authentication            | `PubkeyAuthentication yes`, `PasswordAuthentication no`, MFA                      | ISO/IEC 27001 A.5.17, A.8.5 · NIST SP 800-53 IA-2, IA-5 · BSI SYS.1.1 · CIS Benchmarks |
-| 👑 Least privilege / no shared root | `PermitRootLogin no`, `AllowGroups`, `sudo` with attribution                      | ISO 27001 A.8.2 · NIST AC-6 · BSI ORP.4                                                |
-| 🔒 Cryptographic strength           | Maintained algorithm defaults, PQ-hybrid KEX, ≥256-bit keys                       | NIST SP 800-131A · BSI TR-02102-4 · ISO 27001 A.8.24                                   |
-| 📊 Logging and accountability       | `LogLevel VERBOSE`, central log shipping, key IDs in certs                        | ISO 27001 A.8.15 · NIST AU-2, AU-12 · BSI OPS.1.1.5                                    |
-| ⏱️ Session timeout                  | `ClientAliveInterval`, `ClientAliveCountMax`, `LoginGraceTime`                    | ISO 27001 A.8.1 · NIST AC-11/AC-12 · CIS                                               |
-| 🚪 Access review and revocation     | CA + KRL, `expiry-time=`, periodic key audit                                      | ISO 27001 A.5.18 · NIST AC-2 · BSI ORP.4.A9                                            |
-| 🧱 Network restriction              | `AllowGroups`+`Match Address`, firewall, bastion                                  | ISO 27001 A.8.20-8.22 · NIST SC-7                                                      |
-| ♻️ Change control                   | `sshd -T` baseline + drift detection ([§34](#34-lightweight-health-check))        | ISO 27001 A.8.32 · NIST CM-3, CM-6                                                     |
-| 🩹 Patch management                 | Tracked OpenSSH version, restart after upgrade ([§39](#39-patch-and-cve-hygiene)) | ISO 27001 A.8.8 · NIST SI-2 · BSI OPS.1.1.3                                            |
+| Control area                     | Typical SSH implementation                                                        | Commonly referenced in                                                                 |
+| -------------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Strong authentication            | `PubkeyAuthentication yes`, `PasswordAuthentication no`, MFA                      | ISO/IEC 27001 A.5.17, A.8.5 · NIST SP 800-53 IA-2, IA-5 · BSI SYS.1.1 · CIS Benchmarks |
+| Least privilege / no shared root | `PermitRootLogin no`, `AllowGroups`, `sudo` with attribution                      | ISO 27001 A.8.2 · NIST AC-6 · BSI ORP.4                                                |
+| Cryptographic strength           | Maintained algorithm defaults, PQ-hybrid KEX, ≥256-bit keys                       | NIST SP 800-131A · BSI TR-02102-4 · ISO 27001 A.8.24                                   |
+| Logging and accountability       | `LogLevel VERBOSE`, central log shipping, key IDs in certs                        | ISO 27001 A.8.15 · NIST AU-2, AU-12 · BSI OPS.1.1.5                                    |
+| Session timeout                  | `ClientAliveInterval`, `ClientAliveCountMax`, `LoginGraceTime`                    | ISO 27001 A.8.1 · NIST AC-11/AC-12 · CIS                                               |
+| Access review and revocation     | CA + KRL, `expiry-time=`, periodic key audit                                      | ISO 27001 A.5.18 · NIST AC-2 · BSI ORP.4.A9                                            |
+| Network restriction              | `AllowGroups`+`Match Address`, firewall, bastion                                  | ISO 27001 A.8.20-8.22 · NIST SC-7                                                      |
+| Change control                   | `sshd -T` baseline + drift detection ([§34](#34-lightweight-health-check))        | ISO 27001 A.8.32 · NIST CM-3, CM-6                                                     |
+| Patch management                 | Tracked OpenSSH version, restart after upgrade ([§39](#39-patch-and-cve-hygiene)) | ISO 27001 A.8.8 · NIST SI-2 · BSI OPS.1.1.3                                            |
 
 ✅ **The audit artefact that actually helps you** is a stored `sshd -T` baseline
 per host class, plus the drift report showing it has not changed. It answers
@@ -3917,98 +3896,98 @@ per host class, plus the drift report showing it has not changed. It answers
 #### Client
 
 ```bash
-ssh -vvv user@host                      # 🔍 verbose handshake
-ssh -4 user@host   /  ssh -6 user@host  # 🌐 force address family
-ssh -G host                             # ⚙️ effective client config
-ssh -Q kex | ssh -Q cipher | ssh -Q key # 🔐 supported algorithms
-ssh -F /dev/null -vvv user@host         # 🧪 ignore all client config
-ssh -o IdentitiesOnly=yes -i KEY host   # 🎯 offer exactly one key
-ssh -Z user@host                        # 🆕 10.5+: list keys to be tried, in order
-ssh -J bastion target                   # 🏰 jump host
-ssh -O check host  /  ssh -O exit host  # 🚀 manage a multiplexed master
-ssh-keygen -F host                      # 🏷️ look up a known_hosts entry
-ssh-keygen -R host                      # 🧹 remove one known_hosts entry
-ssh-keygen -lf key.pub                  # 🔑 fingerprint
-ssh-keygen -L -f cert.pub               # 🎫 inspect a certificate
-ssh-add -l  /  ssh-add -c -t 4h KEY     # 🧳 agent contents / confirmed+expiring
+ssh -vvv user@host                      # verbose handshake
+ssh -4 user@host   /  ssh -6 user@host  # force address family
+ssh -G host                             # effective client config
+ssh -Q kex | ssh -Q cipher | ssh -Q key # supported algorithms
+ssh -F /dev/null -vvv user@host         # ignore all client config
+ssh -o IdentitiesOnly=yes -i KEY host   # offer exactly one key
+ssh -Z user@host                        # 10.5+: list keys to be tried, in order
+ssh -J bastion target                   # jump host
+ssh -O check host  /  ssh -O exit host  # manage a multiplexed master
+ssh-keygen -F host                      # look up a known_hosts entry
+ssh-keygen -R host                      # remove one known_hosts entry
+ssh-keygen -lf key.pub                  # fingerprint
+ssh-keygen -L -f cert.pub               # inspect a certificate
+ssh-add -l  /  ssh-add -c -t 4h KEY     # agent contents / confirmed+expiring
 ```
 
 #### Server
 
 ```bash
-sudo sshd -t                            # ✅ syntax check
-sudo sshd -T                            # ⚙️ effective config
-sudo sshd -T -C user=U,host=H,addr=IP   # 🎛️ per-connection effective config
-sudo /usr/sbin/sshd -ddd -e -p 2222     # 🥇 foreground debug daemon
-sudo ss -lntp | grep sshd               # 👂 listeners
-sudo journalctl -u ssh -u sshd -f       # 📊 follow logs
-sudo systemctl reload ssh               # ♻️ apply config (not restart)
-ssh-keygen -Q -f krl -l                 # ♻️ inspect a KRL
+sudo sshd -t                            # [ok] syntax check
+sudo sshd -T                            # effective config
+sudo sshd -T -C user=U,host=H,addr=IP   # per-connection effective config
+sudo /usr/sbin/sshd -ddd -e -p 2222     # best: foreground debug daemon
+sudo ss -lntp | grep sshd               # listeners
+sudo journalctl -u ssh -u sshd -f       # follow logs
+sudo systemctl reload ssh               # apply config (not restart)
+ssh-keygen -Q -f krl -l                 # inspect a KRL
 ```
 
 #### Network
 
 ```bash
-getent hosts host                       # 🌐 resolution
-ip route get IP                         # 🛣️ route + source address
-ss -tnp  /  ss -ti                      # 🔌 sockets / TCP internals
-nc -vz host 22                          # 🔌 port reachability
-tracepath IP  /  mtr -T -P 22 IP        # 🧩 path + MTU + loss
+getent hosts host                       # resolution
+ip route get IP                         # route + source address
+ss -tnp  /  ss -ti                      # sockets / TCP internals
+nc -vz host 22                          # port reachability
+tracepath IP  /  mtr -T -P 22 IP        # path + MTU + loss
 sudo tcpdump -ni any 'tcp port 22'      # packet truth
 ```
 
 #### Security
 
 ```bash
-namei -l ~/.ssh/authorized_keys         # 🔏 whole-path permissions
-ssh-keygen -lf ~/.ssh/authorized_keys   # 🔑 fingerprint every authorized key
+namei -l ~/.ssh/authorized_keys         # whole-path permissions
+ssh-keygen -lf ~/.ssh/authorized_keys   # fingerprint every authorized key
 sudo sshd -T | grep -iE 'permitrootlogin|passwordauthentication|pubkeyauthentication'
-sudo faillock --user U --reset          # 🔒 clear a lockout
-sudo fail2ban-client set sshd unbanip IP # 🚑 unban
-ssh-audit host                          # 🔬 external crypto assessment
+sudo faillock --user U --reset          # clear a lockout
+sudo fail2ban-client set sshd unbanip IP # unban
+ssh-audit host                          # external crypto assessment
 ```
 
 ### 48. Error-string index
 
 Search this table for the **exact** text your client or server printed.
 
-| Message                                                                  | Layer        | Most likely cause → go to                                                                                                                                                             |
-| ------------------------------------------------------------------------ | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ssh: Could not resolve hostname`                                        | 🌐 DNS       | Name/NSS/typo → [§4](#4-client-side-triage)                                                                                                                                           |
-| `ssh: connect to host … port 22: Network is unreachable`                 | 🛣️ Routing   | No route / wrong family → [§19](#19-ipv4-versus-ipv6)                                                                                                                                 |
-| `ssh: connect to host … port 22: Connection refused`                     | 🔌 TCP       | Not listening, or firewall REJECT → [§17](#17-connection-refused)                                                                                                                     |
-| `ssh: connect to host … port 22: Connection timed out`                   | 🧱 Filter    | Silent DROP upstream → [§18](#18-connection-timeout)                                                                                                                                  |
-| `Connection reset by peer`                                               | 🧱/⏱️        | Middlebox, TCP wrappers, `MaxStartups` → [§17](#17-connection-refused) — sibling of the `kex_exchange_identification` row below: reset **before** the banner vs. closed **during** it |
-| `kex_exchange_identification: Connection closed by remote host`          | 🤝 Pre-auth  | Rate limiting / penalty / scanner load → [§41](#41-brute-force-defence-and-rate-limiting) — same causes as `Connection reset by peer` above, one step later in the handshake          |
-| `Unable to negotiate with … no matching host key type found`             | 🏷️ Algo      | `ssh-rsa` disabled since 8.8 → [§29](#29-inspect-capabilities)                                                                                                                        |
-| `Unable to negotiate with … no matching key exchange method found`       | 🔐 Algo      | KEX mismatch → [§29](#29-inspect-capabilities)                                                                                                                                        |
-| `Unable to negotiate with … no matching cipher found`                    | 🔒 Algo      | Cipher mismatch → [§29](#29-inspect-capabilities)                                                                                                                                     |
-| `WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!`                       | ✅ Identity  | **Verify before deleting** → [§8](#8-host-key-verification)                                                                                                                           |
-| `Host key verification failed.`                                          | ✅ Identity  | Unknown/changed key, or `StrictHostKeyChecking` → [§8](#8-host-key-verification)                                                                                                      |
-| `Permission denied (publickey).`                                         | 👤 Auth      | Full decision tree → [§6](#6-permission-denied-publickey--decision-tree)                                                                                                              |
-| `Permission denied (publickey,password).`                                | 👤 Auth      | Both offered and both failed → [§6](#6-permission-denied-publickey--decision-tree)                                                                                                    |
-| `Received disconnect … Too many authentication failures`                 | 🔁 Auth      | Agent offering too many keys → [§5](#5-public-key-authentication)                                                                                                                     |
-| `Agent admitted failure to sign using the key`                           | 🧳 Agent     | Wrong/expired agent key → [§16](#16-agent-forwarding)                                                                                                                                 |
-| `sign_and_send_pubkey: signing failed for ED25519-SK … device not found` | 🔐 FIDO      | Token not present/unlocked → [§14](#14-user-keys)                                                                                                                                     |
-| `Authentication refused: bad ownership or modes for directory`           | 🔏 Server    | `StrictModes` → [§5](#5-public-key-authentication)                                                                                                                                    |
-| `User … not allowed because not listed in AllowUsers`                    | 🚪 Authz     | Allow-list → [§12](#12-high-value-controls)                                                                                                                                           |
-| `User … not allowed because account is locked`                           | 🔒 Account   | `usermod -U`, `chage -E -1` → [§6](#6-permission-denied-publickey--decision-tree)                                                                                                     |
-| `This account is currently not available.`                               | 🐚 Shell     | Shell is `/sbin/nologin` → [§21](#21-authentication-succeeds-but-shell-hangs)                                                                                                         |
-| `Timeout before authentication for …`                                    | ⏱️ Server    | `LoginGraceTime`, slow MFA/DNS → [§20](#20-slow-before-authentication)                                                                                                                |
-| `channel N: open failed: administratively prohibited`                    | 🔀 Policy    | Forwarding disabled → [§13](#13-forwarding-controls)                                                                                                                                  |
-| `bind: Cannot assign requested address`                                  | 🔀 Forward   | Binding a forward to an address that does not exist                                                                                                                                   |
-| `Address already in use` (on `-L`)                                       | 🔀 Forward   | Local port taken — `ss -lntp \| grep PORT`                                                                                                                                            |
-| `subsystem request failed on channel 0`                                  | 📁 SFTP      | `Subsystem sftp` missing or `ForceCommand` conflict → [§27](#27-sftp-only-design)                                                                                                     |
-| `Received message too long …`                                            | 📁 SFTP      | Server-side shell startup printing output — silence `.bashrc` for non-interactive use                                                                                                 |
-| `packet_write_wait: Connection to … Broken pipe`                         | 💤 Network   | Idle timeout / path loss → [§22](#22-sessions-freeze-or-disconnect)                                                                                                                   |
-| `client_loop: send disconnect: Broken pipe`                              | 💤 Network   | Same, newer wording → [§22](#22-sessions-freeze-or-disconnect)                                                                                                                        |
-| `Corrupted MAC on input` / `padding error`                               | 🌐 Transport | Genuine data corruption — bad NIC, offload bug, or a tampering middlebox                                                                                                              |
-| `Bad configuration option: …`                                            | ⚙️ Config    | Typo, or an option too new/old for this build → `sshd -t`                                                                                                                             |
-| `no such identity: …: No such file or directory`                         | 🔑 Client    | `IdentityFile` path wrong → `ssh -G host \| grep identityfile`                                                                                                                        |
-| `Load key "…": bad permissions`                                          | 🔏 Client    | `chmod 600` the private key                                                                                                                                                           |
-| `sshd: no hostkeys available -- exiting`                                 | 🖥️ Server    | Host keys missing → `ssh-keygen -A`                                                                                                                                                   |
-| `PTY allocation request failed on channel 0`                             | 📺 Session   | `PermitTTY no`, or `/dev/pts` not mounted                                                                                                                                             |
-| `shell request failed on channel 0`                                      | 🐚 Session   | `ForceCommand`/`internal-sftp` blocking a shell → [§27](#27-sftp-only-design)                                                                                                         |
+| Message                                                                  | Layer           | Most likely cause → go to                                                                                                                                                             |
+| ------------------------------------------------------------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ssh: Could not resolve hostname`                                        | DNS             | Name/NSS/typo → [§4](#4-client-side-triage)                                                                                                                                           |
+| `ssh: connect to host … port 22: Network is unreachable`                 | Routing         | No route / wrong family → [§19](#19-ipv4-versus-ipv6)                                                                                                                                 |
+| `ssh: connect to host … port 22: Connection refused`                     | TCP             | Not listening, or firewall REJECT → [§17](#17-connection-refused)                                                                                                                     |
+| `ssh: connect to host … port 22: Connection timed out`                   | Filter          | Silent DROP upstream → [§18](#18-connection-timeout)                                                                                                                                  |
+| `Connection reset by peer`                                               | Filter/capacity | Middlebox, TCP wrappers, `MaxStartups` → [§17](#17-connection-refused) — sibling of the `kex_exchange_identification` row below: reset **before** the banner vs. closed **during** it |
+| `kex_exchange_identification: Connection closed by remote host`          | Pre-auth        | Rate limiting / penalty / scanner load → [§41](#41-brute-force-defence-and-rate-limiting) — same causes as `Connection reset by peer` above, one step later in the handshake          |
+| `Unable to negotiate with … no matching host key type found`             | Algo            | `ssh-rsa` disabled since 8.8 → [§29](#29-inspect-capabilities)                                                                                                                        |
+| `Unable to negotiate with … no matching key exchange method found`       | Algo            | KEX mismatch → [§29](#29-inspect-capabilities)                                                                                                                                        |
+| `Unable to negotiate with … no matching cipher found`                    | Algo            | Cipher mismatch → [§29](#29-inspect-capabilities)                                                                                                                                     |
+| `WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!`                       | Identity        | **Verify before deleting** → [§8](#8-host-key-verification)                                                                                                                           |
+| `Host key verification failed.`                                          | Identity        | Unknown/changed key, or `StrictHostKeyChecking` → [§8](#8-host-key-verification)                                                                                                      |
+| `Permission denied (publickey).`                                         | Auth            | Full decision tree → [§6](#6-permission-denied-publickey--decision-tree)                                                                                                              |
+| `Permission denied (publickey,password).`                                | Auth            | Both offered and both failed → [§6](#6-permission-denied-publickey--decision-tree)                                                                                                    |
+| `Received disconnect … Too many authentication failures`                 | Auth            | Agent offering too many keys → [§5](#5-public-key-authentication)                                                                                                                     |
+| `Agent admitted failure to sign using the key`                           | Agent           | Wrong/expired agent key → [§16](#16-agent-forwarding)                                                                                                                                 |
+| `sign_and_send_pubkey: signing failed for ED25519-SK … device not found` | FIDO            | Token not present/unlocked → [§14](#14-user-keys)                                                                                                                                     |
+| `Authentication refused: bad ownership or modes for directory`           | Server          | `StrictModes` → [§5](#5-public-key-authentication)                                                                                                                                    |
+| `User … not allowed because not listed in AllowUsers`                    | Authz           | Allow-list → [§12](#12-high-value-controls)                                                                                                                                           |
+| `User … not allowed because account is locked`                           | Account         | `usermod -U`, `chage -E -1` → [§6](#6-permission-denied-publickey--decision-tree)                                                                                                     |
+| `This account is currently not available.`                               | Shell           | Shell is `/sbin/nologin` → [§21](#21-authentication-succeeds-but-shell-hangs)                                                                                                         |
+| `Timeout before authentication for …`                                    | Server          | `LoginGraceTime`, slow MFA/DNS → [§20](#20-slow-before-authentication)                                                                                                                |
+| `channel N: open failed: administratively prohibited`                    | Policy          | Forwarding disabled → [§13](#13-forwarding-controls)                                                                                                                                  |
+| `bind: Cannot assign requested address`                                  | Forward         | Binding a forward to an address that does not exist                                                                                                                                   |
+| `Address already in use` (on `-L`)                                       | Forward         | Local port taken — `ss -lntp \| grep PORT`                                                                                                                                            |
+| `subsystem request failed on channel 0`                                  | SFTP            | `Subsystem sftp` missing or `ForceCommand` conflict → [§27](#27-sftp-only-design)                                                                                                     |
+| `Received message too long …`                                            | SFTP            | Server-side shell startup printing output — silence `.bashrc` for non-interactive use                                                                                                 |
+| `packet_write_wait: Connection to … Broken pipe`                         | Network         | Idle timeout / path loss → [§22](#22-sessions-freeze-or-disconnect)                                                                                                                   |
+| `client_loop: send disconnect: Broken pipe`                              | Network         | Same, newer wording → [§22](#22-sessions-freeze-or-disconnect)                                                                                                                        |
+| `Corrupted MAC on input` / `padding error`                               | Transport       | Genuine data corruption — bad NIC, offload bug, or a tampering middlebox                                                                                                              |
+| `Bad configuration option: …`                                            | Config          | Typo, or an option too new/old for this build → `sshd -t`                                                                                                                             |
+| `no such identity: …: No such file or directory`                         | Client          | `IdentityFile` path wrong → `ssh -G host \| grep identityfile`                                                                                                                        |
+| `Load key "…": bad permissions`                                          | Client          | `chmod 600` the private key                                                                                                                                                           |
+| `sshd: no hostkeys available -- exiting`                                 | Server          | Host keys missing → `ssh-keygen -A`                                                                                                                                                   |
+| `PTY allocation request failed on channel 0`                             | Session         | `PermitTTY no`, or `/dev/pts` not mounted                                                                                                                                             |
+| `shell request failed on channel 0`                                      | Session         | `ForceCommand`/`internal-sftp` blocking a shell → [§27](#27-sftp-only-design)                                                                                                         |
 
 ### 49. Final checklist
 
@@ -4016,63 +3995,65 @@ Before declaring an SSH incident resolved or a change complete:
 
 #### Connectivity
 
-- ☐ DNS resolves to the intended host
-- ☐ Route exists and uses the expected source address
-- ☐ TCP port is reachable from the intended networks
-- ☐ `sshd` listens on the intended address and family
-- ☐ Firewall (host **and** cloud/edge) permits the intended sources
+- [ ] DNS resolves to the intended host
+- [ ] Route exists and uses the expected source address
+- [ ] TCP port is reachable from the intended networks
+- [ ] `sshd` listens on the intended address and family
+- [ ] Firewall (host **and** cloud/edge) permits the intended sources
 
-#### ⚙️ Configuration
+#### Configuration
 
-- ☐ `sshd -t` passes
-- ☐ Effective configuration (`sshd -T`) is understood, saved and matches intent
-- ☐ Drop-in precedence was checked — the file you edited is the one that won
-- ☐ `Match` rules were considered and simulated with `sshd -T -C`
-- ☐ Socket activation status is known (`Port` actually takes effect)
+- [ ] `sshd -t` passes
+- [ ] Effective configuration (`sshd -T`) is understood, saved and matches
+  intent
+- [ ] Drop-in precedence was checked — the file you edited is the one that won
+- [ ] `Match` rules were considered and simulated with `sshd -T -C`
+- [ ] Socket activation status is known (`Port` actually takes effect)
 
 #### Identity and authentication
 
-- ☐ Host-key identity was verified against an independent source
-- ☐ The intended authentication method works
-- ☐ Unintended authentication methods are proven **not** to work
-- ☐ Key permissions and ownership are correct along the whole path (`namei -l`)
-- ☐ Certificates (if used) have sane principals, validity and serials
-- ☐ Revoked credentials are in the KRL and proven refused
+- [ ] Host-key identity was verified against an independent source
+- [ ] The intended authentication method works
+- [ ] Unintended authentication methods are proven **not** to work
+- [ ] Key permissions and ownership are correct along the whole path
+  (`namei -l`)
+- [ ] Certificates (if used) have sane principals, validity and serials
+- [ ] Revoked credentials are in the KRL and proven refused
 
 #### Authorization and session
 
-- ☐ Account authorization works (`AllowGroups`, account state, shell, home)
-- ☐ PAM / SELinux / AppArmor are not denying the session
-- ☐ Shell and/or SFTP behave as intended
-- ☐ Required forwarding works
-- ☐ Prohibited forwarding is proven blocked
-- ☐ Chroot ownership is correct, if used
+- [ ] Account authorization works (`AllowGroups`, account state, shell, home)
+- [ ] PAM / SELinux / AppArmor are not denying the session
+- [ ] Shell and/or SFTP behave as intended
+- [ ] Required forwarding works
+- [ ] Prohibited forwarding is proven blocked
+- [ ] Chroot ownership is correct, if used
 
 #### Observability and closure
 
-- ☐ Logs show the expected behaviour, at the intended `LogLevel`
-- ☐ Debug logging has been reverted
-- ☐ Temporary rules, ports and rescue daemons have been removed
-- ☐ The rollback timer/dead-man's switch has been disarmed
-- ☐ An independent client connection succeeds
-- ☐ Scheduled workloads (backup, CI, monitoring) have been considered
-- ☐ 📝 The change is documented, with a tested rollback path
-- ☐ The old administrative session can safely be closed
+- [ ] Logs show the expected behaviour, at the intended `LogLevel`
+- [ ] Debug logging has been reverted
+- [ ] Temporary rules, ports and rescue daemons have been removed
+- [ ] The rollback timer/dead-man's switch has been disarmed
+- [ ] An independent client connection succeeds
+- [ ] Scheduled workloads (backup, CI, monitoring) have been considered
+- [ ] The change is documented, with a tested rollback path
+- [ ] The old administrative session can safely be closed
 
-> ## 🎯 The point of all this
+> ## The point of all this
 >
 > **SSH troubleshooting is not "make port 22 work".**
 >
 > The goal is to prove, layer by layer, that:
 >
-> - ✅ the **correct identity** can reach the **correct service**,
-> - 🔑 authenticate using the **intended credential**,
-> - 🚪 receive **only** the access it is supposed to receive,
-> - 📊 and remain **observable** and **recoverable** when something goes wrong.
+> - the **correct identity** can reach the **correct service**,
+> - authenticate using the **intended credential**,
+> - receive **only** the access it is supposed to receive,
+> - and remain **observable** and **recoverable** when something goes wrong.
 >
 > Everything above is in service of those four sentences.
 
-*📄 Field guide — verify version-specific behaviour against your own build with
+*Field guide — verify version-specific behaviour against your own build with
 `ssh -V` and `man 5 sshd_config`. Commands assume OpenSSH on Debian/Ubuntu,
 RHEL-family Linux, or SUSE SLES 12/15/16 — see the distribution matrix in
 [§2.1](#21-distribution-matrix) for which variant applies to your host.*

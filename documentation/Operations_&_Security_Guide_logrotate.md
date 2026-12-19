@@ -1,66 +1,66 @@
-# 🧬 Operations & Security Guide logrotate
+# Operations & Security Guide logrotate
 
-> 🧭 **A practical field guide for automated log rotation, compression, and
+> **A practical field guide for automated log rotation, compression, and
 > retention on Linux.**
 >
-> 🔍 **Observe** → 🧠 **Analyse** → 🎯 **Isolate** → 🔧 **Fix** →\
-> 🧪 **Verify** → 📡 **Monitor** → 📝 **Document**
+> **Observe** → **Analyse** → **Isolate** → **Fix** →\
+> **Verify** → **Monitor** → **Document**
 >
-> ⚖️ `logrotate` prevents disk exhaustion by system and application logs. Where
+> `logrotate` prevents disk exhaustion by system and application logs. Where
 > systemd-journald manages **binary kernel and service streams**, logrotate
 > handles **flat-file log files** — truncating, compressing, and aging them out
 > deterministically based on schedule or size.
 
-## 🗺️ Quick Navigation
+## Quick Navigation
 
-| Target / Task                                                       | Section                                                                          |
-| ------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| 🚨 Disk is 100% full due to uncompressed/unrotated log files        | [§1 First 60 Seconds](#1--first-60-seconds)                                      |
-| 🧠 Need to understand directives, states, and execution lifecycle   | [§2 Mental Model & Execution Flow](#2--mental-model--execution-flow)             |
-| 🔧 Complete directive reference and syntax                          | [§3 Directive Language & Configuration](#3--directive-language--configuration)   |
-| 🧰 Handling `copytruncate` vs. signal reloading (SIGHUP)            | [§4 Truncation Strategies](#4--truncation-strategies-copytruncate-vs-signal)     |
-| 🔒 Managing log file permissions, SELinux, and `su`/`create` safety | [§5 Security, Permissions, SELinux & `su`](#5--security-permissions-selinux--su) |
-| 📡 Continuous monitoring and state file locking                     | [§6 Monitoring, State Files & Locking](#6--monitoring-state-files--locking)      |
-| 🗺️ Symptom → action table                                           | [§7 Troubleshooting Matrix](#7--troubleshooting-matrix)                          |
-| 📋 Closing checklist                                                | [§8 Final Checklist](#8--final-checklist)                                        |
-| 🧪 Captured proof for every behavioural claim                       | [§9 Validation Log](#9--validation-log)                                          |
-| 📐 What the distro matrix measured, and what it cannot              | [§10 Verification status](#10--verification-status)                              |
+| Target / Task                                                    | Section                                                                         |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Disk is 100% full due to uncompressed/unrotated log files        | [§1 First 60 Seconds](#1-first-60-seconds)                                      |
+| Need to understand directives, states, and execution lifecycle   | [§2 Mental Model & Execution Flow](#2-mental-model--execution-flow)             |
+| Complete directive reference and syntax                          | [§3 Directive Language & Configuration](#3-directive-language--configuration)   |
+| Handling `copytruncate` vs. signal reloading (SIGHUP)            | [§4 Truncation Strategies](#4-truncation-strategies-copytruncate-vs-signal)     |
+| Managing log file permissions, SELinux, and `su`/`create` safety | [§5 Security, Permissions, SELinux & `su`](#5-security-permissions-selinux--su) |
+| Continuous monitoring and state file locking                     | [§6 Monitoring, State Files & Locking](#6-monitoring-state-files--locking)      |
+| Symptom → action table                                           | [§7 Troubleshooting Matrix](#7-troubleshooting-matrix)                          |
+| Closing checklist                                                | [§8 Final Checklist](#8-final-checklist)                                        |
+| Captured proof for every behavioural claim                       | [§9 Validation Log](#9-validation-log)                                          |
+| What the distro matrix measured, and what it cannot              | [§10 Verification status](#10-verification-status)                              |
 
-## 0. 🎯 Scope and Safety Model
+## 0. Scope and Safety Model
 
 This guide covers **`logrotate`** as deployed across modern Linux distributions
-(RHEL, Debian, Ubuntu, AlmaLinux, Fedora, SLES, Arch). 📐 The versions actually
+(RHEL, Debian, Ubuntu, AlmaLinux, Fedora, SLES, Arch). The versions actually
 shipped span **3.18.0 to 3.22.0** across the eight images this guide is gated
-against ([§10](#10--verification-status)); the oldest is AlmaLinux 9. It focuses
+against ([§10](#10-verification-status)); the oldest is AlmaLinux 9. It focuses
 on configuration architecture, security contexts, signal handling, and dry-run
 debugging.
 
-### 🚦 Change Safety Levels
+### Change Safety Levels
 
 | Level                    | Examples                                                      | Typical Risk                                  |
 | ------------------------ | ------------------------------------------------------------- | --------------------------------------------- |
-| 🟢 **READ-ONLY**         | `logrotate -d /etc/logrotate.conf`, inspecting the state file | Low                                           |
-| 🔵 **DIAGNOSTIC**        | Running `logrotate -v` manually in test environments          | Low                                           |
-| 🟡 **CONFIG UPDATE**     | Adding or modifying files under `/etc/logrotate.d/`           | Medium                                        |
-| 🟠 **FORCE ROTATE**      | Executing `logrotate -f /etc/logrotate.conf` on live systems  | High (bypasses size/age rules; updates state) |
-| 🔴 **PERMISSION CHANGE** | Broad changes to `su` directives or file ownership settings   | Very high                                     |
+| **READ-ONLY**            | `logrotate -d /etc/logrotate.conf`, inspecting the state file | Low                                           |
+| **DIAGNOSTIC**           | Running `logrotate -v` manually in test environments          | Low                                           |
+| ⚠️ **CONFIG UPDATE**     | Adding or modifying files under `/etc/logrotate.d/`           | Medium                                        |
+| ⚠️ **FORCE ROTATE**      | Executing `logrotate -f /etc/logrotate.conf` on live systems  | High (bypasses size/age rules; updates state) |
+| 🚨 **PERMISSION CHANGE** | Broad changes to `su` directives or file ownership settings   | Very high                                     |
 
-### 🥇 Golden Rules
+### Golden Rules
 
-> 🛑 **1. Always test configurations with `-d` first.** Running
+> ⛔ **1. Always test configurations with `-d` first.** Running
 > `logrotate -d /etc/logrotate.conf` simulates rotation without altering files
 > or updating status tracking.
 >
-> 🛑 **2. Never edit the main `/etc/logrotate.conf` for application rules.**
+> ⛔ **2. Never edit the main `/etc/logrotate.conf` for application rules.**
 > Place custom rotation configurations in `/etc/logrotate.d/` to maintain
 > modularity and survive package updates.
 >
-> 🛑 **3. Prefer signal reloading over `copytruncate`.** Only use `copytruncate`
+> ⛔ **3. Prefer signal reloading over `copytruncate`.** Only use `copytruncate`
 > when an application cannot be signaled to reopen its log file. `copytruncate`
 > carries an inherent race condition where written data can be lost during the
 > copy window, and it renders `create` directives inert.
 
-### 🧪 Validating a Profile — and Why `-d` Cannot Fail Your Build
+### Validating a Profile — and Why `-d` Cannot Fail Your Build
 
 `logrotate -d` is the native check: it parses the config, simulates a rotation,
 touches nothing, and skips `prerotate`/`postrotate` entirely. Use it first, as
@@ -111,11 +111,11 @@ will run and still be wrong.
 (R1–R15, S1–S9) and exits 1 on any ERROR — including the unbalanced brace `-d`
 accepts, and both script-block checks above as `R14` and `R15`.
 
-> 🛑 **4. Secure your configuration files.** Configuration files in
+> ⛔ **4. Secure your configuration files.** Configuration files in
 > `/etc/logrotate.d/` must be owned by `root` and must **not** be group- or
 > world-writable; `logrotate` will reject insecure configuration files outright.
 
-## 1. 🚑 First 60 Seconds
+## 1. First 60 Seconds
 
 When a log partition runs out of space or logrotate fails to execute:
 
@@ -150,14 +150,14 @@ sudo lsof +L1 /var/log/
 sudo lsof /var/log/nginx/access.log | grep '(deleted)'
 ```
 
-| Finding                                             | Conclusion                                                                                                                        |
-| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Debug output says `log does not need rotating`      | 🎯 The size threshold or interval condition has not been met. Use `-f` to bypass interval checks if emergency rotation is needed. |
-| `error: skipping ... insecure permissions`          | 🎯 Parent directory or log file permissions are unsafe. Define an explicit `su` directive (§5).                                   |
-| Disk space is freed immediately on rotation         | 🟢 Standard behavior — rotated log files compressed or deleted as expected.                                                       |
-| Disk space is **not** freed after deletion/rotation | ⚠️ A process still holds an open file descriptor (`(deleted)` in `lsof`) to the unlinked file. Reload or restart the process.     |
+| Finding                                             | Conclusion                                                                                                                     |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Debug output says `log does not need rotating`      | The size threshold or interval condition has not been met. Use `-f` to bypass interval checks if emergency rotation is needed. |
+| `error: skipping ... insecure permissions`          | Parent directory or log file permissions are unsafe. Define an explicit `su` directive (§5).                                   |
+| Disk space is freed immediately on rotation         | ✅ Standard behavior — rotated log files compressed or deleted as expected.                                                    |
+| Disk space is **not** freed after deletion/rotation | ⚠️ A process still holds an open file descriptor (`(deleted)` in `lsof`) to the unlinked file. Reload or restart the process.  |
 
-## 2. 🧠 Mental Model & Execution Flow
+## 2. Mental Model & Execution Flow
 
 logrotate is **not a continuous background daemon**. It is a scheduled execution
 task triggered periodically by a `systemd.timer` (standard on modern
@@ -165,19 +165,19 @@ distributions) or `/etc/cron.daily/logrotate`.
 
 ```text
  ┌──────────────────────────────────────────────────────────────────┐
- │ ⏰ Trigger: systemd logrotate.timer OR /etc/cron.daily/logrotate  │
+ │ Trigger: systemd logrotate.timer OR /etc/cron.daily/logrotate    │
  └──────────────────────────────┬───────────────────────────────────┘
                                 ▼
  ┌──────────────────────────────────────────────────────────────────┐
- │ 📖 Read Configuration: /etc/logrotate.conf + /etc/logrotate.d/*  │
+ │ Read Configuration: /etc/logrotate.conf + /etc/logrotate.d/*     │
  └──────────────────────────────┬───────────────────────────────────┘
                                 ▼
  ┌──────────────────────────────────────────────────────────────────┐
- │ 🔍 Check Status: compare target file state with state database   │
+ │ Check Status: compare target file state with state database      │
  └──────────────────────────────┬───────────────────────────────────┘
                                 ▼ Meets threshold (size/age/frequency)?
-   NO  ──► 🟢 Skip rotation
-   YES ──► 🌀 Perform rotation pipeline:
+   NO  ──► Skip rotation
+   YES ──► Perform rotation pipeline:
              1. Execute `firstaction` script (once per block, before rotation)
              2. Execute `prerotate` script (per log file, or once if sharedscripts)
              3. Truncate (`copytruncate`) OR rename (`mv`) the target log file
@@ -189,7 +189,7 @@ distributions) or `/etc/cron.daily/logrotate`.
              9. Update the status tracking database
 ```
 
-## 3. 🔧 Directive Language & Configuration
+## 3. Directive Language & Configuration
 
 Rules located in `/etc/logrotate.d/` inherit global settings from
 `/etc/logrotate.conf` unless explicitly overridden.
@@ -236,7 +236,7 @@ Rules located in `/etc/logrotate.d/` inherit global settings from
 >   interval has not yet elapsed — and still rotates on schedule below that
 >   size.
 >
-> 🛑 **`size` is mutually exclusive with the time-interval directives, and the
+> ⛔ **`size` is mutually exclusive with the time-interval directives, and the
 > last one listed wins.** Writing `daily` followed by `size 100M` silently
 > disables `daily` — logrotate says so only in verbose/debug output:
 >
@@ -263,7 +263,7 @@ Rules located in `/etc/logrotate.d/` inherit global settings from
 | **Compliance & Mail**   | `mail user@domain`, `mailfirst`, `maillast`                             | Mails logs before they are expired/purged by rotation (useful in audit/compliance setups).                                                                                                                                                                                                                                                                                                                                                                                         |
 | **Script Blocks**       | `firstaction`, `prerotate`, `postrotate`, `lastaction`, `sharedscripts` | Script execution blocks. `firstaction`/`lastaction` run once per configuration block. `sharedscripts` ensures `prerotate`/`postrotate` run once for the whole matching set instead of per file. **Arguments differ by mode:** without `sharedscripts`, `postrotate` receives `$1` = the log path and `$2` = the final rotated path; with `sharedscripts`, `$1` = the whole glob pattern.                                                                                           |
 
-## 4. 🧰 Truncation Strategies: `copytruncate` vs. Signal
+## 4. Truncation Strategies: `copytruncate` vs. Signal
 
 Processes handle file descriptors differently when an open file is moved by
 logrotate.
@@ -298,7 +298,7 @@ use `copytruncate`.
 under high write volume. Renders directives like `create` completely inert (the
 original inode is never replaced).
 
-## 5. 🔒 Security, Permissions, SELinux & `su`
+## 5. Security, Permissions, SELinux & `su`
 
 Modern logrotate releases reject operations on directories with world-writable
 permissions or mismatched owners, to prevent privilege escalation attacks via
@@ -364,13 +364,13 @@ When using custom log directories (e.g. `/srv/logs/`):
   `restorecon -Rv /path/to/logs` or define persistent context rules using
   `semanage fcontext`.
 
-## 6. 📡 Monitoring, State Files & Locking
+## 6. Monitoring, State Files & Locking
 
 ### State File Tracking & Concurrency
 
 logrotate maintains an internal state file to track rotation timestamps.
 
-- **State locations** (📐 measured — [§10](#10--verification-status)):
+- **State locations** (measured — [§10](#10-verification-status)):
 
   - RHEL / CentOS / AlmaLinux / Fedora: `/var/lib/logrotate/logrotate.status`
   - Debian / Ubuntu: `/var/lib/logrotate/status`
@@ -471,7 +471,7 @@ sudo tail -n 20 /var/lib/logrotate/status   # adjust path for your distro
 sudo lsof +L1 /var/log/
 ```
 
-## 7. 📊 Troubleshooting Matrix
+## 7. Troubleshooting Matrix
 
 | Symptom                                                                   | Cause                                                                                                     | Solution                                                                                                                                                                                                                |
 | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -487,7 +487,7 @@ sudo lsof +L1 /var/log/
 | Timer never fires, but `sudo logrotate -f` works                          | `ConditionACPower=true` in `logrotate.service` — host reports "on battery"                                | `systemctl status logrotate.service` shows the skipped condition. Add a drop-in with `ConditionACPower=` (empty) if the host is a laptop or a UPS that misreports.                                                      |
 | `postrotate` works manually, fails under the timer                        | Service sandbox: `ProtectSystem=full` (no writes to `/etc`, `/usr`) or `PrivateTmp=true` (private `/tmp`) | Move script state to `/run` or `/var`; never pass data between services via `/tmp`. Compare `journalctl -u logrotate.service` with the manual run.                                                                      |
 
-## 8. 📋 Final Checklist
+## 8. Final Checklist
 
 Before deploying a custom logrotate configuration to production:
 
@@ -520,7 +520,7 @@ Before deploying a custom logrotate configuration to production:
 - [ ] SELinux context policies (`var_log_t`) verified on custom log
   destinations.
 
-## 9. 🧪 Validation Log
+## 9. Validation Log
 
 Every behavioural claim in this guide was checked against a live binary rather
 than documentation alone.
@@ -550,8 +550,8 @@ reading config file ./app-server
 note: 'size' overrides previously specified 'daily'
 ```
 
-➡️ Confirms §3: `daily` + `size` is a configuration bug, not a combination.
-Fixed in the example by using `maxsize`.
+Confirms §3: `daily` + `size` is a configuration bug, not a combination. Fixed
+in the example by using `maxsize`.
 
 ### 9.2 Threshold not met — the benign "does nothing" case
 
@@ -563,7 +563,7 @@ considering log /srv/sbx/log/app-server/app.log
 not running first action script, since no logs will be rotated
 ```
 
-➡️ Confirms §1: this message means "condition unmet", not "broken". Note that
+Confirms §1: this message means "condition unmet", not "broken". Note that
 `firstaction` is skipped entirely when nothing rotates.
 
 ### 9.3 `su` against a root-owned directory — the §5 failure mode, reproduced
@@ -574,7 +574,7 @@ renaming /srv/sbx/log/app-server/access.log to .../archived/access.log-20260901-
 error: failed to rename ...: Permission denied
 ```
 
-➡️ Confirms §5: `su` drops privileges for the file operations, so the target
+Confirms §5: `su` drops privileges for the file operations, so the target
 *directory* must be writable by that user — not just the log files.
 
 ### 9.4 Scripts run as root even under `su`
@@ -586,8 +586,7 @@ running first action script
 switching euid from 999 to 0 and egid from 1001 to 0 (pid 1657)
 ```
 
-➡️ Confirms the §5 warning: script blocks are root-equivalent regardless of
-`su`.
+Confirms the §5 warning: script blocks are root-equivalent regardless of `su`.
 
 ### 9.5 Successful cycle — `create`, `dateext`, `olddir`, `sharedscripts`
 
@@ -610,7 +609,7 @@ $ ls -l archived/ ; ls -l *.log
 -rw-r----- 1 appuser appgroup       0 error.log
 ```
 
-➡️ `create 0640` applied to the new files (`-rw-r-----`), `dateext` suffixes are
+`create 0640` applied to the new files (`-rw-r-----`), `dateext` suffixes are
 unique, `olddir` received the archives, and `postrotate` ran **once** for all
 three logs thanks to `sharedscripts`.
 
@@ -630,14 +629,14 @@ renaming .../access.log to .../archived/access.log-20260901-1788286678
 -rw-r----- 1 appuser appgroup 2701756 access.log-20260901-1788286678      ← cycle 2, still plain
 ```
 
-➡️ Confirms §3: the most recent archive stays uncompressed for one cycle; only
-the previous one is gzipped.
+Confirms §3: the most recent archive stays uncompressed for one cycle; only the
+previous one is gzipped.
 
 ### 9.7 `notifempty` blocks a second forced rotation
 
 Running `logrotate -f` twice in a row rotated nothing the second time: the
-freshly created logs were 0 bytes. ➡️ `-f` bypasses *size and interval* checks,
-but **not** `notifempty`.
+freshly created logs were 0 bytes. `-f` bypasses *size and interval* checks, but
+**not** `notifempty`.
 
 ### 9.8 State-file lock and exit code
 
@@ -652,7 +651,7 @@ $ logrotate -f --skip-state-lock --state=./status ./app-server ; printf 'EXIT=%s
 EXIT=0
 ```
 
-➡️ Confirms §6: exit status `3` on contention, and `--skip-state-lock` disables
+Confirms §6: exit status `3` on contention, and `--skip-state-lock` disables
 precisely that guard.
 
 ### 9.9 Checked against the man page, not reproduced in the sandbox
@@ -741,13 +740,13 @@ behaviour on the target platform before relying on §5's SELinux guidance.
 Likewise, the §6 service sandbox was read from the unit files, not exercised
 end-to-end under a running timer.
 
-📐 **Superseded in part.** This paragraph also said the RHEL state-file path was
+**Superseded in part.** This paragraph also said the RHEL state-file path was
 unreproduced. It is reproduced now, on three RHEL-family images, by the matrix
-in [§10](#10--verification-status) — which also found a **fourth** path that §6
+in [§10](#10-verification-status) — which also found a **fourth** path that §6
 did not list, on SLES. **Arch remains unverified**: there is no Arch row, so
 `/var/lib/logrotate.status` is still carried on documentation alone.
 
-## 10. 📐 Verification status
+## 10. Verification status
 
 A bare "verified" is worth nothing without its scope, so here is exactly what
 the distro matrix measured, what the command lane executed, and what neither can
@@ -756,7 +755,7 @@ establish.
 This guide was the last of the six in this repository without a claim gate, and
 the READMEs said so in five languages. It now has one.
 
-### 📐 Measured — the claim gate
+### Measured — the claim gate
 
 `scripts/test_logrotate_claims.sh` runs **8 rows** and asserts four things per
 row against a real container of that distribution:
@@ -783,7 +782,7 @@ the matrix. It does not: it is present on **every** row, including AlmaLinux 9's
 the gate would have asserted a false `no` for EL 9 and "discovered" a version
 boundary that does not exist.
 
-### 🧪 Executed — the command lane
+### Executed — the command lane
 
 `scripts/manifests/logrotate.txt` runs this guide's own command lines inside a
 container with logrotate installed: the `-d` dry run, the state-file reads,
@@ -793,7 +792,7 @@ container with logrotate installed: the `-d` dry run, the state-file reads,
 A clean exit proves a command parses and runs. It does not prove the surrounding
 advice is right.
 
-### 🚫 Not established here — and why
+### Not established here — and why
 
 - **Whether the host would actually have rotated.** A container has no running
   systemd timer and no cron daemon. Their *presence* is recorded; neither is
@@ -801,7 +800,7 @@ advice is right.
 - **Arch Linux.** There is no Arch row, so `/var/lib/logrotate.status` is still
   carried on documentation alone — the one entry in §6's list that remains
   unmeasured.
-- **SELinux context behaviour** ([§5](#5--security-permissions-selinux--su)).
+- **SELinux context behaviour** ([§5](#5-security-permissions-selinux--su)).
   Unchanged from [§9.11](#911-not-verified-here): a container has no SELinux
   mode of its own. The companion
   [`Operations_&_Security_Guide_SELinux.md`](Operations_&_Security_Guide_SELinux.md)
